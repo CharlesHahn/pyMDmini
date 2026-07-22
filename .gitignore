@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+
+# 模拟输出轨迹（大文件）
+
+# VMD 临时文件
+*.pdb~
+*.xyz~
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.log
+tmp/
+toy-md-ref/
