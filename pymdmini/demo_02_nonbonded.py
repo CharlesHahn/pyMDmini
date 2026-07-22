@@ -42,6 +42,9 @@ def main():
 
     # 3. 模拟
     fout = open_traj("demo_02.pdb")
+    csvfile = open("demo_02_data.csv", "w", encoding="utf-8")
+    csvfile.write("step,time,epot,ekin,etot,xA,xB,vA,vB\n")
+
     print(f"{'Step':>5}  {'Epot':>8}  {'Ekin':>8}  {'Etot':>8}")
     print("-" * 40)
 
@@ -54,8 +57,15 @@ def main():
             coords = [list(p.r) for p in sys.particles]
             names = [p.name for p in sys.particles]
             write_pdb_frame_simple(coords, names, step, fout)
+            # 写 CSV (仅输出帧对应的步数)
+            xA = coords[0][0]
+            xB = coords[1][0]
+            vA = sys.particles[0].v[0]
+            vB = sys.particles[1].v[0]
+            csvfile.write(f"{step},{step*DT:.4f},{epot:.4f},{ekin:.4f},{etot:.4f},{xA:.6f},{xB:.6f},{vA:.6f},{vB:.6f}\n")
 
     close_traj(fout)
+    csvfile.close()
     print(f"\n✅ Demo 2 完成！运行: vmd demo_02.pdb")
 
 
