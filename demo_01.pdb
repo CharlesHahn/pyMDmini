@@ -1,240 +1,240 @@
 TITLE    t = 0
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL        0
-ATOM      1    X SYS     1       0.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 5
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL        5
-ATOM      1    X SYS     1       0.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 10
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       10
-ATOM      1    X SYS     1       1.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 15
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       15
-ATOM      1    X SYS     1       1.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 20
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       20
-ATOM      1    X SYS     1       2.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 25
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       25
-ATOM      1    X SYS     1       2.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 30
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       30
-ATOM      1    X SYS     1       3.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 35
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       35
-ATOM      1    X SYS     1       3.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 40
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       40
-ATOM      1    X SYS     1       4.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 45
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       45
-ATOM      1    X SYS     1       4.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 50
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       50
-ATOM      1    X SYS     1       5.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 55
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       55
-ATOM      1    X SYS     1       5.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 60
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       60
-ATOM      1    X SYS     1       6.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 65
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       65
-ATOM      1    X SYS     1       6.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 70
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       70
-ATOM      1    X SYS     1       7.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 75
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       75
-ATOM      1    X SYS     1       7.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 80
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       80
-ATOM      1    X SYS     1       8.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 85
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       85
-ATOM      1    X SYS     1       8.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 90
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       90
-ATOM      1    X SYS     1       9.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 95
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL       95
-ATOM      1    X SYS     1       9.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 100
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      100
-ATOM      1    X SYS     1      10.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 105
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      105
-ATOM      1    X SYS     1      10.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 110
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      110
-ATOM      1    X SYS     1      11.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 115
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      115
-ATOM      1    X SYS     1      11.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 120
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      120
-ATOM      1    X SYS     1      12.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 125
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      125
-ATOM      1    X SYS     1      12.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 130
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      130
-ATOM      1    X SYS     1      13.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 135
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      135
-ATOM      1    X SYS     1      13.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 140
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      140
-ATOM      1    X SYS     1      14.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 145
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      145
-ATOM      1    X SYS     1      14.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 150
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      150
-ATOM      1    X SYS     1      15.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 155
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      155
-ATOM      1    X SYS     1      15.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 160
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      160
-ATOM      1    X SYS     1      16.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 165
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      165
-ATOM      1    X SYS     1      16.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 170
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      170
-ATOM      1    X SYS     1      17.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 175
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      175
-ATOM      1    X SYS     1      17.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 180
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      180
-ATOM      1    X SYS     1      18.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 185
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      185
-ATOM      1    X SYS     1      18.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 190
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      190
-ATOM      1    X SYS     1      19.100   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL
 TITLE    t = 195
 CRYST1  100.000  100.000  100.000  90.00  90.00  90.00 P 1           1
 MODEL      195
-ATOM      1    X SYS     1      19.600   0.000   0.000  1.00  0.00           X
+ATOM      1    X SYS     1       0.000   0.000   0.000  1.00  0.00           X
 TER
 ENDMDL

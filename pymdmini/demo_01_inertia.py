@@ -1,15 +1,15 @@
-"""Demo 1: 牛顿第一定律 —— 无外力匀速直线运动。
+"""Demo 1: 静力学平衡 —— 无外力静止粒子。
 
 教学目的:
   1. F=0 → a=0 → v=const 的代码实现
   2. Velocity Verlet 在无外力时的表现
-  3. 能量守恒: E_pot=0, E_kin=const
+  3. 能量守恒: E_pot=0, E_kin=0
 
 物理:
-  F=0, a=0, v(t)=v(0), r(t)=r(0)+v·t
-  E_kin = ½mv² = 常数
+  F=0, a=0, v(t)=v(0)=0, r(t)=r(0)=const
+  E_kin = ½mv² = 0
 
-输出: 粒子沿 x 轴移动
+输出: 粒子静止在原点
 可视化: vmd demo_01.pdb
 """
 
@@ -25,7 +25,7 @@ def main():
     sys = System()
     sys.add_atom("X", mass=1.0, charge=0.0,
                  r=[0.0, 0.0, 0.0],
-                 v=[1.0, 0.0, 0.0])
+                 v=[0.0, 0.0, 0.0])
 
     # 2. 参数
     DT = 0.01       # ps
@@ -53,11 +53,10 @@ def main():
     close_traj(fout)
 
     # 4. 自检
-    expected_disp = 1.0 * DT * N_STEPS  # v·Δt·N
     actual_disp = sys.particles[0].r[0]
     print(f"\n✅ Demo 1 完成！")
-    print(f"   位置: x = {actual_disp:.4f} (期望 ~{expected_disp:.4f})")
-    print(f"   动能: {ekin:.4f} (不变, 应为 0.5)")
+    print(f"   位置: x = {actual_disp:.4f} (静止, v=0)")
+    print(f"   动能: {ekin:.4f} (静止, 应为 0.0000)")
     print(f"   运行: vmd demo_01.pdb  (或 pymol demo_01.pdb)")
 
 
