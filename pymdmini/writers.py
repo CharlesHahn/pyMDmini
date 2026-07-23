@@ -47,7 +47,7 @@ def write_pdb_frame(system, fout, step=None):
     for i, p in enumerate(system.particles):
         x, y, z = p.r * 10  # nm → Å
         name = p.name[:4].rjust(4)
-        elem = p.name[0].upper() if p.name else " "
+        elem = p.name.rstrip("0123456789")[:2].upper() if p.name else "  "
         fout.write(f"ATOM  {i+1:5d} {name} SYS  {1:4d}    "
                    f"{x:8.3f}{y:8.3f}{z:8.3f}{1.00:6.2f}{0.00:6.2f}          {elem:>2}\n")
 
@@ -81,7 +81,7 @@ def write_pdb_frame_simple(coords, names, step, fout):
     for i, (c, name) in enumerate(zip(coords, names)):
         x, y, z = np.array(c) * 10
         name_fmt = name[:4].rjust(4)
-        elem = name[0].upper() if name else " "
+        elem = name.rstrip("0123456789")[:2].upper() if name else "  "
         fout.write(f"ATOM  {i+1:5d} {name_fmt} SYS  {1:4d}    "
                    f"{x:8.3f}{y:8.3f}{z:8.3f}{1.00:6.2f}{0.00:6.2f}          {elem:>2}\n")
 

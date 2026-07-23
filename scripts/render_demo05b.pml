@@ -8,18 +8,20 @@ set defer_builds_mode, 3
 
 load demo_05b.pdb, traj
 hide all
-show ball_and_stick, traj
-
+show spheres, traj
+show sticks, traj
+set sphere_scale, 0.25
 color white, traj and (name H1)
 color white, traj and (name H2)
 color white, traj and (name H3)
 color blue,  traj and (name N)
+set stick_color, gray50
 
 frame 1
 orient
-turn y, 20
-turn x, 15
-zoom all, 0.3
+turn x, 90
+turn y, 15
+zoom all, 0.15
 
 python
 import os
@@ -28,9 +30,9 @@ import numpy as np
 n_states = cmd.count_states("traj")
 print("Number of states: %d" % n_states)
 cmd.orient()
-cmd.turn("y", 20)
-cmd.turn("x", 15)
-cmd.zoom("all", 0.3)
+cmd.turn("x", -90)
+cmd.turn("y", 15)
+cmd.zoom("all", 0.15)
 ref = list(cmd.get_view())
 dx = ref[9] - ref[12]
 dy = ref[10] - ref[13]

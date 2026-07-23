@@ -76,6 +76,9 @@ def main():
     print(f"  非键对: {len(system.pairs)}\n")
 
     fout = open_traj("demo_06.pdb")
+    csvfile = open("demo_06_data.csv", "w", encoding="utf-8")
+    csvfile.write("step,time,epot,ekin,etot,temp\n")
+
     print(f"{'Step':>5}  {'Epot':>10}  {'Ekin':>10}  {'Etot':>10}  {'T(K)':>7}")
     print("-" * 52)
 
@@ -97,8 +100,11 @@ def main():
 
         if step % OUTPUT_EVERY == 0:
             write_pdb_frame(system, fout, step)
+            T = temperature(system)
+            csvfile.write(f"{step},{step*DT:.4f},{epot:.4f},{ekin:.4f},{etot:.4f},{T:.2f}\n")
 
     close_traj(fout)
+    csvfile.close()
 
     etot_final = epot + ekin
     drift = abs(etot_final - etot_init) / abs(max(etot_init, 1)) * 100

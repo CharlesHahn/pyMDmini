@@ -8,12 +8,15 @@ set defer_builds_mode, 3
 
 load demo_05a.pdb, traj
 hide all
-show ball_and_stick, traj
+show spheres, traj
+show sticks, traj
+set sphere_scale, 0.25
 
 color white, traj and (name H1)
 color red, traj and (name O1)
 color red, traj and (name O2)
 color white, traj and (name H2)
+set stick_color, gray50
 
 frame 1
 orient
