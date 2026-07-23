@@ -65,6 +65,7 @@ class System:
         self.bonds = []
         self.angles = []
         self.dihedrals = []
+        self.impropers = []  # [(i, j, k, l, k_im, chi0), ...]
         self.pairs = []
 
     def add_atom(self, name, mass, charge, r, v, sigma=0.0, epsilon=0.0):

@@ -46,7 +46,7 @@ frame 1
 orient
 turn y, 15
 turn x, 10
-zoom all, 3.5
+zoom all, 2.0
 
 
 # ===== Render each frame =====

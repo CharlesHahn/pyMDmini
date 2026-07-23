@@ -306,6 +306,60 @@ def dihedral_force(r_ij, r_jk, r_kl, k_phi, n, delta):
     return (f_i, f_j, f_k, f_l), energy
 
 
+def improper_force(r_ij, r_jk, r_kl, k_improper, chi0):
+    """Improper 二面角（谐振势形式，用于伞式/平面外弯曲）。
+
+    物理公式:
+        U(χ) = ½·k·(χ - χ₀)²
+        F_m = -dU/dχ · dχ/dr_m  (m = i, j, k, l)
+
+    使用与 proper dihedral 相同的 φ 几何计算，
+    但势能为谐振子而非余弦形式。
+
+    常用于: NH₃ 伞式翻转、sp² 碳的平面外弯曲等。
+
+    Args:
+        r_ij, r_jk, r_kl: 键向量
+        k_improper: 力常数 [kJ/mol·rad²]
+        chi0: 平衡角 [弧度]
+    Returns:
+        (f_i, f_j, f_k, f_l): 四原子受力
+        energy: 势能 [kJ/mol]
+    """
+    n1 = np.cross(r_ij, r_jk)
+    n2 = np.cross(r_jk, r_kl)
+
+    d_jk = vec_length(r_jk)
+    if d_jk < 1e-10:
+        return (np.zeros(3), np.zeros(3), np.zeros(3), np.zeros(3)), 0.0
+
+    # 二面角 χ (同 vec_dihedral)
+    cross_n1n2 = np.cross(n1, n2)
+    y = d_jk * np.dot(cross_n1n2, r_jk / d_jk)
+    x = np.dot(n1, n2)
+    chi = np.arctan2(y, x)
+
+    energy = 0.5 * k_improper * (chi - chi0) ** 2
+    dU_dchi = k_improper * (chi - chi0)
+
+    # 叉积链式法求 dχ/dr_m（同 dihedral_force）
+    r_jk_unit = r_jk / d_jk
+    n1_sq = max(vec_length(n1) ** 2, 1e-30)
+    n2_sq = max(vec_length(n2) ** 2, 1e-30)
+
+    dchi_dri = (d_jk / n1_sq) * np.cross(r_jk_unit, n1)
+    dchi_drl = (-d_jk / n2_sq) * np.cross(r_jk_unit, n2)
+
+    f_i = dU_dchi * dchi_dri
+    f_l = dU_dchi * dchi_drl
+
+    remaining = -(f_i + f_l)
+    f_j = remaining * 0.5
+    f_k = remaining * 0.5
+
+    return (f_i, f_j, f_k, f_l), energy
+
+
 # ============================================================
 # 3. 邻居列表
 # ============================================================
@@ -458,5 +512,21 @@ def compute_forces(system, rcut=None):
         system.particles[k].f += f_k
         system.particles[l].f += f_l
         epot += e_dih
+
+    # --- improper 二面角（谐振势） ---
+    for (i, j, k, l, k_im, chi0) in system.impropers:
+        r_ij = distance_pbc(system.particles[j].r,
+                            system.particles[i].r, system.box)
+        r_jk = distance_pbc(system.particles[k].r,
+                            system.particles[j].r, system.box)
+        r_kl = distance_pbc(system.particles[l].r,
+                            system.particles[k].r, system.box)
+        (f_i, f_j, f_k, f_l), e_im = improper_force(r_ij, r_jk, r_kl,
+                                                     k_im, chi0)
+        system.particles[i].f += f_i
+        system.particles[j].f += f_j
+        system.particles[k].f += f_k
+        system.particles[l].f += f_l
+        epot += e_im
 
     return epot

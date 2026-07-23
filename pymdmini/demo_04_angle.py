@@ -53,7 +53,17 @@ def main():
     N_STEPS = 3000
     OUTPUT_EVERY = 20
 
+    # 计算键角的函数
+    def get_angle():
+        v1 = sys.particles[h1_idx].r - sys.particles[o_idx].r
+        v2 = sys.particles[h2_idx].r - sys.particles[o_idx].r
+        cos_a = np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
+        return np.degrees(np.arccos(np.clip(cos_a, -1, 1)))
+
     fout = open_traj("demo_04.pdb")
+    csvfile = open("demo_04_data.csv", "w", encoding="utf-8")
+    csvfile.write("step,time,epot,ekin,etot,angle_deg,r_oh1,r_oh2\n")
+
     print(f"{'Step':>5}  {'Epot':>8}  {'Ekin':>8}  {'Etot':>8}")
     print("-" * 40)
 
@@ -64,8 +74,14 @@ def main():
             print(f"{step:5d}  {epot:8.3f}  {ekin:8.3f}  {etot:8.3f}")
         if step % OUTPUT_EVERY == 0:
             write_pdb_frame(sys, fout, step)
+            # CSV
+            angle = get_angle()
+            r1 = np.linalg.norm(sys.particles[h1_idx].r - sys.particles[o_idx].r)
+            r2 = np.linalg.norm(sys.particles[h2_idx].r - sys.particles[o_idx].r)
+            csvfile.write(f"{step},{step*DT:.4f},{epot:.4f},{ekin:.4f},{etot:.4f},{angle:.4f},{r1:.6f},{r2:.6f}\n")
 
     close_traj(fout)
+    csvfile.close()
     print(f"\n✅ Demo 4: 水分子键角完成！运行: vmd demo_04.pdb")
 
 

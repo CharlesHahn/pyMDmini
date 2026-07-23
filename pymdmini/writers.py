@@ -51,7 +51,18 @@ def write_pdb_frame(system, fout, step=None):
         fout.write(f"ATOM  {i+1:5d} {name} SYS  {1:4d}    "
                    f"{x:8.3f}{y:8.3f}{z:8.3f}{1.00:6.2f}{0.00:6.2f}          {elem:>2}\n")
 
-    fout.write("TER\nENDMDL\n")
+    fout.write("TER\n")
+
+    # CONECT bonding records (来自 system.bonds)
+    written_pairs = set()
+    for bond in system.bonds:
+        i, j = bond[0] + 1, bond[1] + 1  # PDB 是 1-indexed
+        pair = (min(i, j), max(i, j))
+        if pair not in written_pairs:
+            fout.write(f"CONECT{i:5d}{j:5d}\n")
+            written_pairs.add(pair)
+
+    fout.write("ENDMDL\n")
 
 
 def write_pdb_frame_simple(coords, names, step, fout):

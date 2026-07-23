@@ -42,6 +42,9 @@ def main():
 
     # 3. 模拟
     fout = open_traj("demo_03.pdb")
+    csvfile = open("demo_03_data.csv", "w", encoding="utf-8")
+    csvfile.write("step,time,epot,ekin,etot,r,vC,vO\n")
+
     print(f"{'Step':>5}  {'Epot':>8}  {'Ekin':>8}  {'Etot':>8}")
     print("-" * 40)
 
@@ -54,8 +57,14 @@ def main():
             coords = [list(p.r) for p in sys.particles]
             names = [p.name for p in sys.particles]
             write_pdb_frame_simple(coords, names, step, fout)
+            # 写 CSV
+            r = np.linalg.norm(sys.particles[0].r - sys.particles[1].r)
+            vC = sys.particles[0].v[0]
+            vO = sys.particles[1].v[0]
+            csvfile.write(f"{step},{step*DT:.4f},{epot:.4f},{ekin:.4f},{etot:.4f},{r:.6f},{vC:.6f},{vO:.6f}\n")
 
     close_traj(fout)
+    csvfile.close()
 
     # 4. 自检
     mu = 12 * 16 / (12 + 16)  # 约化质量 [g/mol]
