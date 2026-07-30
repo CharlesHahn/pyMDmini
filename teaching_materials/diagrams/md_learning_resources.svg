@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1240 520">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 22px; font-weight: 700; fill: #111827; }
+  .sub    { font-size: 13px; fill: #6b7280; }
+  .ct     { font-size: 15px; font-weight: 700; fill: #111827; }
+  .cs     { font-size: 12px; fill: #6b7280; }
+  .lbl    { font-size: 13px; font-weight: 600; fill: #ffffff; }
+  .res    { font-size: 12px; fill: #374151; }
+</style>
+<rect width="1240" height="520" fill="#ffffff"/>
+<text x="620" y="30" class="title" text-anchor="middle">MD 学习资源全景</text>
+<text x="620" y="52" class="sub" text-anchor="middle">六大资源类型 · 从入门到精通</text>
+<line x1="671.1" y1="289.5" x2="754.2" y2="337.5" stroke="#2563eb" stroke-width="2" opacity="0.35"/>
+<circle cx="702.3" cy="307.5" r="3.5" fill="#2563eb" opacity="0.7"/>
+<text x="716.3" y="311.50000000000006" class="res" text-anchor="start">Frenkel &amp; Smit  ★★★★★</text>
+<circle cx="741.2" cy="330.0" r="3.5" fill="#2563eb" opacity="0.7"/>
+<text x="755.2" y="334.00000000000006" class="res" text-anchor="start">Allen &amp; Tildesley  ★★★★</text>
+<rect x="711.6" y="332.5" width="120" height="30" rx="15" fill="#2563eb"/>
+<text x="771.6" y="352.5" class="lbl" text-anchor="middle">📚 经典教材</text>
+<line x1="678.1" y1="249.8" x2="772.6" y2="233.1" stroke="#059669" stroke-width="2" opacity="0.35"/>
+<circle cx="713.6" cy="243.5" r="3.5" fill="#059669" opacity="0.7"/>
+<text x="727.6" y="247.50342312164162" class="res" text-anchor="start">mdtutorials.com  ★★★★★</text>
+<circle cx="757.9" cy="235.7" r="3.5" fill="#059669" opacity="0.7"/>
+<text x="771.9" y="239.68925512662975" class="res" text-anchor="start">GROMACS 官方教程  ★★★★</text>
+<rect x="732.3" y="214.6" width="120" height="30" rx="15" fill="#059669"/>
+<text x="792.3" y="234.6" class="lbl" text-anchor="middle">💻 在线教程</text>
+<line x1="657.9" y1="214.8" x2="719.6" y2="141.3" stroke="#7c3aed" stroke-width="2" opacity="0.35"/>
+<circle cx="681.1" cy="187.2" r="3.5" fill="#7c3aed" opacity="0.7"/>
+<text x="695.1" y="191.2257779036971" class="res" text-anchor="start">Dr. H. Ismail  ★★★★★</text>
+<circle cx="710.0" cy="152.8" r="3.5" fill="#7c3aed" opacity="0.7"/>
+<text x="724.0" y="156.75377796334308" class="res" text-anchor="start">Justin Lemkul  ★★★★★</text>
+<rect x="672.5" y="110.9" width="120" height="30" rx="15" fill="#7c3aed"/>
+<text x="732.5" y="130.9" class="lbl" text-anchor="middle">📺 视频课程</text>
+<line x1="582.1" y1="214.8" x2="520.4" y2="141.3" stroke="#ea580c" stroke-width="2" opacity="0.35"/>
+<circle cx="558.9" cy="187.2" r="3.5" fill="#ea580c" opacity="0.7"/>
+<text x="544.9" y="191.2257779036971" class="res" text-anchor="end">GROMACS 邮件列表  ★★★★★</text>
+<circle cx="530.0" cy="152.8" r="3.5" fill="#ea580c" opacity="0.7"/>
+<text x="516.0" y="156.75377796334308" class="res" text-anchor="end">Matter Modeling SE  ★★★★</text>
+<rect x="447.5" y="110.9" width="120" height="30" rx="15" fill="#ea580c"/>
+<text x="507.5" y="130.9" class="lbl" text-anchor="middle">🌐 社区论坛</text>
+<line x1="561.9" y1="249.8" x2="467.4" y2="233.1" stroke="#dc2626" stroke-width="2" opacity="0.35"/>
+<circle cx="526.4" cy="243.5" r="3.5" fill="#dc2626" opacity="0.7"/>
+<text x="512.4" y="247.50342312164162" class="res" text-anchor="end">BioExcel Summer  ★★★★★</text>
+<circle cx="482.1" cy="235.7" r="3.5" fill="#dc2626" opacity="0.7"/>
+<text x="468.1" y="239.68925512662975" class="res" text-anchor="end">CECAM School  ★★★★</text>
+<rect x="387.7" y="214.6" width="120" height="30" rx="15" fill="#dc2626"/>
+<text x="447.7" y="234.6" class="lbl" text-anchor="middle">🏫 培训项目</text>
+<line x1="568.9" y1="289.5" x2="485.8" y2="337.5" stroke="#0d9488" stroke-width="2" opacity="0.35"/>
+<circle cx="537.7" cy="307.5" r="3.5" fill="#0d9488" opacity="0.7"/>
+<text x="523.7" y="311.5" class="res" text-anchor="end">Hollingsworth &amp; Dror  ★★★★★</text>
+<circle cx="498.8" cy="330.0" r="3.5" fill="#0d9488" opacity="0.7"/>
+<text x="484.8" y="334.0" class="res" text-anchor="end">Gapsys et al. 2024  ★★★★</text>
+<rect x="408.4" y="332.5" width="120" height="30" rx="15" fill="#0d9488"/>
+<text x="468.4" y="352.5" class="lbl" text-anchor="middle">📄 科研论文</text>
+<circle cx="622" cy="262" r="55" fill="#0000000a"/>
+<circle cx="620" cy="260" r="55" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+<text x="620" y="252" class="ct" text-anchor="middle">MD 学习</text>
+<text x="620" y="274" class="cs" text-anchor="middle">资源全景</text>
+</svg>

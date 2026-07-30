@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 860 740">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 22px; font-weight: 700; fill: #111827; }
+  .colh   { font-size: 14px; font-weight: 600; fill: #374151; letter-spacing: 1px; }
+  .slabel { font-size: 13px; font-weight: 600; fill: #1f2937; }
+  .dtit   { font-size: 13px; font-weight: 600; fill: #111827; }
+  .ditem  { font-size: 12px; fill: #4b5563; }
+  .yn     { font-size: 12px; font-weight: 600; fill: #059669; }
+  .no     { font-size: 12px; font-weight: 600; fill: #dc2626; }
+</style>
+<rect width="860" height="740" fill="#ffffff"/>
+<text x="430" y="32" class="title" text-anchor="middle">MD 单步循环流程</text>
+<text x="180" y="68" class="colh" text-anchor="middle">基本流程</text>
+<text x="610" y="68" class="colh" text-anchor="middle">详细说明</text>
+<defs>
+<marker id="a-right" markerWidth="10" markerHeight="8" refX="10" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+  <polygon points="0 0, 0 8, 10 4" fill="#dc2626"/>
+</marker>
+</defs>
+<rect x="40" y="90" width="280" height="42" rx="8" fill="#f0f4ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="180" y="116" class="slabel" text-anchor="middle">初始化系统 (Initialize)</text>
+<rect x="40" y="168" width="280" height="42" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="180" y="194" class="slabel" text-anchor="middle">计算力 (Compute forces)</text>
+<rect x="40" y="246" width="280" height="42" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="180" y="272" class="slabel" text-anchor="middle">更新位置与速度</text>
+<rect x="40" y="324" width="280" height="42" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="180" y="350" class="slabel" text-anchor="middle">输出数据 (Write out)</text>
+<polygon points="180,408 320,436 180,464 40,436" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="180" y="441" class="slabel" text-anchor="middle">是否最后一步？</text>
+<rect x="40" y="540" width="280" height="42" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+<text x="180" y="566" class="slabel" text-anchor="middle">分析数据 (Analyze)</text>
+<line x1="180" y1="132" x2="180" y2="156" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="173,156 187,156 180,166" fill="#9ca3af" stroke="#9ca3af" stroke-width="1"/>
+<line x1="180" y1="210" x2="180" y2="234" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="173,234 187,234 180,244" fill="#9ca3af" stroke="#9ca3af" stroke-width="1"/>
+<line x1="180" y1="288" x2="180" y2="312" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="173,312 187,312 180,322" fill="#9ca3af" stroke="#9ca3af" stroke-width="1"/>
+<line x1="180" y1="366" x2="180" y2="396" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="173,396 187,396 180,406" fill="#9ca3af" stroke="#9ca3af" stroke-width="1"/>
+<line x1="180" y1="464" x2="180" y2="530" stroke="#10b981" stroke-width="1.5"/>
+<polygon points="173,530 187,530 180,540" fill="#10b981" stroke="#10b981" stroke-width="1"/>
+<text x="194" y="476" class="yn">是</text>
+<line x1="40" y1="436" x2="20" y2="436" stroke="#dc2626" stroke-width="1.5"/>
+<line x1="20" y1="436" x2="20" y2="189" stroke="#dc2626" stroke-width="1.5"/>
+<line x1="20" y1="189" x2="40" y2="189" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a-right)"/>
+<text x="-5" y="426" class="no" text-anchor="end" font-size="13">否 / 继续循环</text>
+<line x1="320" y1="111" x2="400" y2="111" stroke="#d1d5db" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="320" y1="189" x2="400" y2="189" stroke="#d1d5db" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="320" y1="267" x2="400" y2="267" stroke="#d1d5db" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="320" y1="345" x2="400" y2="345" stroke="#d1d5db" stroke-width="1" stroke-dasharray="3,2"/>
+<line x1="320" y1="561" x2="400" y2="561" stroke="#d1d5db" stroke-width="1" stroke-dasharray="3,2"/>
+<rect x="401" y="73" width="420" height="82" rx="8" fill="#00000006"/>
+<rect x="400" y="72" width="420" height="82" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.2"/>
+<rect x="400" y="78" width="4" height="70" rx="2" fill="#2563eb"/>
+<text x="418" y="88" class="dtit">初始化</text>
+<text x="420" y="104" class="ditem">• 读取或生成初始坐标 (PDB / .gro)</text>
+<text x="420" y="122" class="ditem">• 按 Maxwell-Boltzmann 分布生成速度</text>
+<text x="420" y="140" class="ditem">• 将初始状态保存在内存中</text>
+<rect x="401" y="159" width="420" height="64" rx="8" fill="#00000006"/>
+<rect x="400" y="158" width="420" height="64" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.2"/>
+<rect x="400" y="164" width="4" height="52" rx="2" fill="#059669"/>
+<text x="418" y="174" class="dtit">力的计算</text>
+<text x="420" y="190" class="ditem">• 邻域搜索：Verlet 列表 / 元胞链表</text>
+<text x="420" y="208" class="ditem">• 计算成键项 (键/角/二面角) + 非键项 (LJ/库仑)</text>
+<rect x="401" y="237" width="420" height="64" rx="8" fill="#00000006"/>
+<rect x="400" y="236" width="420" height="64" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2"/>
+<rect x="400" y="242" width="4" height="52" rx="2" fill="#7c3aed"/>
+<text x="418" y="252" class="dtit">时间积分</text>
+<text x="420" y="268" class="ditem">• Velocity-Verlet 或 Leapfrog 积分器，步长 dt</text>
+<text x="420" y="286" class="ditem">• 根据需要施加恒温器 / 恒压器</text>
+<rect x="401" y="315" width="420" height="64" rx="8" fill="#00000006"/>
+<rect x="400" y="314" width="420" height="64" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.2"/>
+<rect x="400" y="320" width="4" height="52" rx="2" fill="#ea580c"/>
+<text x="418" y="330" class="dtit">数据输出</text>
+<text x="420" y="346" class="ditem">• 按指定间隔保存坐标（和速度）</text>
+<text x="420" y="364" class="ditem">• 输出格式：.xtc (压缩) / .trr (全精度) / .gro</text>
+<rect x="401" y="397" width="420" height="82" rx="8" fill="#00000006"/>
+<rect x="400" y="396" width="420" height="82" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.2"/>
+<rect x="400" y="402" width="4" height="70" rx="2" fill="#dc2626"/>
+<text x="418" y="412" class="dtit">收敛判断</text>
+<text x="420" y="428" class="ditem">• 检查基本量：温度、压力、总能量</text>
+<text x="420" y="446" class="ditem">• 监测结构指标：RMSD、Rg、SASA、氢键</text>
+<text x="420" y="464" class="ditem">• 若未收敛 → 继续 MD 循环</text>
+<rect x="401" y="531" width="420" height="64" rx="8" fill="#00000006"/>
+<rect x="400" y="530" width="420" height="64" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.2"/>
+<rect x="400" y="536" width="4" height="52" rx="2" fill="#0d9488"/>
+<text x="418" y="546" class="dtit">后处理分析</text>
+<text x="420" y="562" class="ditem">• 计算高级量：关联函数、扩散系数</text>
+<text x="420" y="580" class="ditem">• 分析序参数、自由能面等</text>
+</svg>

@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+<style>
+  text { font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", "Droid Sans Fallback", sans-serif; }
+  .ttl { font-size: 26px; font-weight: 700; fill: #1e293b; }
+  .sub { font-size: 15px; fill: #64748b; }
+  .yr { font-size: 16px; font-weight: 700; }
+  .ct { font-size: 15px; font-weight: 600; fill: #1e293b; }
+  .cd { font-size: 14px; fill: #475569; }
+</style>
+<defs>
+  <linearGradient id="titleBg" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#1e40af"/>
+    <stop offset="100%" stop-color="#7c3aed"/>
+  </linearGradient>
+  <filter id="shadow">
+    <feDropShadow dx="0" dy="2" stdDeviation="4" flood-opacity="0.12"/>
+  </filter>
+</defs>
+<rect x="0" y="0" width="1600" height="1100" fill="#f8fafc"/>
+<rect x="0" y="0" width="1600" height="5" fill="url(#titleBg)"/>
+<text x="800" y="50" class="ttl" text-anchor="middle">分子动力学模拟（MD）发展时间线</text>
+<text x="800" y="74" class="sub" text-anchor="middle">1957 — 2026</text>
+<line x1="60" y1="270" x2="1540" y2="270" stroke="#cbd5e1" stroke-width="3"/>
+<rect x="60" y="248" width="500" height="44" rx="6" fill="#1967d2" opacity="0.15"/>
+<text x="310" y="275" font-size="14" font-weight="600" fill="#1967d2" text-anchor="middle">奠基时期</text>
+<rect x="560" y="248" width="980" height="44" rx="6" fill="#1e8e3e" opacity="0.15"/>
+<text x="1050" y="275" font-size="14" font-weight="600" fill="#1e8e3e" text-anchor="middle">发展成熟期</text>
+<line x1="140" y1="225" x2="140" y2="270" stroke="#1967d2" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="140" cy="270" r="7" fill="#1967d2" stroke="#fff" stroke-width="2.5"/>
+<rect x="15" y="95" width="250" height="130" rx="8" fill="#e8f0fe" stroke="#1967d2" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="15" y="95" width="5" height="130" rx="2" fill="#1967d2"/>
+<text x="31" y="117" class="yr" fill="#1967d2">1957</text>
+<text x="31" y="141" class="ct">首次 MD 模拟</text>
+<text x="31" y="165" class="cd" font-weight="500" fill="#1967d2">Alder &amp; Wainwright</text>
+<text x="31" y="189" class="cd">硬球流体MD模拟，揭示固-液转变</text>
+<line x1="330" y1="270" x2="330" y2="315" stroke="#1967d2" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="330" cy="270" r="7" fill="#1967d2" stroke="#fff" stroke-width="2.5"/>
+<rect x="205" y="315" width="250" height="130" rx="8" fill="#e8f0fe" stroke="#1967d2" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="205" y="315" width="5" height="130" rx="2" fill="#1967d2"/>
+<text x="221" y="337" class="yr" fill="#1967d2">1964</text>
+<text x="221" y="361" class="ct">首次真实势能</text>
+<text x="221" y="385" class="cd" font-weight="500" fill="#1967d2">Rahman</text>
+<text x="221" y="409" class="cd">液态氩MD，首次用 LJ 势能函数</text>
+<line x1="520" y1="225" x2="520" y2="270" stroke="#1967d2" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="520" cy="270" r="7" fill="#1967d2" stroke="#fff" stroke-width="2.5"/>
+<rect x="395" y="95" width="250" height="130" rx="8" fill="#e8f0fe" stroke="#1967d2" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="395" y="95" width="5" height="130" rx="2" fill="#1967d2"/>
+<text x="411" y="117" class="yr" fill="#1967d2">1977</text>
+<text x="411" y="141" class="ct">★首次蛋白质 MD</text>
+<text x="411" y="165" class="cd" font-weight="500" fill="#1967d2">McCammon, Gelin &amp; Karplus</text>
+<text x="411" y="189" class="cd">BPTI 首次蛋白质MD模拟 (Nature)</text>
+<line x1="710" y1="270" x2="710" y2="315" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="710" cy="270" r="7" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<rect x="585" y="315" width="250" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="585" y="315" width="5" height="130" rx="2" fill="#1e8e3e"/>
+<text x="601" y="337" class="yr" fill="#1e8e3e">1981</text>
+<text x="601" y="361" class="ct">AMBER 发布</text>
+<text x="601" y="385" class="cd" font-weight="500" fill="#1e8e3e">Peter Kollman 组 (UCSF)</text>
+<text x="601" y="409" class="cd">发布 AMBER，奠定生物分子力场标准</text>
+<line x1="900" y1="225" x2="900" y2="270" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="900" cy="270" r="7" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<rect x="775" y="95" width="250" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="775" y="95" width="5" height="130" rx="2" fill="#1e8e3e"/>
+<text x="791" y="117" class="yr" fill="#1e8e3e">1995</text>
+<text x="791" y="141" class="ct">GROMACS / LAMMPS</text>
+<text x="791" y="165" class="cd" font-weight="500" fill="#1e8e3e">Berendsen 组 &amp; Sandia</text>
+<text x="791" y="189" class="cd">两大开源MD引擎相继发布</text>
+<line x1="1090" y1="270" x2="1090" y2="315" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1090" cy="270" r="7" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<rect x="965" y="315" width="250" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="965" y="315" width="5" height="130" rx="2" fill="#1e8e3e"/>
+<text x="981" y="337" class="yr" fill="#1e8e3e">1998</text>
+<text x="981" y="361" class="ct">μs 级模拟</text>
+<text x="981" y="385" class="cd" font-weight="500" fill="#1e8e3e">Duan &amp; Kollman</text>
+<text x="981" y="409" class="cd">Science：首次微秒级蛋白质折叠模拟</text>
+<line x1="1280" y1="225" x2="1280" y2="270" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1280" cy="270" r="7" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<rect x="1155" y="95" width="250" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="1155" y="95" width="5" height="130" rx="2" fill="#1e8e3e"/>
+<text x="1171" y="117" class="yr" fill="#1e8e3e">2008</text>
+<text x="1171" y="141" class="ct">GPU 加速时代</text>
+<text x="1171" y="165" class="cd" font-weight="500" fill="#1e8e3e">GROMACS / AMBER / NAMD</text>
+<text x="1171" y="189" class="cd">GPU 加速，模拟速度提升 10~100 倍</text>
+<line x1="1470" y1="270" x2="1470" y2="315" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1470" cy="270" r="7" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<rect x="1345" y="315" width="250" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="1345" y="315" width="5" height="130" rx="2" fill="#1e8e3e"/>
+<text x="1361" y="337" class="yr" fill="#1e8e3e">2010s</text>
+<text x="1361" y="361" class="ct">Anton 专用机</text>
+<text x="1361" y="385" class="cd" font-weight="500" fill="#1e8e3e">D. E. Shaw Research</text>
+<text x="1361" y="409" class="cd">Anton 系列专用超算，毫秒级MD模拟</text>
+<line x1="60" y1="740" x2="1540" y2="740" stroke="#cbd5e1" stroke-width="3"/>
+<rect x="60" y="718" width="560" height="44" rx="6" fill="#9334e6" opacity="0.15"/>
+<text x="340" y="745" font-size="14" font-weight="600" fill="#9334e6" text-anchor="middle">AI融合期</text>
+<rect x="620" y="718" width="920" height="44" rx="6" fill="#d93025" opacity="0.15"/>
+<text x="1080" y="745" font-size="14" font-weight="600" fill="#d93025" text-anchor="middle">E级超算与全细胞期</text>
+<line x1="170" y1="695" x2="170" y2="740" stroke="#9334e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="170" cy="740" r="7" fill="#9334e6" stroke="#fff" stroke-width="2.5"/>
+<rect x="45" y="565" width="250" height="130" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="45" y="565" width="5" height="130" rx="2" fill="#9334e6"/>
+<text x="61" y="587" class="yr" fill="#9334e6">2013</text>
+<text x="61" y="611" class="ct">★诺贝尔化学奖</text>
+<text x="61" y="635" class="cd" font-weight="500" fill="#9334e6">Karplus, Levitt &amp; Warshel</text>
+<text x="61" y="659" class="cd">多尺度模型获诺贝尔化学奖</text>
+<line x1="360" y1="740" x2="360" y2="785" stroke="#9334e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="360" cy="740" r="7" fill="#9334e6" stroke="#fff" stroke-width="2.5"/>
+<rect x="235" y="785" width="250" height="130" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="235" y="785" width="5" height="130" rx="2" fill="#9334e6"/>
+<text x="251" y="807" class="yr" fill="#9334e6">2017</text>
+<text x="251" y="831" class="ct">ML 力场开端</text>
+<text x="251" y="855" class="cd" font-weight="500" fill="#9334e6">ANI 神经网络力场</text>
+<text x="251" y="879" class="cd">深度学习覆盖小分子有机化学空间</text>
+<line x1="550" y1="695" x2="550" y2="740" stroke="#9334e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="550" cy="740" r="7" fill="#9334e6" stroke="#fff" stroke-width="2.5"/>
+<rect x="425" y="565" width="250" height="130" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="425" y="565" width="5" height="130" rx="2" fill="#9334e6"/>
+<text x="441" y="587" class="yr" fill="#9334e6">2022</text>
+<text x="441" y="611" class="ct">等变 ML 力场</text>
+<text x="441" y="635" class="cd" font-weight="500" fill="#9334e6">NequIP / MACE</text>
+<text x="441" y="659" class="cd">等变神经网络，精度逼近QM水平</text>
+<line x1="740" y1="740" x2="740" y2="785" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="740" cy="740" r="7" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<rect x="615" y="785" width="250" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="615" y="785" width="5" height="130" rx="2" fill="#d93025"/>
+<text x="631" y="807" class="yr" fill="#d93025">2023</text>
+<text x="631" y="831" class="ct">全细胞模拟蓝图</text>
+<text x="631" y="855" class="cd" font-weight="500" fill="#d93025">Marrink 组 &amp; Luthey-Schulten</text>
+<text x="631" y="879" class="cd">JCVI-syn3A 最小细胞全细胞MD蓝图</text>
+<line x1="930" y1="695" x2="930" y2="740" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="930" cy="740" r="7" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<rect x="805" y="565" width="250" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="805" y="565" width="5" height="130" rx="2" fill="#d93025"/>
+<text x="821" y="587" class="yr" fill="#d93025">2024</text>
+<text x="821" y="611" class="ct">★AI2BMD/Exascale</text>
+<text x="821" y="635" class="cd" font-weight="500" fill="#d93025">ML力场达 ab initio 精度</text>
+<text x="821" y="659" class="cd">Nature 发表；E级超算上线</text>
+<line x1="1120" y1="740" x2="1120" y2="785" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1120" cy="740" r="7" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<rect x="995" y="785" width="250" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="995" y="785" width="5" height="130" rx="2" fill="#d93025"/>
+<text x="1011" y="807" class="yr" fill="#d93025">2025</text>
+<text x="1011" y="831" class="ct">E级超算适配</text>
+<text x="1011" y="855" class="cd" font-weight="500" fill="#d93025">GROMACS / LAMMPS</text>
+<text x="1011" y="879" class="cd">65k核/2亿原子体系 35 ns/天</text>
+<line x1="1310" y1="695" x2="1310" y2="740" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1310" cy="740" r="7" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<rect x="1185" y="565" width="250" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="1185" y="565" width="5" height="130" rx="2" fill="#d93025"/>
+<text x="1201" y="587" class="yr" fill="#d93025">2026</text>
+<text x="1201" y="611" class="ct">Bentopy 全细胞建模</text>
+<text x="1201" y="635" class="cd" font-weight="500" fill="#d93025">Westendorp 等</text>
+<text x="1201" y="659" class="cd">Cryo-EM + MD 全自动全细胞建模</text>
+<rect x="430" y="1050" width="740" height="36" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)"/>
+<circle cx="460" cy="1068" r="5" fill="#1967d2"/>
+<text x="472" y="1072" font-size="14" fill="#334155" font-weight="500">奠基时期</text>
+<circle cx="610" cy="1068" r="5" fill="#1e8e3e"/>
+<text x="622" y="1072" font-size="14" fill="#334155" font-weight="500">发展成熟期</text>
+<circle cx="760" cy="1068" r="5" fill="#9334e6"/>
+<text x="772" y="1072" font-size="14" fill="#334155" font-weight="500">AI融合期</text>
+<circle cx="910" cy="1068" r="5" fill="#d93025"/>
+<text x="922" y="1072" font-size="14" fill="#334155" font-weight="500">E级超算与全细胞期</text>
+</svg>

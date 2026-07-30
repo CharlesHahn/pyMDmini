@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480">
+<style>
+  text { font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", sans-serif; }
+  .title  { font-size: 14px; font-weight: 700; fill: #ffffff; }
+  .sub    { font-size: 9px;  fill: #ffffff; opacity: 0.8; }
+  .lbl    { font-size: 10px; font-weight: 600; fill: #6b7280; }
+  .desc   { font-size: 12px; font-weight: 500; fill: #111827; }
+  .tag    { font-size: 10px; font-weight: 600; }
+</style>
+<rect width="800" height="480" fill="#ffffff"/>
+<rect x="20" y="20" width="370" height="210" rx="8" fill="#00000006"/>
+<rect x="18" y="18" width="370" height="210" rx="8" fill="#f0f7ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="18" y="18" width="370" height="40" rx="8" fill="#2563eb"/>
+<rect x="18" y="54" width="370" height="4" fill="#2563eb"/>
+<text x="34" y="36" class="title">① 积分器步长</text>
+<text x="34" y="50" class="sub">Integrator · Time Step</text>
+<rect x="34" y="63" width="26" height="16" rx="3" fill="#e5e7eb"/>
+<text x="47" y="73" class="lbl" text-anchor="middle">理想</text>
+<text x="68" y="73" class="desc">无限小步长，连续积分</text>
+<line x1="47" y1="96" x2="47" y2="88" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="44,88 50,88 47,83" fill="#9ca3af"/>
+<rect x="34" y="115" width="26" height="16" rx="3" fill="#2563eb" opacity="0.15"/>
+<text x="47" y="125" class="lbl" text-anchor="middle" fill="#2563eb">实际</text>
+<text x="68" y="125" class="desc">有限步长 Δt = 1–2 fs</text>
+<line x1="34" y1="150" x2="372" y2="150" stroke="#e5e7eb" stroke-width="1"/>
+<rect x="34" y="167" width="26" height="16" rx="3" fill="#059669" opacity="0.12"/>
+<text x="47" y="177" class="tag" text-anchor="middle" fill="#059669">收益</text>
+<text x="68" y="177" class="desc" fill="#059669">计算在有限算力下可行</text>
+<rect x="34" y="197" width="26" height="16" rx="3" fill="#dc2626" opacity="0.12"/>
+<text x="47" y="207" class="tag" text-anchor="middle" fill="#dc2626">代价</text>
+<text x="68" y="207" class="desc" fill="#dc2626">离散化误差，能量漂移</text>
+<rect x="414" y="20" width="370" height="210" rx="8" fill="#00000006"/>
+<rect x="412" y="18" width="370" height="210" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="412" y="18" width="370" height="40" rx="8" fill="#ea580c"/>
+<rect x="412" y="54" width="370" height="4" fill="#ea580c"/>
+<text x="428" y="36" class="title">② 截断 + 邻居列表</text>
+<text x="428" y="50" class="sub">Cutoff · Verlet List</text>
+<rect x="428" y="63" width="26" height="16" rx="3" fill="#e5e7eb"/>
+<text x="441" y="73" class="lbl" text-anchor="middle">理想</text>
+<text x="462" y="73" class="desc">全空间 N² 对逐一计算</text>
+<line x1="441" y1="96" x2="441" y2="88" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="438,88 444,88 441,83" fill="#9ca3af"/>
+<rect x="428" y="115" width="26" height="16" rx="3" fill="#ea580c" opacity="0.15"/>
+<text x="441" y="125" class="lbl" text-anchor="middle" fill="#ea580c">实际</text>
+<text x="462" y="125" class="desc">截断半径 r_c，每 N 步重建</text>
+<line x1="428" y1="150" x2="766" y2="150" stroke="#e5e7eb" stroke-width="1"/>
+<rect x="428" y="167" width="26" height="16" rx="3" fill="#059669" opacity="0.12"/>
+<text x="441" y="177" class="tag" text-anchor="middle" fill="#059669">收益</text>
+<text x="462" y="177" class="desc" fill="#059669">O(N²) → O(N)，计算量大幅降低</text>
+<rect x="428" y="197" width="26" height="16" rx="3" fill="#dc2626" opacity="0.12"/>
+<text x="441" y="207" class="tag" text-anchor="middle" fill="#dc2626">代价</text>
+<text x="462" y="207" class="desc" fill="#dc2626">截断误差，小概率漏对</text>
+<rect x="20" y="254" width="370" height="210" rx="8" fill="#00000006"/>
+<rect x="18" y="252" width="370" height="210" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="18" y="252" width="370" height="40" rx="8" fill="#7c3aed"/>
+<rect x="18" y="288" width="370" height="4" fill="#7c3aed"/>
+<text x="34" y="270" class="title">③ 键约束</text>
+<text x="34" y="284" class="sub">LINCS · SHAKE · SETTLE</text>
+<rect x="34" y="297" width="26" height="16" rx="3" fill="#e5e7eb"/>
+<text x="47" y="307" class="lbl" text-anchor="middle">理想</text>
+<text x="68" y="307" class="desc">键自由振动 (~3600 cm⁻¹)</text>
+<line x1="47" y1="330" x2="47" y2="322" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="44,322 50,322 47,317" fill="#9ca3af"/>
+<rect x="34" y="349" width="26" height="16" rx="3" fill="#7c3aed" opacity="0.15"/>
+<text x="47" y="359" class="lbl" text-anchor="middle" fill="#7c3aed">实际</text>
+<text x="68" y="359" class="desc">冻结键长，固定几何</text>
+<line x1="34" y1="384" x2="372" y2="384" stroke="#e5e7eb" stroke-width="1"/>
+<rect x="34" y="401" width="26" height="16" rx="3" fill="#059669" opacity="0.12"/>
+<text x="47" y="411" class="tag" text-anchor="middle" fill="#059669">收益</text>
+<text x="68" y="411" class="desc" fill="#059669">步长 0.5→2 fs，速度 ×4</text>
+<rect x="34" y="431" width="26" height="16" rx="3" fill="#dc2626" opacity="0.12"/>
+<text x="47" y="441" class="tag" text-anchor="middle" fill="#dc2626">代价</text>
+<text x="68" y="441" class="desc" fill="#dc2626">丢失键振动信息</text>
+<rect x="414" y="254" width="370" height="210" rx="8" fill="#00000006"/>
+<rect x="412" y="252" width="370" height="210" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="412" y="252" width="370" height="40" rx="8" fill="#059669"/>
+<rect x="412" y="288" width="370" height="4" fill="#059669"/>
+<text x="428" y="270" class="title">④ 恒温恒压</text>
+<text x="428" y="284" class="sub">V-rescale · Parrinello-Rahman</text>
+<rect x="428" y="297" width="26" height="16" rx="3" fill="#e5e7eb"/>
+<text x="441" y="307" class="lbl" text-anchor="middle">理想</text>
+<text x="462" y="307" class="desc">自然热力学过程</text>
+<line x1="441" y1="330" x2="441" y2="322" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="438,322 444,322 441,317" fill="#9ca3af"/>
+<rect x="428" y="349" width="26" height="16" rx="3" fill="#059669" opacity="0.15"/>
+<text x="441" y="359" class="lbl" text-anchor="middle" fill="#059669">实际</text>
+<text x="462" y="359" class="desc">人工耦合算法控制 T / P</text>
+<line x1="428" y1="384" x2="766" y2="384" stroke="#e5e7eb" stroke-width="1"/>
+<rect x="428" y="401" width="26" height="16" rx="3" fill="#059669" opacity="0.12"/>
+<text x="441" y="411" class="tag" text-anchor="middle" fill="#059669">收益</text>
+<text x="462" y="411" class="desc" fill="#059669">可模拟 NVT / NPT 系综</text>
+<rect x="428" y="431" width="26" height="16" rx="3" fill="#dc2626" opacity="0.12"/>
+<text x="441" y="441" class="tag" text-anchor="middle" fill="#dc2626">代价</text>
+<text x="462" y="441" class="desc" fill="#dc2626">非物理扰动，影响动力学</text>
+</svg>

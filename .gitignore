@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+
+# VMD temporary files
+*.pdb~
+*.xyz~
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Temporary / logs
+*.log
+tmp/
+
+# Cloned reference
+toy-md-ref/
+
+# Local demo assets (not pushed)
+pymdmini/new_md_show/
+pymdmini/new_md_show.mp4

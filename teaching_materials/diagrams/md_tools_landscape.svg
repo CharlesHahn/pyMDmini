@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1200 580">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 24px; font-weight: 700; fill: #111827; }
+  .sub    { font-size: 13px; fill: #6b7280; }
+  .lnum   { font-size: 18px; font-weight: 700; }
+  .ltitle { font-size: 14px; font-weight: 600; fill: #111827; }
+  .lsub   { font-size: 11px; fill: #6b7280; }
+  .pill   { font-size: 12px; font-weight: 500; fill: #374151; }
+  .fw     { font-size: 12px; fill: #6b7280; }
+</style>
+<rect width="1200" height="580" fill="#ffffff"/>
+<text x="60" y="30" class="title">MD 工具生态全景图</text>
+<text x="60" y="52" class="sub">四层架构：从模拟引擎到分析工具</text>
+<rect x="50" y="80" width="1100" height="100" rx="10" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="50" y="80" width="6" height="100" rx="3" fill="#ea580c"/>
+<text x="68" y="104" class="lnum" fill="#ea580c">④</text>
+<text x="102" y="104" class="ltitle">📊 分析工具</text>
+<text x="68" y="126" class="lsub">轨迹分析与可视化</text>
+<line x1="197" y1="90" x2="197" y2="170" stroke="#fed7aa" stroke-width="1" opacity="0.6"/>
+<rect x="317" y="98" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="372" y="116" class="pill" fill="#ea580c" text-anchor="middle">VMD</text>
+<rect x="437" y="98" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="492" y="116" class="pill" fill="#ea580c" text-anchor="middle">PyMOL</text>
+<rect x="557" y="98" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="612" y="116" class="pill" fill="#ea580c" text-anchor="middle">ChimeraX</text>
+<rect x="677" y="98" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="732" y="116" class="pill" fill="#ea580c" text-anchor="middle">Mol*</text>
+<rect x="797" y="98" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="852" y="116" class="pill" fill="#ea580c" text-anchor="middle">MDAnalysis</text>
+<rect x="917" y="98" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="972" y="116" class="pill" fill="#ea580c" text-anchor="middle">MDTraj</text>
+<rect x="317" y="136" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="372" y="154" class="pill" fill="#ea580c" text-anchor="middle">Bio3D</text>
+<rect x="437" y="136" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="492" y="154" class="pill" fill="#ea580c" text-anchor="middle">PLIP</text>
+<rect x="557" y="136" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="612" y="154" class="pill" fill="#ea580c" text-anchor="middle">gmx_MMPBSA</text>
+<rect x="677" y="136" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="732" y="154" class="pill" fill="#ea580c" text-anchor="middle">ProLIF</text>
+<rect x="797" y="136" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="852" y="154" class="pill" fill="#ea580c" text-anchor="middle">PyReweighting</text>
+<rect x="917" y="136" width="110" height="28" rx="14" fill="#ffffff" stroke="#ea580c" stroke-width="1.2" opacity="0.9"/>
+<text x="972" y="154" class="pill" fill="#ea580c" text-anchor="middle">DuIvyTools</text>
+<rect x="50" y="196" width="1100" height="100" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="50" y="196" width="6" height="100" rx="3" fill="#7c3aed"/>
+<text x="68" y="220" class="lnum" fill="#7c3aed">③</text>
+<text x="102" y="220" class="ltitle">⚡ 增强采样与高级方法</text>
+<text x="68" y="242" class="lsub">突破时间尺度限制</text>
+<line x1="197" y1="206" x2="197" y2="286" stroke="#ddd6fe" stroke-width="1" opacity="0.6"/>
+<rect x="377" y="214" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="432" y="232" class="pill" fill="#7c3aed" text-anchor="middle">PLUMED</text>
+<rect x="497" y="214" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="552" y="232" class="pill" fill="#7c3aed" text-anchor="middle">Colvars</text>
+<rect x="617" y="214" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="672" y="232" class="pill" fill="#7c3aed" text-anchor="middle">SSAGES</text>
+<rect x="737" y="214" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="792" y="232" class="pill" fill="#7c3aed" text-anchor="middle">MetaD</text>
+<rect x="857" y="214" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="912" y="232" class="pill" fill="#7c3aed" text-anchor="middle">OPES</text>
+<rect x="377" y="252" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="432" y="270" class="pill" fill="#7c3aed" text-anchor="middle">REMD</text>
+<rect x="497" y="252" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="552" y="270" class="pill" fill="#7c3aed" text-anchor="middle">aMD</text>
+<rect x="617" y="252" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="672" y="270" class="pill" fill="#7c3aed" text-anchor="middle">PyEMMA</text>
+<rect x="737" y="252" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="792" y="270" class="pill" fill="#7c3aed" text-anchor="middle">HTMD</text>
+<rect x="857" y="252" width="110" height="28" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="1.2" opacity="0.9"/>
+<text x="912" y="270" class="pill" fill="#7c3aed" text-anchor="middle">MSMBuilder</text>
+<rect x="50" y="312" width="1100" height="100" rx="10" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="50" y="312" width="6" height="100" rx="3" fill="#059669"/>
+<text x="68" y="336" class="lnum" fill="#059669">②</text>
+<text x="102" y="336" class="ltitle">🔧 建模与系统准备</text>
+<text x="68" y="358" class="lsub">从 PDB 到可模拟体系</text>
+<line x1="197" y1="322" x2="197" y2="402" stroke="#a7f3d0" stroke-width="1" opacity="0.6"/>
+<rect x="317" y="330" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="372" y="348" class="pill" fill="#059669" text-anchor="middle">CHARMM-GUI</text>
+<rect x="437" y="330" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="492" y="348" class="pill" fill="#059669" text-anchor="middle">AmberTools</text>
+<rect x="557" y="330" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="612" y="348" class="pill" fill="#059669" text-anchor="middle">PDBFixer</text>
+<rect x="677" y="330" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="732" y="348" class="pill" fill="#059669" text-anchor="middle">pdb2gmx</text>
+<rect x="797" y="330" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="852" y="348" class="pill" fill="#059669" text-anchor="middle">tleap</text>
+<rect x="917" y="330" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="972" y="348" class="pill" fill="#059669" text-anchor="middle">CGenFF</text>
+<rect x="317" y="368" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="372" y="386" class="pill" fill="#059669" text-anchor="middle">GAFF</text>
+<rect x="437" y="368" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="492" y="386" class="pill" fill="#059669" text-anchor="middle">ACPYPE</text>
+<rect x="557" y="368" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="612" y="386" class="pill" fill="#059669" text-anchor="middle">PROPKA</text>
+<rect x="677" y="368" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="732" y="386" class="pill" fill="#059669" text-anchor="middle">H++</text>
+<rect x="797" y="368" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="852" y="386" class="pill" fill="#059669" text-anchor="middle">PDB2PQR</text>
+<rect x="917" y="368" width="110" height="28" rx="14" fill="#ffffff" stroke="#059669" stroke-width="1.2" opacity="0.9"/>
+<text x="972" y="386" class="pill" fill="#059669" text-anchor="middle">OpenFF</text>
+<rect x="50" y="428" width="1100" height="100" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="50" y="428" width="6" height="100" rx="3" fill="#2563eb"/>
+<text x="68" y="452" class="lnum" fill="#2563eb">①</text>
+<text x="102" y="452" class="ltitle">⚙️ 模拟引擎</text>
+<text x="68" y="474" class="lsub">核心计算引擎</text>
+<line x1="197" y1="438" x2="197" y2="518" stroke="#bfdbfe" stroke-width="1" opacity="0.6"/>
+<rect x="317" y="446" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="372" y="464" class="pill" fill="#2563eb" text-anchor="middle">GROMACS</text>
+<rect x="437" y="446" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="492" y="464" class="pill" fill="#2563eb" text-anchor="middle">AMBER</text>
+<rect x="557" y="446" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="612" y="464" class="pill" fill="#2563eb" text-anchor="middle">NAMD</text>
+<rect x="677" y="446" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="732" y="464" class="pill" fill="#2563eb" text-anchor="middle">CHARMM</text>
+<rect x="797" y="446" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="852" y="464" class="pill" fill="#2563eb" text-anchor="middle">OpenMM</text>
+<rect x="917" y="446" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="972" y="464" class="pill" fill="#2563eb" text-anchor="middle">Desmond</text>
+<rect x="377" y="484" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="432" y="502" class="pill" fill="#2563eb" text-anchor="middle">LAMMPS</text>
+<rect x="497" y="484" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="552" y="502" class="pill" fill="#2563eb" text-anchor="middle">CP2K</text>
+<rect x="617" y="484" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="672" y="502" class="pill" fill="#2563eb" text-anchor="middle">Tinker</text>
+<rect x="737" y="484" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="792" y="502" class="pill" fill="#2563eb" text-anchor="middle">GROMOS</text>
+<rect x="857" y="484" width="110" height="28" rx="14" fill="#ffffff" stroke="#2563eb" stroke-width="1.2" opacity="0.9"/>
+<text x="912" y="502" class="pill" fill="#2563eb" text-anchor="middle">GENESIS</text>
+<rect x="50" y="548" width="1100" height="22" rx="6" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
+<text x="62" y="563" class="fw">🔬 力场体系：AMBER · CHARMM · OPLS · GROMOS · GAFF · CGenFF · Martini 3 · ANI · MACE · AMOEBA</text>
+</svg>

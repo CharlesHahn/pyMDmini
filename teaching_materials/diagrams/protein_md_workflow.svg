@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400">
+<style>
+  text { font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 14px; font-weight: 700; fill: #ffffff; }
+  .sub    { font-size: 9px;  fill: #ffffff; opacity: 0.8; }
+  .lbl    { font-size: 10px; font-weight: 600; fill: #6b7280; }
+  .desc   { font-size: 11px; font-weight: 500; fill: #374151; }
+</style>
+<rect width="960" height="400" fill="#ffffff"/>
+<rect x="25" y="27" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="23" y="25" width="170" height="135" rx="8" fill="#f0f7ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="23" y="25" width="170" height="38" rx="8" fill="#2563eb"/>
+<rect x="23" y="59" width="170" height="4" fill="#2563eb"/>
+<text x="35" y="43" class="title">① 预处理</text>
+<text x="35" y="56" class="sub">Preprocessing</text>
+<text x="35" y="81" class="lbl">清理</text>
+<text x="63" y="81" class="desc">去除杂原子、水分子</text>
+<text x="35" y="107" class="lbl">命令</text>
+<text x="63" y="107" class="desc">pdb2gmx -ignh</text>
+<rect x="211" y="27" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="209" y="25" width="170" height="135" rx="8" fill="#f0f7ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="209" y="25" width="170" height="38" rx="8" fill="#2563eb"/>
+<rect x="209" y="59" width="170" height="4" fill="#2563eb"/>
+<text x="221" y="43" class="title">② 产生拓扑</text>
+<text x="221" y="56" class="sub">Topology</text>
+<text x="221" y="81" class="lbl">力场</text>
+<text x="249" y="81" class="desc">AMBER / CHARMM</text>
+<text x="221" y="107" class="lbl">输出</text>
+<text x="249" y="107" class="desc">topol.top + .gro</text>
+<rect x="397" y="27" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="395" y="25" width="170" height="135" rx="8" fill="#f0f7ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="395" y="25" width="170" height="38" rx="8" fill="#2563eb"/>
+<rect x="395" y="59" width="170" height="4" fill="#2563eb"/>
+<text x="407" y="43" class="title">③ 设置盒子</text>
+<text x="407" y="56" class="sub">Define Box</text>
+<text x="407" y="81" class="lbl">形状</text>
+<text x="435" y="81" class="desc">十二面体 (dodecahedron)</text>
+<text x="407" y="107" class="lbl">命令</text>
+<text x="435" y="107" class="desc">editconf -d 1.0</text>
+<rect x="583" y="27" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="581" y="25" width="170" height="135" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="581" y="25" width="170" height="38" rx="8" fill="#7c3aed"/>
+<rect x="581" y="59" width="170" height="4" fill="#7c3aed"/>
+<text x="593" y="43" class="title">④ 溶剂化</text>
+<text x="593" y="56" class="sub">Solvation</text>
+<text x="593" y="81" class="lbl">水模型</text>
+<text x="621" y="81" class="desc">SPC/E / TIP3P</text>
+<text x="593" y="107" class="lbl">命令</text>
+<text x="621" y="107" class="desc">solvate -cs spc216</text>
+<rect x="769" y="27" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="767" y="25" width="170" height="135" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="767" y="25" width="170" height="38" rx="8" fill="#7c3aed"/>
+<rect x="767" y="59" width="170" height="4" fill="#7c3aed"/>
+<text x="779" y="43" class="title">⑤ 抗衡离子</text>
+<text x="779" y="56" class="sub">Add Ions</text>
+<text x="779" y="81" class="lbl">中和</text>
+<text x="807" y="81" class="desc">Na⁺/Cl⁻ 替换水</text>
+<text x="779" y="107" class="lbl">命令</text>
+<text x="807" y="107" class="desc">genion -neutral</text>
+<rect x="118" y="232" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="116" y="230" width="170" height="135" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="116" y="230" width="170" height="38" rx="8" fill="#7c3aed"/>
+<rect x="116" y="264" width="170" height="4" fill="#7c3aed"/>
+<text x="128" y="248" class="title">⑥ 能量最小化</text>
+<text x="128" y="261" class="sub">Energy Minimization</text>
+<text x="128" y="286" class="lbl">目的</text>
+<text x="156" y="286" class="desc">消除原子碰撞</text>
+<text x="128" y="312" class="lbl">方法</text>
+<text x="156" y="312" class="desc">steep (最陡下降)</text>
+<rect x="304" y="232" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="302" y="230" width="170" height="135" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="302" y="230" width="170" height="38" rx="8" fill="#059669"/>
+<rect x="302" y="264" width="170" height="4" fill="#059669"/>
+<text x="314" y="248" class="title">⑦ 限制性动力学</text>
+<text x="314" y="261" class="sub">Position Restrained MD</text>
+<text x="314" y="286" class="lbl">目的</text>
+<text x="342" y="286" class="desc">NVT → NPT 平衡</text>
+<text x="314" y="312" class="lbl">时长</text>
+<text x="342" y="312" class="desc">100 ~ 500 ps</text>
+<rect x="490" y="232" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="488" y="230" width="170" height="135" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="488" y="230" width="170" height="38" rx="8" fill="#059669"/>
+<rect x="488" y="264" width="170" height="4" fill="#059669"/>
+<text x="500" y="248" class="title">⑧ Production Run</text>
+<text x="500" y="261" class="sub">生产模拟</text>
+<text x="500" y="286" class="lbl">时长</text>
+<text x="528" y="286" class="desc">几十 ~ 几百 ns</text>
+<text x="500" y="312" class="lbl">输出</text>
+<text x="528" y="312" class="desc">轨迹 .xtc + 能量</text>
+<rect x="676" y="232" width="170" height="135" rx="8" fill="#00000006"/>
+<rect x="674" y="230" width="170" height="135" rx="8" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.5"/>
+<rect x="674" y="230" width="170" height="38" rx="8" fill="#0891b2"/>
+<rect x="674" y="264" width="170" height="4" fill="#0891b2"/>
+<text x="686" y="248" class="title">⑨ 结果分析</text>
+<text x="686" y="261" class="sub">Analysis</text>
+<text x="686" y="286" class="lbl">指标</text>
+<text x="714" y="286" class="desc">RMSD / Rg / SASA</text>
+<text x="686" y="312" class="lbl">工具</text>
+<text x="714" y="312" class="desc">gmx rms / sasa</text>
+<line x1="195" y1="92" x2="199" y2="92" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="199,87 199,97 208,92" fill="#9ca3af"/>
+<line x1="381" y1="92" x2="385" y2="92" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="385,87 385,97 394,92" fill="#9ca3af"/>
+<line x1="567" y1="92" x2="571" y2="92" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="571,87 571,97 580,92" fill="#9ca3af"/>
+<line x1="753" y1="92" x2="757" y2="92" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="757,87 757,97 766,92" fill="#9ca3af"/>
+<line x1="288" y1="297" x2="292" y2="297" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="292,292 292,302 301,297" fill="#9ca3af"/>
+<line x1="474" y1="297" x2="478" y2="297" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="478,292 478,302 487,297" fill="#9ca3af"/>
+<line x1="660" y1="297" x2="664" y2="297" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="664,292 664,302 673,297" fill="#9ca3af"/>
+<line x1="852" y1="160" x2="852" y2="195" stroke="#9ca3af" stroke-width="1.5"/>
+<line x1="852" y1="195" x2="201" y2="195" stroke="#9ca3af" stroke-width="1.5"/>
+<line x1="201" y1="195" x2="201" y2="222" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="197,222 205,222 201,228" fill="#9ca3af"/>
+<circle cx="852" cy="195" r="3" fill="#9ca3af"/>
+<circle cx="201" cy="195" r="3" fill="#9ca3af"/>
+</svg>

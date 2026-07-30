@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1200 520">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 24px; font-weight: 700; fill: #111827; }
+  .sub    { font-size: 13px; fill: #6b7280; }
+  .hdr    { font-size: 14px; font-weight: 600; fill: #ffffff; }
+  .sec    { font-size: 11px; fill: #9ca3af; letter-spacing: 1px; }
+  .val    { font-size: 13px; fill: #374151; }
+  .val-bold { font-size: 13px; font-weight: 600; fill: #111827; }
+  .small  { font-size: 11px; fill: #6b7280; }
+</style>
+<rect width="1200" height="520" fill="#ffffff"/>
+<text x="600" y="32" class="title" text-anchor="middle">NVE / NVT / NPT 三系综对比</text>
+<rect x="60" y="50" width="340" height="350" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="60" y="50" width="340" height="36" rx="10" fill="#2563eb"/>
+<rect x="60" y="80" width="340" height="6" fill="#2563eb"/>
+<text x="230" y="73" class="hdr" text-anchor="middle">NVE 微正则系综</text>
+<rect x="70" y="104" width="320" height="36" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1"/>
+<text x="230" y="120" class="val-bold" text-anchor="middle">孤立系统</text>
+<text x="230" y="135" class="small" text-anchor="middle">恒定：N, V, E (能量)</text>
+<text x="74" y="160" class="sec">可变化</text>
+<text x="386" y="160" class="val" text-anchor="end">P, T</text>
+<text x="74" y="180" class="sec">恒温器</text>
+<text x="386" y="180" class="val" text-anchor="end">❌ 不需要</text>
+<text x="74" y="200" class="sec">恒压器</text>
+<text x="386" y="200" class="val" text-anchor="end">❌ 不需要</text>
+<text x="74" y="220" class="sec">热力学势</text>
+<text x="386" y="220" class="val" text-anchor="end">内能 U</text>
+<text x="74" y="240" class="sec">实验室类比</text>
+<text x="386" y="240" class="val" text-anchor="end">绝热密闭容器</text>
+<line x1="74" y1="260" x2="386" y2="260" stroke="#bfdbfe" stroke-width="1" opacity="0.6"/>
+<text x="74" y="268" class="sec">适用场景</text>
+<text x="74" y="288" class="val">▸ 检验能量守恒</text>
+<text x="74" y="306" class="val">▸ 计算热导率</text>
+<text x="74" y="328" class="sec">典型模拟时间</text>
+<text x="386" y="328" class="val" text-anchor="end">~ps (短)</text>
+<rect x="430" y="50" width="340" height="350" rx="10" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="430" y="50" width="340" height="36" rx="10" fill="#ea580c"/>
+<rect x="430" y="80" width="340" height="6" fill="#ea580c"/>
+<text x="600" y="73" class="hdr" text-anchor="middle">NVT 正则系综</text>
+<rect x="440" y="104" width="320" height="36" rx="6" fill="#ffffff" stroke="#ea580c" stroke-width="1"/>
+<text x="600" y="120" class="val-bold" text-anchor="middle">热浴接触</text>
+<text x="600" y="135" class="small" text-anchor="middle">恒定：N, V, T (温度)</text>
+<text x="444" y="160" class="sec">可变化</text>
+<text x="756" y="160" class="val" text-anchor="end">E, P</text>
+<text x="444" y="180" class="sec">恒温器</text>
+<text x="756" y="180" class="val" text-anchor="end">✅ Thermostat</text>
+<text x="444" y="200" class="sec">恒压器</text>
+<text x="756" y="200" class="val" text-anchor="end">❌ 不需要</text>
+<text x="444" y="220" class="sec">热力学势</text>
+<text x="756" y="220" class="val" text-anchor="end">亥姆霍兹自由能 F</text>
+<text x="444" y="240" class="sec">实验室类比</text>
+<text x="756" y="240" class="val" text-anchor="end">恒温密闭容器</text>
+<line x1="444" y1="260" x2="756" y2="260" stroke="#fed7aa" stroke-width="1" opacity="0.6"/>
+<text x="444" y="268" class="sec">适用场景</text>
+<text x="444" y="288" class="val">▸ 升温/降温</text>
+<text x="444" y="306" class="val">▸ 体系密度已知</text>
+<text x="444" y="324" class="val">▸ 膜蛋白(固定面积)</text>
+<text x="444" y="346" class="sec">典型模拟时间</text>
+<text x="756" y="346" class="val" text-anchor="end">~ns</text>
+<rect x="800" y="50" width="340" height="350" rx="10" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+<rect x="800" y="50" width="340" height="36" rx="10" fill="#dc2626"/>
+<rect x="800" y="80" width="340" height="6" fill="#dc2626"/>
+<text x="970" y="73" class="hdr" text-anchor="middle">NPT 等温等压系综</text>
+<rect x="810" y="104" width="320" height="36" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1"/>
+<text x="970" y="120" class="val-bold" text-anchor="middle">热浴+压浴</text>
+<text x="970" y="135" class="small" text-anchor="middle">恒定：N, P, T (压力+温度)</text>
+<text x="814" y="160" class="sec">可变化</text>
+<text x="1126" y="160" class="val" text-anchor="end">E, V</text>
+<text x="814" y="180" class="sec">恒温器</text>
+<text x="1126" y="180" class="val" text-anchor="end">✅ Thermostat</text>
+<text x="814" y="200" class="sec">恒压器</text>
+<text x="1126" y="200" class="val" text-anchor="end">✅ Barostat</text>
+<text x="814" y="220" class="sec">热力学势</text>
+<text x="1126" y="220" class="val" text-anchor="end">吉布斯自由能 G</text>
+<text x="814" y="240" class="sec">实验室类比</text>
+<text x="1126" y="240" class="val" text-anchor="end">开放烧杯(恒温恒压)</text>
+<line x1="814" y1="260" x2="1126" y2="260" stroke="#fecaca" stroke-width="1" opacity="0.6"/>
+<text x="814" y="268" class="sec">适用场景</text>
+<text x="814" y="288" class="val">▸ 模拟真实实验条件</text>
+<text x="814" y="306" class="val">▸ 密度需平衡</text>
+<text x="814" y="324" class="val">▸ 相变/材料性质</text>
+<text x="814" y="346" class="sec">典型模拟时间</text>
+<text x="1126" y="346" class="val" text-anchor="end">~ns</text>
+<rect x="60" y="420" width="1080" height="58" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1"/>
+<text x="168" y="440" class="val-bold" text-anchor="middle" fill="#9ca3af">初始结构</text>
+<text x="168" y="460" class="small" text-anchor="middle">PDB</text>
+<line x1="271" y1="442" x2="281" y2="442" stroke="#d1d5db" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="384" y="440" class="val-bold" text-anchor="middle" fill="#2563eb">能量最小化</text>
+<text x="384" y="460" class="small" text-anchor="middle">NVE-like</text>
+<line x1="487" y1="442" x2="497" y2="442" stroke="#d1d5db" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="600" y="440" class="val-bold" text-anchor="middle" fill="#ea580c">NVT 升温</text>
+<text x="600" y="460" class="small" text-anchor="middle">Thermostat</text>
+<line x1="703" y1="442" x2="713" y2="442" stroke="#d1d5db" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="816" y="440" class="val-bold" text-anchor="middle" fill="#dc2626">NPT 平衡</text>
+<text x="816" y="460" class="small" text-anchor="middle">T+Barostat</text>
+<line x1="919" y1="442" x2="929" y2="442" stroke="#d1d5db" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="1032" y="440" class="val-bold" text-anchor="middle" fill="#059669">生产模拟</text>
+<text x="1032" y="460" class="small" text-anchor="middle">NPT/NVT</text>
+<defs>
+<marker id="a" markerWidth="8" markerHeight="6" refX="6" refY="3" orient="auto">
+  <polygon points="0 0, 8 3, 0 6" fill="#d1d5db"/>
+</marker>
+</defs>
+</svg>

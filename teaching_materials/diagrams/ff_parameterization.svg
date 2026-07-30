@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 245">
+<style>
+  text { font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", sans-serif; }
+  .title  { font-size: 14px; font-weight: 700; fill: #ffffff; }
+  .sub    { font-size: 9px;  fill: #ffffff; opacity: 0.8; }
+  .key    { font-size: 11px; font-weight: 700; fill: #1f2937; }
+  .val    { font-size: 10px; font-weight: 500; fill: #4b5563; }
+  .footer { font-size: 10px; font-weight: 500; fill: #6b7280; }
+</style>
+<rect width="960" height="245" fill="#ffffff"/>
+<rect x="12" y="40" width="220" height="170" rx="8" fill="#00000006"/>
+<rect x="10" y="38" width="220" height="170" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="10" y="38" width="220" height="40" rx="8" fill="#7c3aed"/>
+<rect x="10" y="74" width="220" height="4" fill="#7c3aed"/>
+<text x="24" y="57" class="title">原子类型</text>
+<text x="24" y="71" class="sub">Atom Type</text>
+<text x="120" y="198" class="footer" text-anchor="middle">同元素不同化学环境 → 不同参数</text>
+<text x="24" y="94" class="key">CT</text>
+<text x="54" y="94" class="val">sp³ 碳</text>
+<text x="54" y="106" class="val" fill="#9ca3af">r₀=0.153</text>
+<text x="24" y="130" class="key">CA</text>
+<text x="54" y="130" class="val">芳香碳</text>
+<text x="54" y="142" class="val" fill="#9ca3af">r₀=0.140</text>
+<text x="24" y="166" class="key">C</text>
+<text x="54" y="166" class="val">羰基碳</text>
+<text x="54" y="178" class="val" fill="#9ca3af">r₀=0.153</text>
+<rect x="252" y="40" width="220" height="170" rx="8" fill="#00000006"/>
+<rect x="250" y="38" width="220" height="170" rx="8" fill="#f0f7ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="250" y="38" width="220" height="40" rx="8" fill="#2563eb"/>
+<rect x="250" y="74" width="220" height="4" fill="#2563eb"/>
+<text x="264" y="57" class="title">参数化流程</text>
+<text x="264" y="71" class="sub">QM → MM 三步走</text>
+<text x="360" y="198" class="footer" text-anchor="middle">QM 数据主导，实验验证</text>
+<text x="264" y="94" class="key">①</text>
+<text x="288" y="94" class="val">QM 扫描势能面</text>
+<line x1="272" y1="106" x2="272" y2="116" stroke="#9ca3af" stroke-width="1.2"/>
+<polygon points="269,116 275,116 272,120" fill="#9ca3af"/>
+<text x="264" y="130" class="key">②</text>
+<text x="288" y="130" class="val">拟合 MM 参数</text>
+<line x1="272" y1="142" x2="272" y2="152" stroke="#9ca3af" stroke-width="1.2"/>
+<polygon points="269,152 275,152 272,156" fill="#9ca3af"/>
+<text x="264" y="166" class="key">③</text>
+<text x="288" y="166" class="val">新数据验证</text>
+<rect x="492" y="40" width="220" height="170" rx="8" fill="#00000006"/>
+<rect x="490" y="38" width="220" height="170" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="490" y="38" width="220" height="40" rx="8" fill="#ea580c"/>
+<rect x="490" y="74" width="220" height="4" fill="#ea580c"/>
+<text x="504" y="57" class="title">二面角拟合</text>
+<text x="504" y="71" class="sub">核心难点</text>
+<text x="600" y="198" class="footer" text-anchor="middle">成键 + 1-4非键 + 静电耦合</text>
+<rect x="504" y="86" width="24" height="15" rx="2" fill="#ea580c" opacity="0.12"/>
+<text x="516" y="95" class="key" text-anchor="middle" fill="#ea580c">QM</text>
+<text x="536" y="95" class="val">E_QM(φ) 目标曲线</text>
+<rect x="504" y="122" width="24" height="15" rx="2" fill="#9ca3af" opacity="0.12"/>
+<text x="516" y="131" class="key" text-anchor="middle" fill="#9ca3af">↕</text>
+<text x="536" y="131" class="val">调 k, n, δ</text>
+<rect x="504" y="158" width="24" height="15" rx="2" fill="#ea580c" opacity="0.12"/>
+<text x="516" y="167" class="key" text-anchor="middle" fill="#ea580c">MM</text>
+<text x="536" y="167" class="val">E_MM(φ) ≈ E_QM(φ)</text>
+<rect x="732" y="40" width="220" height="170" rx="8" fill="#00000006"/>
+<rect x="730" y="38" width="220" height="170" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="730" y="38" width="220" height="40" rx="8" fill="#059669"/>
+<rect x="730" y="74" width="220" height="4" fill="#059669"/>
+<text x="744" y="57" class="title">四大力场对比</text>
+<text x="744" y="71" class="sub">四种策略</text>
+<text x="840" y="198" class="footer" text-anchor="middle">不同策略，各有侧重</text>
+<rect x="744" y="84" width="44" height="15" rx="2" fill="#2563eb" opacity="0.12"/>
+<text x="766" y="93" class="key" text-anchor="middle" fill="#2563eb">AMBER</text>
+<text x="798" y="93" class="val">QM 气相数据</text>
+<rect x="744" y="110" width="44" height="15" rx="2" fill="#7c3aed" opacity="0.12"/>
+<text x="766" y="119" class="key" text-anchor="middle" fill="#7c3aed">CHARMM</text>
+<text x="798" y="119" class="val">QM + 晶体 + 液态</text>
+<rect x="744" y="136" width="44" height="15" rx="2" fill="#ea580c" opacity="0.12"/>
+<text x="766" y="145" class="key" text-anchor="middle" fill="#ea580c">OPLS</text>
+<text x="798" y="145" class="val">侧重液态性质</text>
+<rect x="744" y="162" width="44" height="15" rx="2" fill="#059669" opacity="0.12"/>
+<text x="766" y="171" class="key" text-anchor="middle" fill="#059669">GROMOS</text>
+<text x="798" y="171" class="val">实验数据为主</text>
+<line x1="230" y1="130" x2="240" y2="130" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="240,125 240,135 250,130" fill="#9ca3af"/>
+<line x1="470" y1="130" x2="480" y2="130" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="480,125 480,135 490,130" fill="#9ca3af"/>
+<line x1="710" y1="130" x2="720" y2="130" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="720,125 720,135 730,130" fill="#9ca3af"/>
+</svg>

@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1520 580">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 26px; font-weight: 700; fill: #111827; }
+  .sub    { font-size: 14px; fill: #6b7280; }
+  .hdr    { font-size: 15px; font-weight: 600; fill: #ffffff; }
+  .info   { font-size: 13px; fill: #4b5563; }
+  .sec    { font-size: 11px; fill: #9ca3af; letter-spacing: 1px; }
+  .mtd    { font-size: 13px; fill: #374151; }
+  .case   { font-size: 13px; fill: #374151; }
+  .yr     { font-size: 11px; font-weight: 600; fill: #ffffff; }
+  .sl     { font-size: 12px; fill: #6b7280; }
+</style>
+<defs>
+  <linearGradient id="scale-grad" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#2563eb"/>
+    <stop offset="20%" stop-color="#059669"/>
+    <stop offset="40%" stop-color="#7c3aed"/>
+    <stop offset="60%" stop-color="#ea580c"/>
+    <stop offset="80%" stop-color="#dc2626"/>
+    <stop offset="100%" stop-color="#0d9488"/>
+  </linearGradient>
+</defs>
+<rect width="1520" height="580" fill="#ffffff"/>
+<text x="760" y="34" class="title" text-anchor="middle">MD 应用全景图：从分子到细胞</text>
+<text x="760" y="60" class="sub" text-anchor="middle">经典全原子 MD 模拟覆盖从单个蛋白质到完整细胞的多尺度体系</text>
+<rect x="81" y="78" width="1358" height="8" rx="4" fill="url(#scale-grad)" opacity="0.8"/>
+<line x1="115" y1="86" x2="115" y2="96" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="115" y="110" class="sl" text-anchor="middle">小分子/肽</text>
+<line x1="406" y1="86" x2="406" y2="96" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="406" y="110" class="sl" text-anchor="middle">蛋白质</text>
+<line x1="642" y1="86" x2="642" y2="96" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="642" y="110" class="sl" text-anchor="middle">蛋白复合物</text>
+<line x1="878" y1="86" x2="878" y2="96" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="878" y="110" class="sl" text-anchor="middle">酶</text>
+<line x1="1114" y1="86" x2="1114" y2="96" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="1114" y="110" class="sl" text-anchor="middle">病毒衣壳</text>
+<line x1="1404" y1="86" x2="1404" y2="96" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="1404" y="110" class="sl" text-anchor="middle">全细胞</text>
+<rect x="63" y="137" width="218" height="355" rx="10" fill="#0000000a"/>
+<rect x="61" y="135" width="218" height="355" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="61" y="135" width="218" height="44" rx="10" fill="#2563eb"/>
+<rect x="61" y="169" width="218" height="10" fill="#2563eb"/>
+<text x="73" y="163" class="hdr">🧬  蛋白质折叠</text>
+<text x="75" y="199" class="info">📏 10³~10⁵ 原子</text>
+<text x="75" y="225" class="info">⏱ μs~ms 级</text>
+<text x="75" y="251" class="sec">主要方法</text>
+<line x1="139" y1="248" x2="265" y2="248" stroke="#bfdbfe" stroke-width="1" opacity="0.6"/>
+<rect x="75" y="262" width="6" height="6" rx="1" fill="#2563eb" opacity="0.7"/>
+<text x="87" y="271" class="mtd">长时间 MD 模拟</text>
+<rect x="75" y="284" width="6" height="6" rx="1" fill="#2563eb" opacity="0.7"/>
+<text x="87" y="293" class="mtd">REMD / aMD 增强采样</text>
+<rect x="75" y="306" width="6" height="6" rx="1" fill="#2563eb" opacity="0.7"/>
+<text x="87" y="315" class="mtd">Anton 专用机</text>
+<line x1="75" y1="335" x2="265" y2="335" stroke="#bfdbfe" stroke-width="1" opacity="0.7"/>
+<text x="75" y="351" class="sec">标志性案例</text>
+<line x1="151" y1="348" x2="265" y2="348" stroke="#bfdbfe" stroke-width="1" opacity="0.6"/>
+<rect x="75" y="363" width="34" height="18" rx="4" fill="#2563eb" opacity="0.9"/>
+<text x="92" y="375" class="yr" text-anchor="middle">2010</text>
+<text x="117" y="375" class="case">BPTI 毫秒级折叠</text>
+<rect x="75" y="397" width="34" height="18" rx="4" fill="#2563eb" opacity="0.9"/>
+<text x="92" y="409" class="yr" text-anchor="middle">2011</text>
+<text x="117" y="409" class="case">12</text>
+<text x="117" y="427" class="case">蛋白折叠系统研究</text>
+<rect x="73" y="485" width="194" height="5" rx="2.5" fill="#bfdbfe" opacity="0.5"/>
+<rect x="73" y="485" width="15" height="5" rx="2.5" fill="#2563eb"/>
+<rect x="299" y="137" width="218" height="355" rx="10" fill="#0000000a"/>
+<rect x="297" y="135" width="218" height="355" rx="10" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="297" y="135" width="218" height="44" rx="10" fill="#059669"/>
+<rect x="297" y="169" width="218" height="10" fill="#059669"/>
+<text x="309" y="163" class="hdr">💊  药物设计</text>
+<text x="311" y="199" class="info">📏 10³~10⁶ 原子</text>
+<text x="311" y="225" class="info">⏱ μs 级</text>
+<text x="311" y="251" class="sec">主要方法</text>
+<line x1="375" y1="248" x2="501" y2="248" stroke="#a7f3d0" stroke-width="1" opacity="0.6"/>
+<rect x="311" y="262" width="6" height="6" rx="1" fill="#059669" opacity="0.7"/>
+<text x="323" y="271" class="mtd">对接 + MD 验证</text>
+<rect x="311" y="284" width="6" height="6" rx="1" fill="#059669" opacity="0.7"/>
+<text x="323" y="293" class="mtd">FEP 自由能计算</text>
+<rect x="311" y="306" width="6" height="6" rx="1" fill="#059669" opacity="0.7"/>
+<text x="323" y="315" class="mtd">MM/PBSA 结合能</text>
+<line x1="311" y1="335" x2="501" y2="335" stroke="#a7f3d0" stroke-width="1" opacity="0.7"/>
+<text x="311" y="351" class="sec">标志性案例</text>
+<line x1="387" y1="348" x2="501" y2="348" stroke="#a7f3d0" stroke-width="1" opacity="0.6"/>
+<rect x="311" y="363" width="34" height="18" rx="4" fill="#059669" opacity="0.9"/>
+<text x="328" y="375" class="yr" text-anchor="middle">2011</text>
+<text x="353" y="375" class="case">达沙替尼 →</text>
+<text x="353" y="393" class="case">Src 激酶</text>
+<rect x="311" y="397" width="34" height="18" rx="4" fill="#059669" opacity="0.9"/>
+<text x="328" y="409" class="yr" text-anchor="middle">2023</text>
+<text x="353" y="409" class="case">伊马替尼 →</text>
+<text x="353" y="427" class="case">Abl 激酶</text>
+<rect x="309" y="485" width="194" height="5" rx="2.5" fill="#a7f3d0" opacity="0.5"/>
+<rect x="309" y="485" width="48" height="5" rx="2.5" fill="#059669"/>
+<rect x="535" y="137" width="218" height="355" rx="10" fill="#0000000a"/>
+<rect x="533" y="135" width="218" height="355" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="533" y="135" width="218" height="44" rx="10" fill="#7c3aed"/>
+<rect x="533" y="169" width="218" height="10" fill="#7c3aed"/>
+<text x="545" y="163" class="hdr">🧫  GPCR/膜蛋白</text>
+<text x="547" y="199" class="info">📏 10⁵~10⁶ 原子</text>
+<text x="547" y="225" class="info">⏱ μs 级</text>
+<text x="547" y="251" class="sec">主要方法</text>
+<line x1="611" y1="248" x2="737" y2="248" stroke="#ddd6fe" stroke-width="1" opacity="0.6"/>
+<rect x="547" y="262" width="6" height="6" rx="1" fill="#7c3aed" opacity="0.7"/>
+<text x="559" y="271" class="mtd">增强采样 MD</text>
+<rect x="547" y="284" width="6" height="6" rx="1" fill="#7c3aed" opacity="0.7"/>
+<text x="559" y="293" class="mtd">mwSuMD 模拟</text>
+<rect x="547" y="306" width="6" height="6" rx="1" fill="#7c3aed" opacity="0.7"/>
+<text x="559" y="315" class="mtd">膜蛋白折叠分析</text>
+<line x1="547" y1="335" x2="737" y2="335" stroke="#ddd6fe" stroke-width="1" opacity="0.7"/>
+<text x="547" y="351" class="sec">标志性案例</text>
+<line x1="623" y1="348" x2="737" y2="348" stroke="#ddd6fe" stroke-width="1" opacity="0.6"/>
+<rect x="547" y="363" width="34" height="18" rx="4" fill="#7c3aed" opacity="0.9"/>
+<text x="564" y="375" class="yr" text-anchor="middle">2025</text>
+<text x="589" y="375" class="case">GPCRmd</text>
+<text x="589" y="393" class="case">大规模数据集</text>
+<rect x="547" y="397" width="34" height="18" rx="4" fill="#7c3aed" opacity="0.9"/>
+<text x="564" y="409" class="yr" text-anchor="middle">2025</text>
+<text x="589" y="409" class="case">膜蛋白折叠机制</text>
+<rect x="545" y="485" width="194" height="5" rx="2.5" fill="#ddd6fe" opacity="0.5"/>
+<rect x="545" y="485" width="81" height="5" rx="2.5" fill="#7c3aed"/>
+<rect x="771" y="137" width="218" height="355" rx="10" fill="#0000000a"/>
+<rect x="769" y="135" width="218" height="355" rx="10" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="769" y="135" width="218" height="44" rx="10" fill="#ea580c"/>
+<rect x="769" y="169" width="218" height="10" fill="#ea580c"/>
+<text x="781" y="163" class="hdr">⚗️  酶催化</text>
+<text x="783" y="199" class="info">📏 10⁴~10⁶ 原子</text>
+<text x="783" y="225" class="info">⏱ ns~μs</text>
+<text x="783" y="251" class="sec">主要方法</text>
+<line x1="847" y1="248" x2="973" y2="248" stroke="#fed7aa" stroke-width="1" opacity="0.6"/>
+<rect x="783" y="262" width="6" height="6" rx="1" fill="#ea580c" opacity="0.7"/>
+<text x="795" y="271" class="mtd">QM/MM 混合方法</text>
+<rect x="783" y="284" width="6" height="6" rx="1" fill="#ea580c" opacity="0.7"/>
+<text x="795" y="293" class="mtd">MD + ML 集成</text>
+<rect x="783" y="306" width="6" height="6" rx="1" fill="#ea580c" opacity="0.7"/>
+<text x="795" y="315" class="mtd">过渡态分析</text>
+<line x1="783" y1="335" x2="973" y2="335" stroke="#fed7aa" stroke-width="1" opacity="0.7"/>
+<text x="783" y="351" class="sec">标志性案例</text>
+<line x1="859" y1="348" x2="973" y2="348" stroke="#fed7aa" stroke-width="1" opacity="0.6"/>
+<rect x="783" y="363" width="34" height="18" rx="4" fill="#ea580c" opacity="0.9"/>
+<text x="800" y="375" class="yr" text-anchor="middle">2024</text>
+<text x="825" y="375" class="case">理性酶设计</text>
+<rect x="783" y="397" width="34" height="18" rx="4" fill="#ea580c" opacity="0.9"/>
+<text x="800" y="409" class="yr" text-anchor="middle">2025</text>
+<text x="825" y="409" class="case">AI 酶反应路径</text>
+<rect x="781" y="485" width="194" height="5" rx="2.5" fill="#fed7aa" opacity="0.5"/>
+<rect x="781" y="485" width="112" height="5" rx="2.5" fill="#ea580c"/>
+<rect x="1007" y="137" width="218" height="355" rx="10" fill="#0000000a"/>
+<rect x="1005" y="135" width="218" height="355" rx="10" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+<rect x="1005" y="135" width="218" height="44" rx="10" fill="#dc2626"/>
+<rect x="1005" y="169" width="218" height="10" fill="#dc2626"/>
+<text x="1017" y="163" class="hdr">🦠  病毒模拟</text>
+<text x="1019" y="199" class="info">📏 10⁶~10⁷ 原子</text>
+<text x="1019" y="225" class="info">⏱ μs 级</text>
+<text x="1019" y="251" class="sec">主要方法</text>
+<line x1="1083" y1="248" x2="1209" y2="248" stroke="#fecaca" stroke-width="1" opacity="0.6"/>
+<rect x="1019" y="262" width="6" height="6" rx="1" fill="#dc2626" opacity="0.7"/>
+<text x="1031" y="271" class="mtd">全原子 MD 模拟</text>
+<rect x="1019" y="284" width="6" height="6" rx="1" fill="#dc2626" opacity="0.7"/>
+<text x="1031" y="293" class="mtd">粗粒化 CG-MD</text>
+<rect x="1019" y="306" width="6" height="6" rx="1" fill="#dc2626" opacity="0.7"/>
+<text x="1031" y="315" class="mtd">基因组包装模拟</text>
+<line x1="1019" y1="335" x2="1209" y2="335" stroke="#fecaca" stroke-width="1" opacity="0.7"/>
+<text x="1019" y="351" class="sec">标志性案例</text>
+<line x1="1095" y1="348" x2="1209" y2="348" stroke="#fecaca" stroke-width="1" opacity="0.6"/>
+<rect x="1019" y="363" width="34" height="18" rx="4" fill="#dc2626" opacity="0.9"/>
+<text x="1036" y="375" class="yr" text-anchor="middle">2024</text>
+<text x="1061" y="375" class="case">HK97</text>
+<text x="1061" y="393" class="case">完整病毒粒子</text>
+<rect x="1019" y="397" width="34" height="18" rx="4" fill="#dc2626" opacity="0.9"/>
+<text x="1036" y="409" class="yr" text-anchor="middle">2025</text>
+<text x="1061" y="409" class="case">MS2 噬菌体</text>
+<rect x="1017" y="485" width="194" height="5" rx="2.5" fill="#fecaca" opacity="0.5"/>
+<rect x="1017" y="485" width="145" height="5" rx="2.5" fill="#dc2626"/>
+<rect x="1243" y="137" width="218" height="355" rx="10" fill="#0000000a"/>
+<rect x="1241" y="135" width="218" height="355" rx="10" fill="#f0fdfa" stroke="#ccfbf1" stroke-width="1.5"/>
+<rect x="1241" y="135" width="218" height="44" rx="10" fill="#0d9488"/>
+<rect x="1241" y="169" width="218" height="10" fill="#0d9488"/>
+<text x="1253" y="163" class="hdr">🔬  全细胞模拟</text>
+<text x="1255" y="199" class="info">📏 10⁸~10⁹ 原子</text>
+<text x="1255" y="225" class="info">⏱ ns~μs (CG)</text>
+<text x="1255" y="251" class="sec">主要方法</text>
+<line x1="1319" y1="248" x2="1445" y2="248" stroke="#ccfbf1" stroke-width="1" opacity="0.6"/>
+<rect x="1255" y="262" width="6" height="6" rx="1" fill="#0d9488" opacity="0.7"/>
+<text x="1267" y="271" class="mtd">CG-MD (Martini)</text>
+<rect x="1255" y="284" width="6" height="6" rx="1" fill="#0d9488" opacity="0.7"/>
+<text x="1267" y="293" class="mtd">整合建模</text>
+<rect x="1255" y="306" width="6" height="6" rx="1" fill="#0d9488" opacity="0.7"/>
+<text x="1267" y="315" class="mtd">Bentopy 自动化工具</text>
+<line x1="1255" y1="335" x2="1445" y2="335" stroke="#ccfbf1" stroke-width="1" opacity="0.7"/>
+<text x="1255" y="351" class="sec">标志性案例</text>
+<line x1="1331" y1="348" x2="1445" y2="348" stroke="#ccfbf1" stroke-width="1" opacity="0.6"/>
+<rect x="1255" y="363" width="34" height="18" rx="4" fill="#0d9488" opacity="0.9"/>
+<text x="1272" y="375" class="yr" text-anchor="middle">2023</text>
+<text x="1297" y="375" class="case">JCVI-syn3A</text>
+<text x="1297" y="393" class="case"> 最小细胞</text>
+<rect x="1255" y="397" width="34" height="18" rx="4" fill="#0d9488" opacity="0.9"/>
+<text x="1272" y="409" class="yr" text-anchor="middle">2026</text>
+<text x="1297" y="409" class="case">Bentopy</text>
+<text x="1297" y="427" class="case">全自动建模</text>
+<rect x="1253" y="485" width="194" height="5" rx="2.5" fill="#ccfbf1" opacity="0.5"/>
+<rect x="1253" y="485" width="178" height="5" rx="2.5" fill="#0d9488"/>
+<text x="1480" y="518" class="sec" text-anchor="end">体系规模 小 → 大</text>
+</svg>

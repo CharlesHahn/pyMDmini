@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2600 1800" width="2600" height="1800">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", SimHei, sans-serif; }
+  .ttl { font-size: 26px; font-weight: 700; fill: #202124; }
+  .sub { font-size: 15px; fill: #80868b; }
+  .yr { font-size: 16px; font-weight: 700; }
+  .ct { font-size: 15px; font-weight: 600; fill: #202124; }
+  .cd { font-size: 13px; fill: #5f6368; }
+</style>
+<rect width="2600" height="1800" fill="#ffffff"/>
+<text x="1300" y="60" class="ttl" text-anchor="middle">分子动力学模拟 (MD) 发展时间线</text>
+<text x="1300" y="95" class="sub" text-anchor="middle">从 1957 年首次硬球流体模拟到 2026 年全细胞建模的 70 年历程  |  ★ = 建议重点展开</text>
+<line x1="100" y1="900" x2="2500" y2="900" stroke="#dadce0" stroke-width="3"/>
+<rect x="-16" y="875" width="574" height="50" rx="8" fill="#1967d2" opacity="0.2"/>
+<text x="271" y="906" font-size="16" font-weight="600" fill="#1967d2" text-anchor="middle">奠基时期</text>
+<rect x="498" y="875" width="917" height="50" rx="8" fill="#1e8e3e" opacity="0.2"/>
+<text x="956" y="906" font-size="16" font-weight="600" fill="#1e8e3e" text-anchor="middle">发展成熟期</text>
+<rect x="1355" y="875" width="575" height="50" rx="8" fill="#9334e6" opacity="0.2"/>
+<text x="1642" y="906" font-size="16" font-weight="600" fill="#9334e6" text-anchor="middle">AI融合期</text>
+<rect x="1869" y="875" width="746" height="50" rx="8" fill="#d93025" opacity="0.2"/>
+<text x="2242" y="906" font-size="16" font-weight="600" fill="#d93025" text-anchor="middle">E级超算与全细胞期</text>
+<rect x="-50" y="740" width="300" height="130" rx="8" fill="#e8f0fe" stroke="#1967d2" stroke-width="1.5"/>
+<line x1="100" y1="870" x2="100" y2="888" stroke="#1967d2" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="100" cy="900" r="8" fill="#1967d2" stroke="#fff" stroke-width="2.5"/>
+<text x="-32" y="762" class="yr" fill="#1967d2">1957</text>
+<text x="-32" y="784" class="ct">首次 MD 模拟</text>
+<text x="-32" y="808" class="cd">Alder &amp; Wainwright 首次使用分子动力学方法模拟硬球流</text>
+<text x="-32" y="826" class="cd">体的固-液转变</text>
+<rect x="121" y="965" width="300" height="130" rx="8" fill="#e8f0fe" stroke="#1967d2" stroke-width="1.5"/>
+<line x1="271" y1="965" x2="271" y2="912" stroke="#1967d2" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="271" cy="900" r="8" fill="#1967d2" stroke="#fff" stroke-width="2.5"/>
+<text x="403" y="987" class="yr" fill="#1967d2" text-anchor="end">1964</text>
+<text x="139" y="1009" class="ct">首次真实势能</text>
+<text x="139" y="1033" class="cd">Rahman 对液态氩进行MD模拟，首次使用合理的 Lennard-J</text>
+<text x="139" y="1051" class="cd">ones 势能函数</text>
+<rect x="293" y="740" width="300" height="130" rx="8" fill="#e8f0fe" stroke="#1967d2" stroke-width="1.5"/>
+<line x1="443" y1="870" x2="443" y2="888" stroke="#1967d2" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="443" cy="900" r="8" fill="#1967d2" stroke="#fff" stroke-width="2.5"/>
+<text x="311" y="762" class="yr" fill="#1967d2">1977</text>
+<text x="311" y="784" class="ct">★首次蛋白质 MD</text>
+<text x="311" y="808" class="cd">McCammon, Gelin &amp; Karplus 发表牛胰蛋白酶抑制</text>
+<text x="311" y="826" class="cd">剂(BPTI)的首次蛋白质MD模拟 (Nature)</text>
+<rect x="464" y="965" width="300" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5"/>
+<line x1="614" y1="965" x2="614" y2="912" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="614" cy="900" r="8" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<text x="746" y="987" class="yr" fill="#1e8e3e" text-anchor="end">1981</text>
+<text x="482" y="1009" class="ct">AMBER 发布</text>
+<text x="482" y="1033" class="cd">Peter Kollman 组 (UCSF) 发布 AMBER 软件包</text>
+<text x="482" y="1051" class="cd">，奠定生物分子力场标准</text>
+<rect x="636" y="740" width="300" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5"/>
+<line x1="786" y1="870" x2="786" y2="888" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="786" cy="900" r="8" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<text x="654" y="762" class="yr" fill="#1e8e3e">1995</text>
+<text x="654" y="784" class="ct">GROMACS / LAMMPS</text>
+<text x="654" y="808" class="cd">Berendsen 组发布 GROMACS；Sandia 发布 LAM</text>
+<text x="654" y="826" class="cd">MPS — 两大开源MD引擎</text>
+<rect x="807" y="965" width="300" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5"/>
+<line x1="957" y1="965" x2="957" y2="912" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="957" cy="900" r="8" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<text x="1089" y="987" class="yr" fill="#1e8e3e" text-anchor="end">1998</text>
+<text x="825" y="1009" class="ct">首次 μs 级模拟</text>
+<text x="825" y="1033" class="cd">Duan &amp; Kollman 在 Science 上首次达到微秒级别的</text>
+<text x="825" y="1051" class="cd">蛋白质折叠模拟</text>
+<rect x="979" y="740" width="300" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5"/>
+<line x1="1129" y1="870" x2="1129" y2="888" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1129" cy="900" r="8" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<text x="997" y="762" class="yr" fill="#1e8e3e">2008</text>
+<text x="997" y="784" class="ct">GPU 加速时代</text>
+<text x="997" y="808" class="cd">GROMACS、AMBER、NAMD 等相继支持 GPU 加速，模拟速</text>
+<text x="997" y="826" class="cd">度提升 10~100 倍</text>
+<rect x="1150" y="965" width="300" height="130" rx="8" fill="#e6f4ea" stroke="#1e8e3e" stroke-width="1.5"/>
+<line x1="1300" y1="965" x2="1300" y2="912" stroke="#1e8e3e" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1300" cy="900" r="8" fill="#1e8e3e" stroke="#fff" stroke-width="2.5"/>
+<text x="1432" y="987" class="yr" fill="#1e8e3e" text-anchor="end">2010s</text>
+<text x="1168" y="1009" class="ct">Anton 专用机</text>
+<text x="1168" y="1033" class="cd">D. E. Shaw Research 推出 Anton 系列专用超级</text>
+<text x="1168" y="1051" class="cd">计算机，实现毫秒级MD模拟</text>
+<rect x="1321" y="740" width="300" height="130" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="1.5"/>
+<line x1="1471" y1="870" x2="1471" y2="888" stroke="#9334e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1471" cy="900" r="8" fill="#9334e6" stroke="#fff" stroke-width="2.5"/>
+<text x="1339" y="762" class="yr" fill="#9334e6">2013</text>
+<text x="1339" y="784" class="ct">★诺贝尔化学奖</text>
+<text x="1339" y="808" class="cd">Karplus, Levitt &amp; Warshel 因"为复杂化学体系</text>
+<text x="1339" y="826" class="cd">开发多尺度模型"获诺贝尔化学奖</text>
+<rect x="1493" y="965" width="300" height="130" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="1.5"/>
+<line x1="1643" y1="965" x2="1643" y2="912" stroke="#9334e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1643" cy="900" r="8" fill="#9334e6" stroke="#fff" stroke-width="2.5"/>
+<text x="1775" y="987" class="yr" fill="#9334e6" text-anchor="end">2017</text>
+<text x="1511" y="1009" class="ct">ML 力场开端</text>
+<text x="1511" y="1033" class="cd">ANI 神经网络力场发布，首次用深度学习覆盖小分子有机化学空间</text>
+<rect x="1664" y="740" width="300" height="130" rx="8" fill="#f3e8fd" stroke="#9334e6" stroke-width="1.5"/>
+<line x1="1814" y1="870" x2="1814" y2="888" stroke="#9334e6" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1814" cy="900" r="8" fill="#9334e6" stroke="#fff" stroke-width="2.5"/>
+<text x="1682" y="762" class="yr" fill="#9334e6">2022</text>
+<text x="1682" y="784" class="ct">等变 ML 力场</text>
+<text x="1682" y="808" class="cd">NequIP / MACE 等变神经网络力场，精度逼近量子力学 (QM</text>
+<text x="1682" y="826" class="cd">) 水平</text>
+<rect x="1836" y="965" width="300" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5"/>
+<line x1="1986" y1="965" x2="1986" y2="912" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="1986" cy="900" r="8" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<text x="2118" y="987" class="yr" fill="#d93025" text-anchor="end">2023</text>
+<text x="1854" y="1009" class="ct">全细胞模拟蓝图</text>
+<text x="1854" y="1033" class="cd">Marrink 组 &amp; Luthey-Schulten 组提出 JCV</text>
+<text x="1854" y="1051" class="cd">I-syn3A 最小细胞全细胞MD模拟蓝图</text>
+<rect x="2007" y="740" width="300" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5"/>
+<line x1="2157" y1="870" x2="2157" y2="888" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="2157" cy="900" r="8" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<text x="2025" y="762" class="yr" fill="#d93025">2024</text>
+<text x="2025" y="784" class="ct">★AI2BMD / Exascale</text>
+<text x="2025" y="808" class="cd">ML 力场达到 ab initio 精度 (Nature)；Exasc</text>
+<text x="2025" y="826" class="cd">ale 超算上线，MD进入E级时代</text>
+<rect x="2179" y="965" width="300" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5"/>
+<line x1="2329" y1="965" x2="2329" y2="912" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="2329" cy="900" r="8" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<text x="2461" y="987" class="yr" fill="#d93025" text-anchor="end">2025</text>
+<text x="2197" y="1009" class="ct">E级超算适配</text>
+<text x="2197" y="1033" class="cd">GROMACS 在 65k CPU 核上实现 2亿原子体系 35 ns</text>
+<text x="2197" y="1051" class="cd">/天；LAMMPS 适配三大 E 级超算</text>
+<rect x="2350" y="740" width="300" height="130" rx="8" fill="#fce8e6" stroke="#d93025" stroke-width="1.5"/>
+<line x1="2500" y1="870" x2="2500" y2="888" stroke="#d93025" stroke-width="1.5" stroke-dasharray="4,3"/>
+<circle cx="2500" cy="900" r="8" fill="#d93025" stroke="#fff" stroke-width="2.5"/>
+<text x="2368" y="762" class="yr" fill="#d93025">2026</text>
+<text x="2368" y="784" class="ct">Bentopy 全细胞建模</text>
+<text x="2368" y="808" class="cd">Westendorp 等发布 Bentopy 工具，实现 Cryo-E</text>
+<text x="2368" y="826" class="cd">M + MD 整合的全自动全细胞建模</text>
+</svg>

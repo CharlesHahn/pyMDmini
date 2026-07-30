@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220">
+<style>
+  text { font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC", "Microsoft YaHei", "SimHei", "sans-serif"; }
+  .title  { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .sub    { font-size: 9px;  fill: #ffffff; opacity: 0.8; }
+  .lbl    { font-size: 10px; font-weight: 600; fill: #6b7280; }
+  .desc   { font-size: 10px; font-weight: 500; fill: #374151; }
+  .tool   { font-size: 10px; font-weight: 600; fill: #1f2937; }
+</style>
+<rect width="960" height="220" fill="#ffffff"/>
+<rect x="3" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="1" y="32" width="135" height="155" rx="8" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<rect x="1" y="32" width="135" height="36" rx="8" fill="#6b7280"/>
+<rect x="1" y="64" width="135" height="4" fill="#6b7280"/>
+<text x="11" y="49" class="title">输入</text>
+<text x="11" y="62" class="sub">Ligand</text>
+<text x="11" y="84" class="lbl">格式</text>
+<text x="35" y="84" class="desc">SMILES / PDB</text>
+<text x="11" y="108" class="lbl">来源</text>
+<text x="35" y="108" class="desc">MOL2 / SDF</text>
+<rect x="140" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="138" y="32" width="135" height="155" rx="8" fill="#f0f7ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="138" y="32" width="135" height="36" rx="8" fill="#2563eb"/>
+<rect x="138" y="64" width="135" height="4" fill="#2563eb"/>
+<text x="148" y="49" class="title">① 几何优化</text>
+<text x="148" y="62" class="sub">Optimization</text>
+<text x="148" y="84" class="lbl">方法</text>
+<text x="172" y="84" class="desc">B3LYP/6-31G*</text>
+<text x="148" y="108" class="lbl">目的</text>
+<text x="172" y="108" class="desc">最稳定构象</text>
+<line x1="148" y1="126" x2="263" y2="126" stroke="#e5e7eb" stroke-width="1"/>
+<text x="148" y="140" class="lbl">工具</text>
+<text x="172" y="140" class="tool">Gaussian/ORCA</text>
+<rect x="277" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="275" y="32" width="135" height="155" rx="8" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="275" y="32" width="135" height="36" rx="8" fill="#7c3aed"/>
+<rect x="275" y="64" width="135" height="4" fill="#7c3aed"/>
+<text x="285" y="49" class="title">② 静电势计算</text>
+<text x="285" y="62" class="sub">ESP</text>
+<text x="285" y="84" class="lbl">方法</text>
+<text x="309" y="84" class="desc">B3LYP/6-31G*</text>
+<text x="285" y="108" class="lbl">输出</text>
+<text x="309" y="108" class="desc">网格点静电势</text>
+<line x1="285" y1="126" x2="400" y2="126" stroke="#e5e7eb" stroke-width="1"/>
+<text x="285" y="140" class="lbl">工具</text>
+<text x="309" y="140" class="tool">Gaussian/ORCA</text>
+<rect x="414" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="412" y="32" width="135" height="155" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="412" y="32" width="135" height="36" rx="8" fill="#ea580c"/>
+<rect x="412" y="64" width="135" height="4" fill="#ea580c"/>
+<text x="422" y="49" class="title">③ RESP 电荷</text>
+<text x="422" y="62" class="sub">Charge</text>
+<text x="422" y="84" class="lbl">原理</text>
+<text x="446" y="84" class="desc">MM≈QM 静电势</text>
+<text x="422" y="108" class="lbl">策略</text>
+<text x="446" y="108" class="desc">自由→加约束</text>
+<line x1="422" y1="126" x2="537" y2="126" stroke="#e5e7eb" stroke-width="1"/>
+<text x="422" y="140" class="lbl">工具</text>
+<text x="446" y="140" class="tool">Multiwfn</text>
+<rect x="551" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="549" y="32" width="135" height="155" rx="8" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+<rect x="549" y="32" width="135" height="36" rx="8" fill="#059669"/>
+<rect x="549" y="64" width="135" height="4" fill="#059669"/>
+<text x="559" y="49" class="title">④ 参数分配</text>
+<text x="559" y="62" class="sub">Assignment</text>
+<text x="559" y="84" class="lbl">力场</text>
+<text x="583" y="84" class="desc">GAFF/CGenFF</text>
+<text x="559" y="108" class="lbl">分配</text>
+<text x="583" y="108" class="desc">键/角/二面角</text>
+<line x1="559" y1="126" x2="674" y2="126" stroke="#e5e7eb" stroke-width="1"/>
+<text x="559" y="140" class="lbl">工具</text>
+<text x="583" y="140" class="tool">sobtop</text>
+<rect x="688" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="686" y="32" width="135" height="155" rx="8" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.5"/>
+<rect x="686" y="32" width="135" height="36" rx="8" fill="#0891b2"/>
+<rect x="686" y="64" width="135" height="4" fill="#0891b2"/>
+<text x="696" y="49" class="title">⑤ 格式转换</text>
+<text x="696" y="62" class="sub">Conversion</text>
+<text x="696" y="84" class="lbl">转换</text>
+<text x="720" y="84" class="desc">AMBER→GROMACS</text>
+<text x="696" y="108" class="lbl">输出</text>
+<text x="720" y="108" class="desc">ligand.itp</text>
+<line x1="696" y1="126" x2="811" y2="126" stroke="#e5e7eb" stroke-width="1"/>
+<text x="696" y="140" class="lbl">工具</text>
+<text x="720" y="140" class="tool">ACPYPE</text>
+<rect x="825" y="34" width="135" height="155" rx="8" fill="#00000006"/>
+<rect x="823" y="32" width="135" height="155" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+<rect x="823" y="32" width="135" height="36" rx="8" fill="#059669"/>
+<rect x="823" y="64" width="135" height="4" fill="#059669"/>
+<text x="833" y="49" class="title">输出</text>
+<text x="833" y="62" class="sub">MD Ready</text>
+<text x="833" y="84" class="lbl">体系</text>
+<text x="857" y="84" class="desc">蛋白+配体</text>
+<text x="833" y="108" class="lbl">去向</text>
+<text x="857" y="108" class="desc">MD 模拟</text>
+<line x1="137" y1="109" x2="136" y2="109" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="136,105 136,113 137,109" fill="#9ca3af"/>
+<line x1="274" y1="109" x2="273" y2="109" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="273,105 273,113 274,109" fill="#9ca3af"/>
+<line x1="411" y1="109" x2="410" y2="109" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="410,105 410,113 411,109" fill="#9ca3af"/>
+<line x1="548" y1="109" x2="547" y2="109" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="547,105 547,113 548,109" fill="#9ca3af"/>
+<line x1="685" y1="109" x2="684" y2="109" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="684,105 684,113 685,109" fill="#9ca3af"/>
+<line x1="822" y1="109" x2="821" y2="109" stroke="#9ca3af" stroke-width="1.5"/>
+<polygon points="821,105 821,113 822,109" fill="#9ca3af"/>
+</svg>

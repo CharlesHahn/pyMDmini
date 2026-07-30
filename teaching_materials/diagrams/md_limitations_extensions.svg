@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1360 570">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 24px; font-weight: 700; fill: #111827; }
+  .zlabel { font-size: 13px; font-weight: 600; fill: #9ca3af; letter-spacing: 2px; }
+  .hdr    { font-size: 15px; font-weight: 600; fill: #ffffff; }
+  .lim    { font-size: 14px; fill: #374151; }
+  .mtd    { font-size: 14px; fill: #374151; }
+</style>
+<defs>
+<marker id="a-化学反应" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto">
+  <polygon points="0 0, 12 4, 0 8" fill="#dc2626"/>
+</marker>
+<marker id="a-力场精度" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto">
+  <polygon points="0 0, 12 4, 0 8" fill="#7c3aed"/>
+</marker>
+<marker id="a-时空尺度" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto">
+  <polygon points="0 0, 12 4, 0 8" fill="#2563eb"/>
+</marker>
+<marker id="a-量子效应" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto">
+  <polygon points="0 0, 12 4, 0 8" fill="#16a34a"/>
+</marker>
+<marker id="a-环境与采样" markerWidth="12" markerHeight="8" refX="10" refY="4" orient="auto">
+  <polygon points="0 0, 12 4, 0 8" fill="#ea580c"/>
+</marker>
+</defs>
+<rect width="1360" height="570" fill="#ffffff"/>
+<text x="680" y="32" class="title" text-anchor="middle">经典分子动力学模拟的局限与拓展方法</text>
+<rect x="30" y="52" width="1300" height="150" rx="10" fill="#f8f9fa" stroke="#e5e7eb" stroke-width="1"/>
+<text x="680" y="70" class="zlabel" text-anchor="middle">经典 MD 的固有局限</text>
+<rect x="30" y="285" width="1300" height="200" rx="10" fill="#f8f9fa" stroke="#e5e7eb" stroke-width="1"/>
+<text x="680" y="303" class="zlabel" text-anchor="middle">拓展方法</text>
+<rect x="41" y="80" width="240" height="115" rx="8" fill="#00000006"/>
+<rect x="40" y="79" width="240" height="115" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+<rect x="40" y="79" width="240" height="34" rx="8" fill="#dc2626"/>
+<rect x="40" y="96" width="240" height="17" fill="#dc2626"/>
+<text x="52" y="102" class="hdr">🧪  化学反应</text>
+<circle cx="54" cy="132" r="3" fill="#dc2626" opacity="0.5"/>
+<text x="64" y="136" class="lim">① 不能模拟化学键断裂与生成</text>
+<rect x="41" y="313" width="240" height="155" rx="8" fill="#00000006"/>
+<rect x="40" y="312" width="240" height="155" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+<rect x="48" y="312" width="224" height="4" rx="2" fill="#dc2626"/>
+<text x="52" y="356" class="mtd">▸ QM/MM — 量子/经典混合</text>
+<text x="52" y="384" class="mtd">▸ AIMD — 从头算分子动力学</text>
+<text x="52" y="412" class="mtd">▸ ReaxFF — 反应力场</text>
+<line x1="160" y1="202" x2="160" y2="285" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a-化学反应)"/>
+<circle cx="160" cy="202" r="4" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>
+<rect x="301" y="80" width="240" height="115" rx="8" fill="#00000006"/>
+<rect x="300" y="79" width="240" height="115" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5"/>
+<rect x="300" y="79" width="240" height="34" rx="8" fill="#7c3aed"/>
+<rect x="300" y="96" width="240" height="17" fill="#7c3aed"/>
+<text x="312" y="102" class="hdr">⚡  力场精度</text>
+<circle cx="314" cy="132" r="3" fill="#7c3aed" opacity="0.5"/>
+<text x="324" y="136" class="lim">② 力场精度不足</text>
+<circle cx="314" cy="160" r="3" fill="#7c3aed" opacity="0.5"/>
+<text x="324" y="164" class="lim">⑩ 力场参数化误差</text>
+<rect x="301" y="313" width="240" height="155" rx="8" fill="#00000006"/>
+<rect x="300" y="312" width="240" height="155" rx="8" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5"/>
+<rect x="308" y="312" width="224" height="4" rx="2" fill="#7c3aed"/>
+<text x="312" y="356" class="mtd">▸ 极化力场 (Drude / AMOEBA)</text>
+<text x="312" y="384" class="mtd">▸ ML力场 (ANI / MACE / NequIP)</text>
+<line x1="420" y1="202" x2="420" y2="285" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a-力场精度)"/>
+<circle cx="420" cy="202" r="4" fill="#7c3aed" stroke="#fff" stroke-width="1.5"/>
+<rect x="561" y="80" width="240" height="115" rx="8" fill="#00000006"/>
+<rect x="560" y="79" width="240" height="115" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="560" y="79" width="240" height="34" rx="8" fill="#2563eb"/>
+<rect x="560" y="96" width="240" height="17" fill="#2563eb"/>
+<text x="572" y="102" class="hdr">⏱  时空尺度</text>
+<circle cx="574" cy="132" r="3" fill="#2563eb" opacity="0.5"/>
+<text x="584" y="136" class="lim">③ 时间尺度受限</text>
+<circle cx="574" cy="160" r="3" fill="#2563eb" opacity="0.5"/>
+<text x="584" y="164" class="lim">④ 体系规模受限</text>
+<rect x="561" y="313" width="240" height="155" rx="8" fill="#00000006"/>
+<rect x="560" y="312" width="240" height="155" rx="8" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="568" y="312" width="224" height="4" rx="2" fill="#2563eb"/>
+<text x="572" y="356" class="mtd">▸ 增强采样 (MetaD / REMD / aMD)</text>
+<text x="572" y="384" class="mtd">▸ 粗粒化 CG-MD (Martini)</text>
+<text x="572" y="412" class="mtd">▸ 多尺度方法 (AdResS)</text>
+<text x="572" y="440" class="mtd">▸ 专用硬件 (Anton 系列)</text>
+<line x1="680" y1="202" x2="680" y2="285" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a-时空尺度)"/>
+<circle cx="680" cy="202" r="4" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>
+<rect x="821" y="80" width="240" height="115" rx="8" fill="#00000006"/>
+<rect x="820" y="79" width="240" height="115" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+<rect x="820" y="79" width="240" height="34" rx="8" fill="#16a34a"/>
+<rect x="820" y="96" width="240" height="17" fill="#16a34a"/>
+<text x="832" y="102" class="hdr">🔬  量子效应</text>
+<circle cx="834" cy="132" r="3" fill="#16a34a" opacity="0.5"/>
+<text x="844" y="136" class="lim">⑤ 无法模拟电子激发态</text>
+<circle cx="834" cy="160" r="3" fill="#16a34a" opacity="0.5"/>
+<text x="844" y="164" class="lim">⑥ 忽视核量子效应</text>
+<rect x="821" y="313" width="240" height="155" rx="8" fill="#00000006"/>
+<rect x="820" y="312" width="240" height="155" rx="8" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+<rect x="828" y="312" width="224" height="4" rx="2" fill="#16a34a"/>
+<text x="832" y="356" class="mtd">▸ QM/MM (TD-DFT / CASSCF)</text>
+<text x="832" y="384" class="mtd">▸ Surface Hopping 非绝热MD</text>
+<text x="832" y="412" class="mtd">▸ 路径积分 PIMD / RPMD / CMD</text>
+<line x1="940" y1="202" x2="940" y2="285" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a-量子效应)"/>
+<circle cx="940" cy="202" r="4" fill="#16a34a" stroke="#fff" stroke-width="1.5"/>
+<rect x="1081" y="80" width="240" height="115" rx="8" fill="#00000006"/>
+<rect x="1080" y="79" width="240" height="115" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="1080" y="79" width="240" height="34" rx="8" fill="#ea580c"/>
+<rect x="1080" y="96" width="240" height="17" fill="#ea580c"/>
+<text x="1092" y="102" class="hdr">🌊  环境与采样</text>
+<circle cx="1094" cy="132" r="3" fill="#ea580c" opacity="0.5"/>
+<text x="1104" y="136" class="lim">⑦ 固定质子化状态</text>
+<circle cx="1094" cy="160" r="3" fill="#ea580c" opacity="0.5"/>
+<text x="1104" y="164" class="lim">⑧ 采样不充分</text>
+<circle cx="1094" cy="188" r="3" fill="#ea580c" opacity="0.5"/>
+<text x="1104" y="192" class="lim">⑨ 溶剂模型局限</text>
+<rect x="1081" y="313" width="240" height="155" rx="8" fill="#00000006"/>
+<rect x="1080" y="312" width="240" height="155" rx="8" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="1088" y="312" width="224" height="4" rx="2" fill="#ea580c"/>
+<text x="1092" y="356" class="mtd">▸ CpHMD — 恒pH分子动力学</text>
+<text x="1092" y="384" class="mtd">▸ MSM — 马尔可夫状态模型</text>
+<text x="1092" y="412" class="mtd">▸ 3D-RISM — 混合溶剂模型</text>
+<line x1="1200" y1="202" x2="1200" y2="285" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#a-环境与采样)"/>
+<circle cx="1200" cy="202" r="4" fill="#ea580c" stroke="#fff" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1260 420">
+<style>
+  text { font-family: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", "SimHei", sans-serif; }
+  .title  { font-size: 24px; font-weight: 700; fill: #111827; }
+  .hdr    { font-size: 15px; font-weight: 600; fill: #ffffff; }
+  .slogan { font-size: 13px; font-weight: 500; fill: #374151; }
+  .item   { font-size: 12px; fill: #374151; }
+  .seclbl { font-size: 11px; fill: #9ca3af; letter-spacing: 1px; }
+  .file   { font-size: 11px; fill: #6b7280; }
+  .xitem  { font-size: 11px; fill: #9ca3af; }
+</style>
+<rect width="1260" height="420" fill="#ffffff"/>
+<text x="630" y="32" class="title" text-anchor="middle">分子动力学模拟的三要素</text>
+<rect x="45" y="48" width="370" height="340" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+<rect x="45" y="48" width="370" height="36" rx="10" fill="#2563eb"/>
+<rect x="45" y="78" width="370" height="6" fill="#2563eb"/>
+<text x="230" y="71" class="hdr" text-anchor="middle">📍  坐标 (Coordinates)</text>
+<rect x="59" y="98" width="342" height="26" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1" opacity="0.85"/>
+<text x="230" y="116" class="slogan" text-anchor="middle">"原子在哪里？"</text>
+<text x="59" y="140" class="seclbl">包含信息</text>
+<text x="59" y="160" class="item">▸ 三维坐标 (x, y, z) — 每个原子的空间位置</text>
+<text x="59" y="180" class="item">▸ 原子编号与名称、残基名称与编号</text>
+<text x="59" y="200" class="item">▸ 速度信息 (初始模拟时按 Maxwell 分布生成)</text>
+<text x="59" y="220" class="item">▸ 盒子大小与形状 (周期性边界条件)</text>
+<text x="59" y="240" class="xitem">不包含键连信息 ❌</text>
+<text x="59" y="258" class="xitem">不包含力场参数 ❌</text>
+<text x="59" y="282" class="seclbl">常见文件</text>
+<text x="59" y="300" class="file">.gro (GROMACS) · .pdb (标准) · .xyz (纯坐标)</text>
+<text x="59" y="320" class="file">轨迹文件 (.xtc / .trr) 记录每一帧坐标随时间变化</text>
+<rect x="445" y="48" width="370" height="340" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<rect x="445" y="48" width="370" height="36" rx="10" fill="#7c3aed"/>
+<rect x="445" y="78" width="370" height="6" fill="#7c3aed"/>
+<text x="630" y="71" class="hdr" text-anchor="middle">🧩  拓扑 (Topology)</text>
+<rect x="459" y="98" width="342" height="26" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1" opacity="0.85"/>
+<text x="630" y="116" class="slogan" text-anchor="middle">"原子和谁连？"</text>
+<text x="459" y="140" class="seclbl">包含信息</text>
+<text x="459" y="160" class="item">▸ 原子列表：原子类型、名称、电荷 q、质量 m</text>
+<text x="459" y="180" class="item">▸ 键连关系 [bonds] — 哪些原子间有化学键</text>
+<text x="459" y="200" class="item">▸ 键角 [angles] — 哪三个原子构成角度</text>
+<text x="459" y="220" class="item">▸ 二面角 [dihedrals] — 哪四个原子构成扭转</text>
+<text x="459" y="240" class="xitem">不包含三维坐标 ❌</text>
+<text x="459" y="258" class="xitem">不包含力场参数值 ❌</text>
+<text x="459" y="282" class="seclbl">常见文件</text>
+<text x="459" y="300" class="file">.top (主拓扑) · .itp (独立拓扑) · .rtp (残基库)</text>
+<text x="459" y="320" class="file">由 pdb2gmx 读取 *.rtp 残基数据库自动构建</text>
+<rect x="845" y="48" width="370" height="340" rx="10" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+<rect x="845" y="48" width="370" height="36" rx="10" fill="#ea580c"/>
+<rect x="845" y="78" width="370" height="6" fill="#ea580c"/>
+<text x="1030" y="71" class="hdr" text-anchor="middle">⚙️  力场 (Force Field)</text>
+<rect x="859" y="98" width="342" height="26" rx="6" fill="#ffffff" stroke="#ea580c" stroke-width="1" opacity="0.85"/>
+<text x="1030" y="116" class="slogan" text-anchor="middle">"原子间力怎么算？"</text>
+<text x="859" y="140" class="seclbl">包含信息</text>
+<text x="859" y="160" class="item">▸ 势能函数 V(r) = V(成键) + V(非键)</text>
+<text x="859" y="180" class="item">▸ 键伸缩 (kr, r₀) / 键角 (kθ, θ₀) / 二面角 (kφ, n, δ)</text>
+<text x="859" y="200" class="item">▸ LJ 非键 (σ, ε) + 静电 (qᵢqⱼ/4πε₀r)</text>
+<text x="859" y="220" class="item">▸ 原子类型定义 / 不同原子间的组合规则</text>
+<text x="859" y="240" class="xitem">不包含原子坐标 ❌</text>
+<text x="859" y="258" class="xitem">不包含特定分子拓扑 ❌</text>
+<text x="859" y="282" class="seclbl">常见文件</text>
+<text x="859" y="300" class="file">forcefield.itp · ffnonbonded.itp · ffbonded.itp</text>
+<text x="859" y="320" class="file">主流力场：AMBER ff14SB / CHARMM36m / OPLS-AA / GROMOS 54A7</text>
+</svg>
