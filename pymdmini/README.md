@@ -21,7 +21,8 @@
 | 2. 非键相互作用 | `demo_02_nonbonded.py` | 2 粒子 | LJ+Coulomb, 异号吸引/同号排斥 | `python3 pymdmini/demo_02_nonbonded.py` |
 | 3. 键伸缩 | `demo_03_bond.py` | 2 原子(C-O) | 谐振子 U=½k(r-r₀)², E_pot↔E_kin 交替 | `python3 pymdmini/demo_03_bond.py` |
 | 4. 水分子键角 | `demo_04_angle.py` | 3 原子(O+2H) | SPC/E 几何, 2键+1角 | `python3 pymdmini/demo_04_angle.py` |
-| 5. 丁烷二面角 | `demo_05_dihedral.py` | 4 原子(C₄) | U=k[1+cos(nφ-δ)], 反式→gauche 翻转 | `python3 pymdmini/demo_05_dihedral.py` |
+| 5a. H₂O₂ 二面角 | `demo_05_proper_h2o2.py` | 4 原子(H1-O1-O2-H2) | proper dihedral, n=2, φ 扭转 | `python3 pymdmini/demo_05_proper_h2o2.py` |
+| 5b. NH₃ 伞形振动 | `demo_05_improper_nh3.py` | 4 原子(N+3H) | improper dihedral, k=120 kJ/rad² | `python3 pymdmini/demo_05_improper_nh3.py` |
 | 6. LJ 流体 NVE | `demo_06_water_nve.py` | 125 Ar | PBC+cutoff+邻居列表, 能量漂移<0.4% | `python3 pymdmini/demo_06_water_nve.py` |
 | 7. LJ 流体 NVT | `demo_07_water_nvt.py` | 125 Ar | Berendsen 恒温, 500K→300K 收敛 | `python3 pymdmini/demo_07_water_nvt.py` |
 | 8. LJ 流体 NPT | `demo_08_water_npt.py` | 125 Ar | Berendsen 恒压, 盒长涨落 | `python3 pymdmini/demo_08_water_npt.py` |
@@ -48,7 +49,7 @@ pymdmini/
 ├── thermo.py         # Berendsen 恒温/恒压 + Maxwell-Boltzmann 速度分配
 ├── writers.py        # PDB 多帧轨迹输出
 │
-├── demo_01_inertia.py      ~ demo_08_water_npt.py    # 8 个教学演示
+├── demo_01_inertia.py      ~ demo_08_water_npt.py    # 9 个教学演示
 └── demo_06_water_vacuum.py  # (实验) 真空水团簇
 ```
 
