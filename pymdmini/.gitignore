@@ -20,3 +20,6 @@ Thumbs.db
 *.log
 tmp/
 toy-md-ref/
+
+new_md_show/*
+new_md_show.mp4
