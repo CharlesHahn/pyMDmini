@@ -2,18 +2,24 @@
 
 > 从第一性原理出发的生物体系经典分子动力学模拟授课材料。
 
-本仓库是一套完整的分子动力学（MD）授课方案，包含一份 **纯 Python MD 教学引擎**（从牛顿力学逐步构建到完整 NPT 模拟），以及配套的 **授课辅助资料**（概念图解、系综对比、力场说明等幻灯片素材）。
+本仓库是一套完整的分子动力学（MD）授课方案，**理论 + 实践**双主线：
+
+- **Lesson 1 理论** —— 从牛顿力学逐步构建到完整 MD 模拟（含纯 Python 教学引擎 `pymdmini`，一步步揭开模拟的"黑箱"）
+- **Lesson 2 实践** —— 以蛋白-肽体系为例的 **GROMACS 建模与分析** 实战流程（拓扑/力场配对/EM/NVT/NPT/RMSD/RMSF…）
+
+同时配套丰富的 **授课辅助资料**（概念图解、系综对比、力场说明、工作流图示等幻灯片素材）以及最终的 **授课 PPT/PDF**。
 
 ## 📦 仓库内容
 
-| 目录 | 说明 |
+| 目录 / 文件 | 说明 |
 |------|------|
-| `pymdmini/` | 纯 Python + NumPy MD 教学引擎（8 个递进式 Demo） |
+| `pymdmini/` | 纯 Python + NumPy MD 教学引擎（9 个递进式 Demo） |
 | `teaching_materials/` | 授课辅助资料：概念文档、图示、流程图生成脚本 |
+| `DR经典MD入门.pdf` / `.pptx` | 最终授课幻灯片（发布版） |
 
-### 🧪 pymdmini — MD 教学引擎
+## 🧪 pymdmini — 从第一性原理构建 MD 引擎
 
-从一个自由粒子到完整 MD 系综模拟，**每一步只引入一个新概念**。
+从一个自由粒子到完整 MD 系综模拟，**每一步只引入一个新概念**。每一个物理公式对应一个独立的函数，学生打开 `.py` 文件就能在源码中找到对应的代码行。
 
 ```
 分子结构链   1 → 2 → 3 → 4 → 5   单粒子 → 二面角
@@ -43,18 +49,38 @@ vmd pymdmini/demo_01.pdb
 pymol pymdmini/demo_01.pdb
 ```
 
+每个 Demo 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`）、**HUD 叠加脚本**（`overlay_demoXX.py`）和 **性质 CSV 输出**，可直接生成授课用 MP4 视频。
+
 详见 [`pymdmini/README.md`](pymdmini/README.md)。
 
-### 📖 授课辅助资料
+## 🧬 GROMACS 建模与分析（Lesson 2 实践）
 
-`teaching_materials/` 包含与课程大纲（C1–C4）配套的图文资料：
+以蛋白-肽（小分子）体系为例的完整 GROMACS 工作流，配套资料见 `teaching_materials/`：
+
+### 建模部分
+- **力场与拓扑**：GROMACS 中蛋白质力场与小分子力场（AMBER/CHARMM/OPLS-AA/GROMOS + GAFF/CGenFF…）的配对关系 —— `concepts/GROMACS力场配对关系_蛋白质与小分子.md`
+- **蛋白质建模**：从 PDB 文件到 GROMACS 拓扑与坐标 —— `concepts/从化学结构到计算机表示_生物体系建模理论.md`
+- **小分子参数化**：量化计算、RESP 电荷拟合、工具链（antechamber/ACPYPE/ORCA/Multiwfn…）
+- **AMBER 力场目录清单**：`concepts/AMBER力场目录文件清单.md`
+- **能量最小化**：不同 EM 算法对比 —— `concepts/能量最小化算法对比.md`
+- **模拟流程**：定义盒子 → 溶剂化 → 加电荷 → EM → NVT → NPT → Production（配 `diagrams/protein_md_workflow.png`）
+
+### 分析部分
+- **动态系综分析方法**：RMSD、RMSF、Rg、SASA、氢键/盐桥/PiPi、DCCM/MSM —— `concepts/生物体系分析理论_动态系综分析方法.md`
+- **周期性校正 / 收敛性评估 / 相互作用分析 (PLIP)**
+
+## 📖 授课辅助资料
+
+`teaching_materials/` 包含与课程大纲（Lesson 1 + Lesson 2）配套的图文资料：
 
 - **syllabus/** — 授课大纲
-- **concepts/** — MD 核心概念文档（力场、系综、哈密顿量、PBC、算法逻辑……）
-- **diagrams/** — SVG / PNG 教学图示（MD 历史时间线、流程序列、力场参数化、系综对比……）
+- **concepts/** — MD 核心概念文档（力场、系综、哈密顿量、PBC、算法逻辑、GROMACS 建模与分析……）
+- **diagrams/** — SVG / PNG 教学图示（MD 历史时间线、流程序列、力场参数化、蛋白质 MD 工作流、系综对比……）
 - **generators/** — 生成上述图示的 Python 脚本（可自行修改重新生成）
 
 ## 📜 课程大纲覆盖范围
+
+### Lesson 1 — 理论：生物体系经典分子动力学模拟入门
 
 | 模块 | 内容 |
 |------|------|
@@ -65,11 +91,19 @@ pymol pymdmini/demo_01.pdb
 | C4 Part A 生物体系建模 | 蛋白质/核酸/小分子力场参数化 |
 | C4 Part B 生物体系分析 | RMSD/RMSF/相互作用/DCCM/MSM |
 
+### Lesson 2 — 实践：GROMACS 建模与基础分析
+
+| 模块 | 内容 |
+|------|------|
+| C1 建模 | 蛋白-肽体系：PDB → 拓扑/坐标 → 小分子参数化 → 构建复合物 → 盒子/溶剂化 → EM/NVT/NPT → Production |
+| C2 分析 | 周期性校正、收敛性评估、RMSD/RMSF/Rg/SASA、相互作用 (PLIP)、DCCM/MSM |
+
 ## ⚙️ 依赖
 
 - **引擎**: Python 3 + NumPy（零外部科学计算依赖）
 - **可视化**: VMD 或 PyMOL（读取 PDB 轨迹）
 - **图示生成**: `teaching_materials/generators/` 中的脚本需要额外安装 Matplotlib / Pillow / cairosvg 等
+- **Lesson 2 实践**: 需要 GROMACS（gmx）及对应参数化工具链
 
 ## 📄 许可
 
