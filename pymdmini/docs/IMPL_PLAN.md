@@ -1,5 +1,7 @@
 # pymdmini 实现方案
 
+> **历史文档说明（2026-07 初始实现计划）：** 本文档记录 pymdmini 最初的设计方案，部分内容已与当前实现不一致（Demo 5 拆分为 5a H₂O₂ proper 与 5b NH₃ improper、Demo 6–8 已改为 125 Ar LJ 流体、并新增真空水团簇实验 Demo）。当前行为与文档请以 `pymdmini/README.md` 和源码为准。
+
 ## 零、对 Toy-MD 的评估（作为参考）
 
 优势：
@@ -92,7 +94,7 @@ Velocity Verlet 积分（辛算法，保相空间体积）:
 电荷:   e (元电荷)
 温度:   K
 k_B = 0.008314462618 kJ/(mol·K)
-ke  = 138.935 kJ·nm/(mol·e²)   # 1/(4πε₀)
+ke  = 138.935458 kJ·nm/(mol·e²)   # 1/(4πε₀)
 ```
 
 ---
@@ -111,14 +113,16 @@ pymdmini/
 ├── thermo.py            # 温度/压力/控温控压
 ├── writers.py           # PDB 多帧输出
 │
-├── demo_01_inertia.py   # 1粒子: 惯性运动
-├── demo_02_nonbonded.py # 2粒子: LJ+Coulomb
-├── demo_03_bond.py      # 2粒子: 键伸缩
-├── demo_04_angle.py     # 3粒子: 键角
-├── demo_05_dihedral.py  # 4粒子: 二面角
-├── demo_06_water_nve.py # 水盒子: NVE (PBC+cutoff+邻居列表)
-├── demo_07_water_nvt.py # 水盒子: NVT (+Berendsen)
-└── demo_08_water_npt.py # 水盒子: NPT (+Berendsen barostat)
+├── demo_01_inertia.py        # 1粒子: 惯性运动
+├── demo_02_nonbonded.py      # 2粒子: LJ+Coulomb
+├── demo_03_bond.py           # 2粒子: 键伸缩
+├── demo_04_angle.py          # 3粒子: 键角
+├── demo_05_proper_h2o2.py    # 4原子: proper 二面角 (H₂O₂)
+├── demo_05_improper_nh3.py   # 4原子: improper 二面角 (NH₃)
+├── demo_06_water_nve.py      # 125 Ar LJ 流体: NVE (PBC+cutoff+邻居列表)
+├── demo_06_water_vacuum.py   # (实验) 真空水团簇: 无 PBC 对照
+├── demo_07_water_nvt.py      # 125 Ar LJ 流体: NVT (+Berendsen)
+└── demo_08_water_npt.py      # 125 Ar LJ 流体: NPT (+Berendsen barostat)
 ```
 
 ### 2.2 各模块接口设计
@@ -148,7 +152,7 @@ class System:
         self.bonds = []      # [(i, j, k_b, r0), ...]
         self.angles = []     # [(i, j, k, k_theta, theta0), ...]
         self.dihedrals = []  # [(i, j, k, l, k_phi, n, delta), ...]
-        self.exclusions = {} # {i: {j, k, ...}} 排除的原子索引
+        self.exclusions = {} # {i: {j, k, ...}} 排除的原子索引 (未实现; Demo 中构造 pairs 时手动跳过 1-2/1-3)
         
         # 邻居列表（可选）
         self.pairs = []      # [(i, j), ...] 当前非键对
@@ -339,16 +343,16 @@ def close_traj(fout):
 
 ---
 
-## 三、8 个 Demo 脚本的物理叙事
+## 三、Demo 脚本的物理叙事（9 个教学演示 + 真空水团簇实验）
 
-### Demo 1: 惯性运动（1粒子）
+### Demo 1: 惯性运动（1粒子，初始静止）
 
 ```
-物理: 无外力 → F=0 → a=0 → v=const → 匀速直线
+物理: 无外力 → F=0 → a=0 → v=0 → 静止不动
 概念: 牛顿第一定律、时间步长对轨迹的影响
-初始条件: r=(0,0,0), v=(1,0,0)
-输出: 粒子沿 x 轴匀速移动
-终端: E_pot=0, E_kin=0.5, E_total=0.5 (守恒!)
+初始条件: r=(0,0,0), v=(0,0,0)
+输出: 粒子静止在原点
+终端: E_pot=0, E_kin=0, E_total=0 (守恒!)
 ```
 
 ### Demo 2: LJ+Coulomb（2粒子）
@@ -379,52 +383,58 @@ def close_traj(fout):
 终端: 键长在小范围波动，角在平衡值附近振动
 ```
 
-### Demo 5: 二面角（4粒子，丁烷骨架）
+### Demo 5: 二面角（4原子，H₂O₂ / NH₃）
 
 ```
-物理: 4个原子：3键+2角+1二面角
-概念: 扭转势垒、顺式/反式构象
-体系: C-C-C-C 骨架
-关键演示: 从反式开始 → 观察是否跨越势垒
-终端: φ 随时间变化，可以看到转动
+5a H₂O₂ proper dihedral (H1-O1-O2-H2):
+  物理: 4个原子：3键+2角+1 proper 二面角
+  势能: U=k[1+cos(nφ-δ)], n=2, δ=π (极小 0°/180°, 极大 90°)
+  初始: φ≈60°, 给 H2 初速度激发扭转
+  关键演示: φ 随时间变化，观察扭转振动
+
+5b NH₃ improper dihedral (H1-H2-H3-N):
+  物理: 4个原子：3键+3角+1 improper 二面角
+  势能: U=½k(χ-χ₀)², 谐振子
+  初始: 平衡金字塔构型 (N 在 H 平面之上 +z≈+0.036 nm)
+  关键演示: N 在平衡位置附近振动 (不穿越平面)
 ```
 
-### Demo 6: 水盒子 NVE（216 水分子）
+### Demo 6: LJ 流体 NVE（125 Ar）
 
 ```
 物理概念爆发:
   1. PBC + 最小镜像 — 模拟无限体系
   2. cutoff — 有限范围算非键
   3. 邻居列表 — Verlet 列表优化
-  4. 水分子拓扑 — 3原子/分子，有键有角
+  4. LJ 流体拓扑 — 125 个 Ar 粒子（无键/角），LJ 非键相互作用
   5. 整体能量守恒 — 验证积分器正确性
 
-初始条件: 读取 small_water.pdb（~64水分子）
-输出: 水盒子轨迹，终端打印 E_pot, E_kin, E_total, T
+初始条件: 125 Ar 立方盒 (L=2.5 nm, 网格 + 随机微扰, 300K Maxwell-Boltzmann)
+输出: 多帧 PDB 轨迹 + CSV，终端定期打印 E_pot, E_kin, E_total, T
 关键演示:
-  - 打开轨迹 → 看到水分子运动
+  - 打开轨迹 → 看到 LJ 粒子运动
   - E_total 守恒验证 → "我们的积分器是正确的"
   - 对比 O(N²) vs 邻居列表耗时 → 理解优化
 ```
 
-### Demo 7: 水盒子 NVT
+### Demo 7: LJ 流体 NVT（125 Ar）
 
 ```
 在前一步基础上: 加入 Berendsen 恒温器
 新概念: 温度控制、系综、热浴耦合
-参数: T_target=300K, τ_T=0.1ps
+参数: T_target=300K, τ_T=0.2ps
 终端: T 稳定在 300K 附近
 关键演示: 温度从初始分配的 Maxwell-Boltzmann 松弛到目标温度
 ```
 
-### Demo 8: 水盒子 NPT（可选）
+### Demo 8: LJ 流体 NPT
 
 ```
 在前一步基础上: 加入 Berendsen 压控
 新概念: 压力控制、盒子涨落
 参数: P_target=1bar, τ_P=1.0ps
 终端: 盒边长在平衡值附近波动
-关键演示: 密度收敛到水的真实密度 ~1g/cm³
+关键演示: 盒长与密度在 NPT 下达到平衡（LJ Ar 模型，非水）
 ```
 
 ---
@@ -462,12 +472,12 @@ def close_traj(fout):
                ┌────────────────────────────────┘
                ▼
      ┌─────────────────────────────────────────────┐
-     │  Demo 6: 水盒子 NVE                         │
+     │  Demo 6: LJ 流体 NVE (125 Ar)               │
      │  "PBC + cutoff + 邻居列表 + 全部力"          │
      ├─────────────────────────────────────────────┤
-     │  Demo 7: 水盒子 NVT (+ Berendsen)          │
+     │  Demo 7: LJ 流体 NVT (+ Berendsen)          │
      ├─────────────────────────────────────────────┤
-     │  Demo 8: 水盒子 NPT (+ Berendsen barostat)  │
+     │  Demo 8: LJ 流体 NPT (+ Berendsen barostat)  │
      └─────────────────────────────────────────────┘
 ```
 
@@ -486,7 +496,7 @@ def close_traj(fout):
 import numpy as np
 import sys; sys.path.insert(0, '../')
 from pymdmini.core import System
-from pymdmini.forces import compute_forces, build_pairlist
+from pymdmini.forces import compute_forces, build_verlet_list
 from pymdmini.integrate import velocity_verlet
 from pymdmini.thermo import temperature, berendsen_thermostat
 from pymdmini.writers import open_traj, write_pdb_frame, close_traj
@@ -540,7 +550,7 @@ print(f"✅ 完成！运行: vmd demo_NN.pdb")
 | 邻居列表 | ❌ O(N²) | ✅ Verlet 列表 |
 | Cutoff | 自动 = 0.9×½box | ✅ 用户指定 + 开关 |
 | 单位 | nm + kJ/mol（隐含） | nm + kJ/mol（显式常数） |
-| Demo 递进 | ❌ 直接给整盒CO₂ | ✅ 1→2→3→4→5→水（8步） |
+| Demo 递进 | ❌ 直接给整盒CO₂ | ✅ 9 个教学 Demo (1→2→3→4→5a/5b→6→7→8) + 真空水团簇实验 |
 | 结构设计 | 多文件互相导入 | 分层模块，Demo 独立可运行 |
 
 ---
@@ -550,11 +560,11 @@ print(f"✅ 完成！运行: vmd demo_NN.pdb")
 每个 Demo 内置自检指标：
 
 ```
-Demo 1:  E_kin 常数, E_pot=0, 位置增量 = v·Δt·nsteps (= 精确值)
+Demo 1:  E_kin=0 常数, E_pot=0, 位置不变 (v=0)
 Demo 3:  简谐振动周期 T_osc = 2π√(μ/k), μ = m₁m₂/(m₁+m₂)
 Demo 6:  ΔE_total / E_total < 10⁻³ (千步), 验证积分器保守性
 Demo 7:  ⟨T⟩ = T_target ± 10K (百步滑动平均)
-Demo 8:  ⟨ρ⟩ ≈ 1000 kg/m³ (水)
+Demo 8:  LJ Ar NPT 盒长/密度趋近平衡 (非水)
 ```
 
 ---

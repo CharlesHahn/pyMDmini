@@ -7,7 +7,8 @@
 
 物理:
   H1-O1-O2-H2 骨架, 初始 φ≈60deg, 绕 O-O 键旋转
-  n=2 (双重势), 平衡 φ≈120deg
+  U=k[1+cos(nφ-δ)], n=2, δ=π → U=k[1-cos(2φ)]
+  极小值在 φ=0°/180° (顺式/反式), 极大值在 φ=90° (扭转势垒)
 """
 
 import sys
@@ -29,21 +30,20 @@ def main():
     N_PH = 2
     DEL_PH = np.pi      # cos(2φ+π) = -cos(2φ)
 
-    # 构建 H1-O1-O2-H2, H1 在 xy 平面, H2 初始 φ≈60deg
+    # 构建 H1-O1-O2-H2: 键长 R_OH/R_OO, 两角 HOO_ANG, 初始二面角 φ0=60deg
     o1 = np.array([0.0, 0.0, 0.0])
     o2 = np.array([R_OO, 0.0, 0.0])
-    h1 = np.array([R_OH * np.cos(np.pi - HOO_ANG),
-                   R_OH * np.sin(np.pi - HOO_ANG), 0.0])
+    h1 = np.array([R_OH * np.cos(HOO_ANG),
+                   R_OH * np.sin(HOO_ANG), 0.0])
 
-    # H2: 绕 O1-O2 轴扭转 60deg
+    # H2: 先放 cis (φ=0) 于 xy 平面, 再绕 O1-O2 (x 轴) 旋转 60deg
     phi0 = np.radians(60)
-    h2_local = np.array([R_OO - R_OH * np.cos(np.pi - HOO_ANG),
-                         0.0,
-                         R_OH * np.sin(np.pi - HOO_ANG)])
+    h2_cis_rel = np.array([-R_OH * np.cos(HOO_ANG),
+                           R_OH * np.sin(HOO_ANG), 0.0])
     Rx = np.array([[1, 0, 0],
                    [0, np.cos(phi0), -np.sin(phi0)],
                    [0, np.sin(phi0),  np.cos(phi0)]])
-    h2 = o2 + Rx @ (h2_local - o2)
+    h2 = o2 + Rx @ h2_cis_rel
 
     sys = System()
     sys.add_atom("H1", mass=1.008, charge=0.0, r=list(h1), v=[0,0,0])
@@ -65,13 +65,14 @@ def main():
 
     # 计算二面角
     def get_dihedral():
-        r_ij = sys.particles[1].r - sys.particles[0].r  # O1->H1
-        r_jk = sys.particles[2].r - sys.particles[1].r  # O2->O1
-        r_kl = sys.particles[3].r - sys.particles[2].r  # H2->O2
+        # r_ij = p_j - p_i 链式向量: H1->O1, O1->O2, O2->H2
+        r_ij = sys.particles[1].r - sys.particles[0].r  # H1->O1
+        r_jk = sys.particles[2].r - sys.particles[1].r  # O1->O2
+        r_kl = sys.particles[3].r - sys.particles[2].r  # O2->H2
         n1 = np.cross(r_ij, r_jk)
         n2 = np.cross(r_jk, r_kl)
         d_jk = np.linalg.norm(r_jk)
-        y = d_jk * np.dot(np.cross(n1, n2), r_jk / d_jk) if d_jk > 1e-10 else 0
+        y = np.dot(np.cross(n1, n2), r_jk / d_jk) if d_jk > 1e-10 else 0
         x = np.dot(n1, n2)
         return np.degrees(np.arctan2(y, x))
 

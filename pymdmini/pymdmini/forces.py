@@ -72,7 +72,7 @@ def vec_dihedral(r_ij, r_jk, r_kl):
     公式（通过叉积法）:
         n1 = r_ij × r_jk          # 平面 i-j-k 法向量
         n2 = r_jk × r_kl          # 平面 j-k-l 法向量
-        y = |r_jk| · (n1 × n2) · r̂_jk   # sin(φ) 相关
+        y = (n1 × n2) · r̂_jk             # sin(φ) 相关
         x = n1 · n2                       # cos(φ) 相关
         φ = atan2(y, x)
 
@@ -80,7 +80,7 @@ def vec_dihedral(r_ij, r_jk, r_kl):
     惯例: 右手系为正 (cis=0°, trans=±180°)
 
     Args:
-        r_ij, r_jk, r_kl: 键向量
+        r_ij, r_jk, r_kl: 键向量，r_ij = r_j - r_i, r_jk = r_k - r_j, r_kl = r_l - r_k
     Returns:
         φ: 二面角 [弧度]
     """
@@ -90,7 +90,7 @@ def vec_dihedral(r_ij, r_jk, r_kl):
     if d_jk < 1e-10:
         return 0.0
     cross_n1n2 = np.cross(n1, n2)
-    y = d_jk * np.dot(cross_n1n2, r_jk / d_jk)
+    y = np.dot(cross_n1n2, r_jk / d_jk)
     x = np.dot(n1, n2)
     return np.arctan2(y, x)
 
@@ -249,14 +249,15 @@ def dihedral_force(r_ij, r_jk, r_kl, k_phi, n, delta):
 
     物理公式:
         U(φ) = k_φ · [1 + cos(n·φ - δ)]
-        F_m = -dU/dφ · dφ/dr_m  (m = i, j, k, l)
+        F_m = -dU/dφ · ∂φ/∂r_m  (m = i, j, k, l)
 
-    使用 Blondel & Karplus (JCC 1996) 叉积链式法:
+    使用叉积链式法（Blondel & Karplus, JCC 1996）：
+        端点力沿平面法向量 n1/n2 方向，j/k 由精确梯度公式给出。
 
     Args:
-        r_ij: j→i 向量
-        r_jk: k→j 向量（中心键）
-        r_kl: l→k 向量
+        r_ij: r_j - r_i 向量 (i→j)
+        r_jk: r_k - r_j 向量 (j→k，中心键)
+        r_kl: r_l - r_k 向量 (k→l)
         k_phi: 二面角力常数 [kJ/mol]
         n: 多重度（整数）
         delta: 相位偏移 [弧度]
@@ -273,15 +274,14 @@ def dihedral_force(r_ij, r_jk, r_kl, k_phi, n, delta):
 
     # 二面角 φ
     cross_n1n2 = np.cross(n1, n2)
-    y = d_jk * np.dot(cross_n1n2, r_jk / d_jk)
+    y = np.dot(cross_n1n2, r_jk / d_jk)
     x = np.dot(n1, n2)
     phi = np.arctan2(y, x)
 
     energy = k_phi * (1.0 + np.cos(n * phi - delta))
     dU_dphi = -k_phi * n * np.sin(n * phi - delta)
 
-    # 叉积链式法求 dφ/dr_m（Blondel-Karplus, JCC 1996）
-    r_jk_unit = r_jk / d_jk
+    # 精确解析梯度（力 = dU/dφ · g_m，g_m = -∂φ/∂r_m）
     n1_sq = vec_length(n1) ** 2
     n2_sq = vec_length(n2) ** 2
 
@@ -289,19 +289,18 @@ def dihedral_force(r_ij, r_jk, r_kl, k_phi, n, delta):
     n1_sq = max(n1_sq, 1e-30)
     n2_sq = max(n2_sq, 1e-30)
 
-    dphi_dri = (d_jk / n1_sq) * np.cross(r_jk_unit, n1)
-    dphi_drl = (-d_jk / n2_sq) * np.cross(r_jk_unit, n2)
+    alpha = np.dot(r_ij, r_jk) / d_jk ** 2
+    beta = np.dot(r_kl, r_jk) / d_jk ** 2
 
-    f_i = dU_dphi * dphi_dri
-    f_l = dU_dphi * dphi_drl
+    g_i = (d_jk / n1_sq) * n1
+    g_l = -(d_jk / n2_sq) * n2
+    g_j = -g_i - (d_jk * alpha / n1_sq) * n1 - (d_jk * beta / n2_sq) * n2
+    g_k = -g_l + (d_jk * alpha / n1_sq) * n1 + (d_jk * beta / n2_sq) * n2
 
-    # 注意: j 和 k 的力使用简化平分，非完整 Blondel-Karplus
-    # 完整公式中 j 和 k 各有独立的 dφ/dr 项。
-    # 此处保证总力为零 (F_i+F_j+F_k+F_l=0) 但 j/k 各自不精确。
-    # 对于教学演示（总力守恒验证）足够。
-    remaining = -(f_i + f_l)
-    f_j = remaining * 0.5
-    f_k = remaining * 0.5
+    f_i = dU_dphi * g_i
+    f_j = dU_dphi * g_j
+    f_k = dU_dphi * g_k
+    f_l = dU_dphi * g_l
 
     return (f_i, f_j, f_k, f_l), energy
 
@@ -335,27 +334,29 @@ def improper_force(r_ij, r_jk, r_kl, k_improper, chi0):
 
     # 二面角 χ (同 vec_dihedral)
     cross_n1n2 = np.cross(n1, n2)
-    y = d_jk * np.dot(cross_n1n2, r_jk / d_jk)
+    y = np.dot(cross_n1n2, r_jk / d_jk)
     x = np.dot(n1, n2)
     chi = np.arctan2(y, x)
 
     energy = 0.5 * k_improper * (chi - chi0) ** 2
     dU_dchi = k_improper * (chi - chi0)
 
-    # 叉积链式法求 dχ/dr_m（同 dihedral_force）
-    r_jk_unit = r_jk / d_jk
+    # 精确解析梯度（同 dihedral_force）
     n1_sq = max(vec_length(n1) ** 2, 1e-30)
     n2_sq = max(vec_length(n2) ** 2, 1e-30)
 
-    dchi_dri = (d_jk / n1_sq) * np.cross(r_jk_unit, n1)
-    dchi_drl = (-d_jk / n2_sq) * np.cross(r_jk_unit, n2)
+    alpha = np.dot(r_ij, r_jk) / d_jk ** 2
+    beta = np.dot(r_kl, r_jk) / d_jk ** 2
 
-    f_i = dU_dchi * dchi_dri
-    f_l = dU_dchi * dchi_drl
+    g_i = (d_jk / n1_sq) * n1
+    g_l = -(d_jk / n2_sq) * n2
+    g_j = -g_i - (d_jk * alpha / n1_sq) * n1 - (d_jk * beta / n2_sq) * n2
+    g_k = -g_l + (d_jk * alpha / n1_sq) * n1 + (d_jk * beta / n2_sq) * n2
 
-    remaining = -(f_i + f_l)
-    f_j = remaining * 0.5
-    f_k = remaining * 0.5
+    f_i = dU_dchi * g_i
+    f_j = dU_dchi * g_j
+    f_k = dU_dchi * g_k
+    f_l = dU_dchi * g_l
 
     return (f_i, f_j, f_k, f_l), energy
 
@@ -370,20 +371,39 @@ def build_verlet_list(system, rcut, rlist=None):
     物理:
         非键作用随距离快速衰减（LJ ∝ 1/r⁶），只需计算 cutoff 内的对。
         Verlet 列表半径 rlist > rcut，不必每步重建。
+        排除键连 (1-2)、角端 (1-3) 及二面角端点 (1-4) 原子对。
 
     Args:
         system: 模拟系统（读取 particle.r, 写入 system.pairs）
         rcut: 非键截止半径 [nm]（必须 > 0）
         rlist: Verlet 列表半径 [nm]（默认 rcut + 0.05nm，不超 box/2）
+    Raises:
+        ValueError: rcut/rlist 非法，或 rcut 超出最小镜像安全范围
     """
-    if rcut is None:
+    if rcut is None or rcut <= 0:
         raise ValueError("build_verlet_list: rcut must be a float > 0")
+    if system.box is not None:
+        max_r = system.box / 2.0 - 0.01
+        if rcut > max_r:
+            raise ValueError(
+                f"build_verlet_list: rcut={rcut:.4f} exceeds safe minimum-image "
+                f"range box/2-0.01={max_r:.4f}"
+            )
     if rlist is None:
         rlist = rcut + 0.05
         # 保证不超出最小镜像的一半
         if system.box is not None:
             max_r = system.box / 2.0 - 0.01
             rlist = min(rlist, max_r)
+        if rlist <= rcut:
+            raise ValueError(
+                f"build_verlet_list: no room for neighbor skin "
+                f"(rcut={rcut:.4f}, rlist={rlist:.4f})"
+            )
+    elif rlist <= rcut:
+        raise ValueError(
+            f"build_verlet_list: rlist ({rlist:.4f}) must be > rcut ({rcut:.4f})"
+        )
 
     N = system.natoms
     system.pairs = []
@@ -400,6 +420,12 @@ def build_verlet_list(system, rcut, rlist=None):
                 continue
             for angle in system.angles:
                 if (angle[0] == i and angle[2] == j) or (angle[0] == j and angle[2] == i):
+                    is_excluded = True
+                    break
+            if is_excluded:
+                continue
+            for dih in system.dihedrals:
+                if (dih[0] == i and dih[3] == j) or (dih[0] == j and dih[3] == i):
                     is_excluded = True
                     break
             if is_excluded:
@@ -430,16 +456,20 @@ def compute_forces(system, rcut=None):
         E_total = U_bonded + U_nonbonded
         U_bonded = ΣU_bond + ΣU_angle + ΣU_dihedral
         U_nonbonded = Σ(U_LJ + U_Coul)
+        同时累加维里 W = Σ r_ij·F_ij 并写入 system.virial，供压力计算使用。
 
     Args:
         system: 模拟系统
         rcut: 非键截止半径 [nm]，None=无截止
     Returns:
         epot: 总势能 [kJ/mol]
+    Side effects:
+        system.virial 被更新为本次计算的维里 [kJ/mol]
     """
     for p in system.particles:
         p.f[:] = 0.0
     epot = 0.0
+    virial = 0.0
 
     # --- 非键对 ---
     for i, j in system.pairs:
@@ -464,6 +494,7 @@ def compute_forces(system, rcut=None):
                 pi.f += f_i
                 pj.f += f_j
                 epot += e_lj
+                virial += np.dot(dr, f_i)
 
         # Coulomb
         if abs(pi.charge) > 1e-10 and abs(pj.charge) > 1e-10:
@@ -471,6 +502,7 @@ def compute_forces(system, rcut=None):
             pi.f += f_i
             pj.f += f_j
             epot += e_coul
+            virial += np.dot(dr, f_i)
 
     # --- 键 ---
     for (i, j, k_b, r0) in system.bonds:
@@ -483,6 +515,7 @@ def compute_forces(system, rcut=None):
         system.particles[i].f += f_i
         system.particles[j].f += f_j
         epot += e_bond
+        virial += np.dot(dr, f_i)
 
     # --- 角 ---
     for (i, j, k, k_th, th0) in system.angles:
@@ -496,6 +529,7 @@ def compute_forces(system, rcut=None):
         system.particles[j].f += f_j
         system.particles[k].f += f_k
         epot += e_angle
+        virial += np.dot(r_ji_correct, f_i) + np.dot(r_jk_correct, f_k)
 
     # --- 二面角 ---
     for (i, j, k, l, k_ph, n, delta) in system.dihedrals:
@@ -512,6 +546,8 @@ def compute_forces(system, rcut=None):
         system.particles[k].f += f_k
         system.particles[l].f += f_l
         epot += e_dih
+        virial += (np.dot(-r_ij, f_i) + np.dot(r_jk, f_k)
+                   + np.dot(r_jk + r_kl, f_l))
 
     # --- improper 二面角（谐振势） ---
     for (i, j, k, l, k_im, chi0) in system.impropers:
@@ -528,5 +564,8 @@ def compute_forces(system, rcut=None):
         system.particles[k].f += f_k
         system.particles[l].f += f_l
         epot += e_im
+        virial += (np.dot(-r_ij, f_i) + np.dot(r_jk, f_k)
+                   + np.dot(r_jk + r_kl, f_l))
 
+    system.virial = virial
     return epot

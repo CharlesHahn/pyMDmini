@@ -28,7 +28,7 @@
 
 | Demo | 物理概念 |
 |------|---------|
-| 1 | 惯性运动 (F=0 → v=const) |
+| 1 | 静止粒子 (F=0 → a=0, v=0) |
 | 2 | LJ + Coulomb 非键相互作用 |
 | 3 | 键伸缩谐振子 |
 | 4 | 水分子键角 (SPC/E) |
@@ -49,7 +49,7 @@ vmd pymdmini/demo_01.pdb
 pymol pymdmini/demo_01.pdb
 ```
 
-每个 Demo 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`）、**HUD 叠加脚本**（`overlay_demoXX.py`）和 **性质 CSV 输出**，可直接生成授课用 MP4 视频。
+Demo 1–6 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`）和 **HUD 叠加脚本**（`overlay_demoXX.py`）（含 5a/5b；Demo 7–8 及真空团簇暂无），Demo 2–6 额外输出 **性质 CSV**，可直接生成授课用 MP4 视频。
 
 详见 [`pymdmini/README.md`](pymdmini/README.md)。
 

@@ -6,8 +6,8 @@
   3. NH3 的金字塔结构
 
 物理:
-  初始 N 在 H 平面外 (金字塔形, 平衡位置-0.037nm)
-  微小扰动 → N 在平面同一侧振动, 不穿越平面
+  初始为平衡金字塔构型: N 在 H 平面之上 +z ≈ +0.036 nm
+  微小扰动 → N 在平衡位置附近振动, 不穿越平面
 
 注意:
   improper 序: (H1, H2, H3, N)
@@ -32,14 +32,17 @@ def main():
     # improper: N 在 H 平面外振动 (单侧)
     K_IM = 120.0        # kJ/(mol·rad²)
 
-    # 初始: 金字塔形, N 在 H 平面之上 0.037 nm
+    # 初始: 平衡金字塔构型, N 在 H 平面之上 (+z ≈ +0.036 nm)
+    # 由 N-H=R_NH 与 H-N-H=HNH_ANG 反推 H 环半径和 N 高度
+    ring_radius = 2 * R_NH * np.sin(HNH_ANG / 2) / np.sqrt(3)  # ≈0.094232 nm
+    z_height = np.sqrt(R_NH**2 - ring_radius**2)                # ≈0.036351 nm
     # H1, H2, H3 在 z=0 平面, 120° 间隔
-    h1 = np.array([0.0, R_NH, 0.0])
-    h2 = np.array([R_NH * np.sin(np.radians(120)),
-                   R_NH * np.cos(np.radians(120)), 0.0])
-    h3 = np.array([R_NH * np.sin(np.radians(240)),
-                   R_NH * np.cos(np.radians(240)), 0.0])
-    n_pos = np.array([0.0, 0.0, 0.037])  # N 在 H 平面之上
+    h1 = np.array([0.0, ring_radius, 0.0])
+    h2 = np.array([ring_radius * np.sin(np.radians(120)),
+                   ring_radius * np.cos(np.radians(120)), 0.0])
+    h3 = np.array([ring_radius * np.sin(np.radians(240)),
+                   ring_radius * np.cos(np.radians(240)), 0.0])
+    n_pos = np.array([0.0, 0.0, z_height])  # N 在 H 平面之上 (+z)
 
     sys = System()
     sys.add_atom("H1", mass=1.008, charge=0.0, r=list(h1), v=[0,0,0])
@@ -47,14 +50,14 @@ def main():
     sys.add_atom("H3", mass=1.008, charge=0.0, r=list(h3), v=[0,0,0])
     sys.add_atom("N",  mass=14.0,  charge=0.0, r=list(n_pos), v=[0,0,0])
 
-    # 构造初始 φ, 以此为平衡位置
-    r_ij = sys.particles[1].r - sys.particles[0].r  # H2-H1
-    r_jk = sys.particles[2].r - sys.particles[1].r  # H3-H2
-    r_kl = sys.particles[3].r - sys.particles[2].r  # N-H3
+    # 构造初始 χ, 以此为平衡位置 (r_ij = p_j - p_i)
+    r_ij = sys.particles[1].r - sys.particles[0].r  # H1->H2
+    r_jk = sys.particles[2].r - sys.particles[1].r  # H2->H3
+    r_kl = sys.particles[3].r - sys.particles[2].r  # H3->N
     n1 = np.cross(r_ij, r_jk)
     n2 = np.cross(r_jk, r_kl)
     d_jk = np.linalg.norm(r_jk)
-    y = d_jk * np.dot(np.cross(n1, n2), r_jk/d_jk) if d_jk > 1e-10 else 0
+    y = np.dot(np.cross(n1, n2), r_jk/d_jk) if d_jk > 1e-10 else 0
     x = np.dot(n1, n2)
     chi0 = np.arctan2(y, x)
     print(f"Improper 平衡角 chi0 = {np.degrees(chi0):.2f} deg")

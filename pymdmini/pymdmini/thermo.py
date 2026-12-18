@@ -66,13 +66,12 @@ def berendsen_thermostat(system, T_target, tau, dt):
 def pressure_from_virial(system, T, box):
     """由维里定理计算压力 [bar]。
 
-    公式: P = ρ·k_B·T + (1/(3V))·⟨Σr_ij·F_ij⟩
-
-    注意: 当前仅实现理想气体项 (N·k_B·T/V)。
-    完整维里项需在 compute_forces 中收集所有非键对的 r·F（见勘误6）。
+    公式: P = (N·k_B·T + W/3) / V
+    其中 W = system.virial 是 compute_forces 中累加的维里
+    Σ r_ij·F_ij [kJ/mol]（包含非键对及键/角/二面角/improper 贡献）。
 
     Args:
-        system: 模拟系统
+        system: 模拟系统（读取 natoms 与 virial）
         T: 当前温度 [K]
         box: 盒子边长 [nm]
     Returns:
@@ -82,8 +81,9 @@ def pressure_from_virial(system, T, box):
     if V < 1e-30:
         return 0.0
     N = system.natoms
-    P_ideal = N * K_B * T / V
-    return P_ideal * BAR_CONV
+    virial = getattr(system, "virial", 0.0)
+    P = (N * K_B * T + virial / 3.0) / V
+    return P * BAR_CONV
 
 
 def berendsen_barostat(system, P_target, tau_P, dt, beta=4.5e-5):

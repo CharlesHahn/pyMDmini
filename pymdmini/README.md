@@ -17,7 +17,7 @@
 
 | Demo | 文件 | 粒子 | 物理概念 | 运行 |
 |------|------|------|---------|------|
-| 1. 惯性运动 | `demo_01_inertia.py` | 1 粒子 | F=0→a=0→v=const, E_kin=0.5 常数 | `python3 pymdmini/demo_01_inertia.py` |
+| 1. 惯性运动 | `demo_01_inertia.py` | 1 粒子 | F=0→a=0, v=0, E_pot=0, E_kin=0 | `python3 pymdmini/demo_01_inertia.py` |
 | 2. 非键相互作用 | `demo_02_nonbonded.py` | 2 粒子 | LJ+Coulomb, 异号吸引/同号排斥 | `python3 pymdmini/demo_02_nonbonded.py` |
 | 3. 键伸缩 | `demo_03_bond.py` | 2 原子(C-O) | 谐振子 U=½k(r-r₀)², E_pot↔E_kin 交替 | `python3 pymdmini/demo_03_bond.py` |
 | 4. 水分子键角 | `demo_04_angle.py` | 3 原子(O+2H) | SPC/E 几何, 2键+1角 | `python3 pymdmini/demo_04_angle.py` |
@@ -79,7 +79,7 @@ pymdmini/
 | **积分器** | Velocity Verlet (辛算法, 保相空间体积) |
 | **输出格式** | 多帧 PDB, VMD/PyMOL 直接打开 |
 | **抗数值发散** | Coulomb 力用 r³ 向量形式避免符号错误 |
-| **每步仪表盘** | 打印 Epot/Ekin/Etot/T |
+| **定期仪表盘** | 定期打印 Epot/Ekin/Etot（部分含 T） |
 
 ### 物理常数
 

@@ -21,7 +21,7 @@ from pymdmini.writers import open_traj, close_traj, write_pdb_frame_simple
 
 
 def main():
-    # 1. 造系统: 1 粒子, m=1, 沿 x 初速 1
+    # 1. 造系统: 1 粒子, m=1, 初始静止 v=0
     sys = System()
     sys.add_atom("X", mass=1.0, charge=0.0,
                  r=[0.0, 0.0, 0.0],

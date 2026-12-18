@@ -14,6 +14,9 @@ from .forces import compute_forces
 def velocity_verlet(system, dt, rcut=None):
     """一步 Velocity Verlet 积分。
 
+    首步调用时（system.step == 0）会先计算当前坐标上的力，
+    确保第一步使用 F(t=0)（Particle.f 初始为零）。
+
     Args:
         system: 模拟系统（读写 particle.r, v, f）
         dt: 时间步长 [ps]
@@ -22,6 +25,10 @@ def velocity_verlet(system, dt, rcut=None):
         epot: 新位置的势能 [kJ/mol]
         ekin: 当前步的动能 [kJ/mol]
     """
+    # 首步前确保初始力已计算
+    if system.step == 0:
+        compute_forces(system, rcut)
+
     # Step 1: 半步加速 v(t+½Δt) = v(t) + ½·a(t)·Δt
     for p in system.particles:
         p.v += 0.5 * p.f / p.mass * dt

@@ -56,6 +56,7 @@ class System:
         angles: 角拓扑 [(i, j, k, k_θ, θ₀), ...]
         dihedrals: 二面角拓扑 [(i, j, k, l, k_φ, n, δ), ...]
         pairs: 当前非键邻居对列表 [(i, j), ...]
+        virial: 最新一次 compute_forces 计算的维里 Σr·F [kJ/mol]
     """
 
     def __init__(self, box_length=None):
@@ -67,6 +68,7 @@ class System:
         self.dihedrals = []
         self.impropers = []  # [(i, j, k, l, k_im, chi0), ...]
         self.pairs = []
+        self.virial = 0.0
 
     def add_atom(self, name, mass, charge, r, v, sigma=0.0, epsilon=0.0):
         """添加一个粒子到系统末尾。

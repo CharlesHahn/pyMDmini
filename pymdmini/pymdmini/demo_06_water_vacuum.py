@@ -9,7 +9,8 @@
 
 物理:
   真空, 无 PBC, 无 cutoff, 全连接 O(N²) 非键计算
-  SPC/E 水模型, 柔性键/角, Maxwell-Boltzmann 初速度
+  混合水模型: SPC/E 氧参数 + CHARMM TIP3P 氢 LJ 参数
+  + 软化谐振键/角 (非标准刚性 SPC/E), Maxwell-Boltzmann 初速度
   总能量守恒, 分子聚成团簇并缓慢蒸发
 """
 
@@ -162,7 +163,7 @@ def main():
     N_STEPS = 50000
     OUTPUT_EVERY = 2000
 
-    fout = open_traj("demo_06.pdb")
+    fout = open_traj("demo_06_vacuum.pdb")
     print(f"{'Step':>5}  {'Epot':>10}  {'Ekin':>10}  {'Etot':>10}  {'T(K)':>7}")
     print("-" * 52)
 
@@ -188,7 +189,7 @@ def main():
     print(f"   初始能量: {etot_init:.2f} kJ/mol")
     print(f"   最终能量: {etot_final:.2f} kJ/mol")
     print(f"   相对漂移: {drift:.4f}%")
-    print(f"   运行: vmd demo_06.pdb")
+    print(f"   运行: vmd demo_06_vacuum.pdb")
     print(f"\n物理观察: 真空中的水分子聚集形成团簇。")
     print(f"这说明: 无 PBC 的模拟 → 表面效应占主导,")
     print(f"而我们需要周期性边界条件来模拟体相（Demo 7）。")
