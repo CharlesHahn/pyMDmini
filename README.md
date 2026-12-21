@@ -4,7 +4,7 @@
 
 本仓库是一套完整的分子动力学（MD）授课方案，**理论 + 实践**双主线：
 
-- **Lesson 1 理论** —— 从牛顿力学逐步构建到完整 MD 模拟（含纯 Python 教学引擎 `pymdmini`，一步步揭开模拟的"黑箱"）
+- **Lesson 1 理论** —— 从牛顿力学逐步构建到完整 MD 模拟（含纯 Python 教学引擎，旧版归档于 `courseware/legacy_pymdmini/`；新引擎/Web/内容平台见 `duivyengine/`，设计见 `duivyengine/docs/DESIGN.md`）
 - **Lesson 2 实践** —— 以蛋白-肽体系为例的 **GROMACS 建模与分析** 实战流程（拓扑/力场配对/EM/NVT/NPT/RMSD/RMSF…）
 
 同时配套丰富的 **授课辅助资料**（概念图解、系综对比、力场说明、工作流图示等幻灯片素材）以及最终的 **授课 PPT/PDF**。
@@ -13,11 +13,11 @@
 
 | 目录 / 文件 | 说明 |
 |------|------|
-| `pymdmini/` | 纯 Python + NumPy MD 教学引擎（9 个递进式 Demo） |
-| `teaching_materials/` | 授课辅助资料：概念文档、图示、流程图生成脚本 |
-| `DR经典MD入门.pdf` / `.pptx` | 最终授课幻灯片（发布版） |
+| `duivyengine/` | 新 Python 包项目（DuIvyEngine：教学原生 MD 引擎 + Web 运行时 + 内容框架） |
+| `courseware/` | 成品教学资料：概念文档、图示、流程图生成脚本、最终 PPT/PDF、旧版 pymdmini 归档 |
+| `courseware/DR经典MD入门.pdf` / `.pptx` | 最终授课幻灯片（发布版） |
 
-## 🧪 pymdmini — 从第一性原理构建 MD 引擎
+## 🧪 旧版 pymdmini — 从第一性原理构建 MD 引擎（已归档）
 
 从一个自由粒子到完整 MD 系综模拟，**每一步只引入一个新概念**。每一个物理公式对应一个独立的函数，学生打开 `.py` 文件就能在源码中找到对应的代码行。
 
@@ -40,22 +40,22 @@
 
 ```bash
 # 运行模拟
-cd pymdmini
+cd courseware/legacy_pymdmini
 python3 pymdmini/demo_01_inertia.py
 
 # 可视化轨迹（多帧 PDB）
-vmd pymdmini/demo_01.pdb
+vmd demo_01.pdb
 # 或
-pymol pymdmini/demo_01.pdb
+pymol demo_01.pdb
 ```
 
-Demo 1–6 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`）和 **HUD 叠加脚本**（`overlay_demoXX.py`）（含 5a/5b；Demo 7–8 及真空团簇暂无），Demo 2–6 额外输出 **性质 CSV**，可直接生成授课用 MP4 视频。
+Demo 1–6 附有 **PyMOL 渲染脚本**（`scripts/render_demoXX.pml`）和 **HUD 叠加脚本**（`overlay_demoXX.py`）（含 5a/5b；Demo 7–8 及真空团簇暂无），Demo 2–6 额外输出 **性质 CSV**，可直接生成授课用 MP4 视频。
 
-详见 [`pymdmini/README.md`](pymdmini/README.md)。
+详见 [`courseware/legacy_pymdmini/README.md`](courseware/legacy_pymdmini/README.md)。
 
 ## 🧬 GROMACS 建模与分析（Lesson 2 实践）
 
-以蛋白-肽（小分子）体系为例的完整 GROMACS 工作流，配套资料见 `teaching_materials/`：
+以蛋白-肽（小分子）体系为例的完整 GROMACS 工作流，配套资料见 `courseware/`：
 
 ### 建模部分
 - **力场与拓扑**：GROMACS 中蛋白质力场与小分子力场（AMBER/CHARMM/OPLS-AA/GROMOS + GAFF/CGenFF…）的配对关系 —— `concepts/GROMACS力场配对关系_蛋白质与小分子.md`
@@ -71,7 +71,7 @@ Demo 1–6 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`�
 
 ## 📖 授课辅助资料
 
-`teaching_materials/` 包含与课程大纲（Lesson 1 + Lesson 2）配套的图文资料：
+`courseware/` 包含与课程大纲（Lesson 1 + Lesson 2）配套的图文资料：
 
 - **syllabus/** — 授课大纲
 - **concepts/** — MD 核心概念文档（力场、系综、哈密顿量、PBC、算法逻辑、GROMACS 建模与分析……）
@@ -85,7 +85,7 @@ Demo 1–6 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`�
 | 模块 | 内容 |
 |------|------|
 | C1 引言 | MD 历史、用途、局限、常见软件与资源 |
-| C2 Part A 牛顿力学视角 | 力→运动→空间拓扑（**pymdmini 引擎覆盖此部分**） |
+| C2 Part A 牛顿力学视角 | 力→运动→空间拓扑（**DuIvyEngine / 旧版 pymdmini 覆盖此部分**） |
 | C2 Part B 哈密顿量与统计力学 | 相空间、维里定理、刘维尔定理、各态遍历假说 |
 | C3 工程妥协 | 积分器、截断、邻居列表、恒温恒压、虚拟位点 |
 | C4 Part A 生物体系建模 | 蛋白质/核酸/小分子力场参数化 |
@@ -102,7 +102,7 @@ Demo 1–6 附有 **PyMOL 渲染脚本**（`pymdmini/scripts/render_demoXX.pml`�
 
 - **引擎**: Python 3 + NumPy（零外部科学计算依赖）
 - **可视化**: VMD 或 PyMOL（读取 PDB 轨迹）
-- **图示生成**: `teaching_materials/generators/` 中的脚本需要额外安装 Matplotlib / Pillow / cairosvg 等
+- **图示生成**: `courseware/generators/` 中的脚本需要额外安装 Matplotlib / Pillow / cairosvg 等
 - **Lesson 2 实践**: 需要 GROMACS（gmx）及对应参数化工具链
 
 ## 📄 许可

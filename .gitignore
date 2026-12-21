@@ -22,5 +22,8 @@ tmp/
 toy-md-ref/
 
 # Local demo assets (not pushed)
-pymdmini/new_md_show/
-pymdmini/new_md_show.mp4
+courseware/legacy_pymdmini/new_md_show/
+courseware/legacy_pymdmini/new_md_show.mp4
+
+# Dev tools
+.pytest_cache/

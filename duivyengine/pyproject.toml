@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "duivyengine"
+version = "0.1.0"
+description = "DuIvyEngine: teaching-native molecular dynamics engine with a content-driven web runtime"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy",
+]
+
+[project.optional-dependencies]
+web = [
+    "fastapi",
+    "uvicorn",
+    "pydantic",
+]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[project.scripts]
+duivyengine = "duivyengine.__main__:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["duivyengine*"]
+
+[tool.setuptools.package-data]
+duivyengine = [
+    "web/frontend/**/*",
+    "content/**/*",
+    "schema/**/*",
+]
