@@ -1,0 +1,110 @@
+{
+  "id": "01_inertia",
+  "title": "惯性：不受力的自由粒子",
+  "summary": "单个自由粒子以初速度 v_x 做匀速直线运动：F = 0 → a = 0，动能 E_k = ½mv² 恒定不变，演示牛顿第一定律与 Velocity Verlet 在无力情形下的精确性。",
+  "category": "力学基础",
+  "concepts": [
+    "inertia",
+    "Newton's first law",
+    "velocity Verlet",
+    "kinetic energy"
+  ],
+  "tags": [
+    "NVE",
+    "free particle",
+    "inertia",
+    "energy conservation"
+  ],
+  "difficulty": 1,
+  "order": 10,
+  "system": {
+    "box": null,
+    "atoms": [
+      {
+        "name": "X",
+        "mass": 1.0,
+        "charge": 0.0,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      }
+    ],
+    "bonds": [],
+    "angles": [],
+    "dihedrals": [],
+    "impropers": []
+  },
+  "nonbonded": {
+    "lj": false,
+    "coulomb": false,
+    "cutoff": null,
+    "rlist": null,
+    "neighbor_rebuild": 1,
+    "use_neighbor_list": false
+  },
+  "run": {
+    "dt": 0.01,
+    "steps": 200,
+    "seed": 42,
+    "ensemble": "NVE",
+    "initial_temperature": null,
+    "sample_stride": 10,
+    "frame_stride": 20
+  },
+  "parameters": [
+    {
+      "key": "vx",
+      "path": "system.atoms.0.velocity.0",
+      "label": "初速度 v_x",
+      "unit": "nm/ps",
+      "value": 1.0,
+      "min": -2.0,
+      "max": 2.0,
+      "step": 0.1,
+      "description": "自由粒子沿 x 方向的初速度；动能 E_k = ½ m v_x² 随速度平方增长，速度为零时粒子静止。"
+    },
+    {
+      "key": "mass",
+      "path": "system.atoms.0.mass",
+      "label": "粒子质量 m",
+      "unit": "g/mol",
+      "value": 1.0,
+      "min": 0.5,
+      "max": 10.0,
+      "step": 0.5,
+      "description": "粒子质量；初速度相同时动能与质量成正比，但不改变匀速直线运动的轨迹。"
+    }
+  ],
+  "observables": [
+    {
+      "key": "energy.kinetic",
+      "label": "动能 E_kin",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#d97706"
+    },
+    {
+      "key": "energy.total",
+      "label": "总能量 E_total",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#334155"
+    }
+  ],
+  "checks": [
+    {
+      "label": "自由粒子能量守恒",
+      "kind": "energy_drift_percent",
+      "max": 0.01
+    }
+  ]
+}

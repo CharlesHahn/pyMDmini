@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://duivyengine.local/schema/lesson.schema.json",
+  "title": "DuIvyEngine Lesson",
+  "description": "DuIvyEngine 教学文案（lesson.json）契约 v0.1。id/title/category/order 与同目录 scenario.json 保持一致；sections 的 html 仅使用安全、简单的教学标签（p、strong、em、code、ul/ol/li、span class）。默认中文教学文案，技术标识符与代码全英文。 本 schema 是内置文案的严格契约（引擎语义校验只要求非空列表/字符串，不直接运行 JSON Schema）；全部内置 lesson 由 tests/test_content.py 用 Draft 2020-12 校验器检查。 本 schema 与引擎 registry.validate_content 的文案校验规则一致（sections 恰好 3–5 节、questions 恰好 2–4 题、concepts/tags 非空且不重复、subtitle 非空、id/category/order 与 scenario 匹配）；引擎不直接运行 JSON Schema，全部内置 lesson 另由 tests/test_content.py 用 Draft 2020-12 校验器检查。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "subtitle",
+    "category",
+    "order",
+    "summary",
+    "concepts",
+    "tags",
+    "sections",
+    "questions"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*$",
+      "description": "课程 id，必须与 scenario.id 一致。"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "课程标题，必须与 scenario.title 一致。"
+    },
+    "subtitle": {
+      "type": "string",
+      "minLength": 1,
+      "description": "副标题（一句话点明本课视角）。"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "分类，必须与 scenario.category 一致。"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "排序键，必须与 scenario.order 一致。"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "课程摘要（默认与 scenario.summary 一致）。"
+    },
+    "concepts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "概念标签（英文技术标识符）。"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "检索标签。"
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "heading",
+          "html"
+        ],
+        "properties": {
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "description": "小节标题。"
+          },
+          "html": {
+            "type": "string",
+            "minLength": 1,
+            "description": "小节正文的 HTML 片段，使用 p/strong/em/code/ul/ol/li/span class=\"formula\" 等简单标签；公式可放在 span.formula 中。"
+          }
+        }
+      },
+      "description": "3–5 个教学小节：核心思想/公式、参数解读、预期现象、常见误区/边界等。（引擎 registry.validate_content 同样强制 3–5 节及非空 heading/html；本 schema 与运行时一致。）",
+      "maxItems": 5
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 2,
+      "description": "2–4 个思考题（中文）。（引擎 registry.validate_content 同样强制 2–4 题及非空字符串；本 schema 与运行时一致。）",
+      "maxItems": 4
+    }
+  }
+}

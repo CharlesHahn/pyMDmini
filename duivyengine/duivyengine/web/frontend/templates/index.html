@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}DuIvyEngine · 教学原生分子动力学实验台{% endblock %}
+{% block main %}
+{% set cards = lesson_cards if lesson_cards is defined else (lessons if lessons is defined else (scenarios if scenarios is defined else [])) %}
+{% set cards = cards | default([]) %}
+{% set runs = recent_runs | default([]) %}
+{% set cats = cards | map(attribute='category') | unique | list %}
+
+<section class="hero">
+  <div class="hero-copy">
+    <p class="hero-kicker">
+      <span class="kicker-dot"></span>
+      DuIvyEngine <span class="hero-kicker-sep">/</span> 教学原生分子动力学
+    </p>
+    <h1 class="hero-title">把分子动力学，<br><span class="grad-text">讲成看得见的过程。</span></h1>
+    <p class="hero-lead">
+      从势能项、力、积分半步到恒温恒压，每个阶段都摊开在你眼前。
+      调一个参数，立刻看见能量、温度与分子结构的实时变化——经典力学，白盒呈现。
+    </p>
+    <div class="hero-actions">
+      {% if cards %}
+      <a class="btn btn-primary btn-lg" href="/lesson/{{ cards[0].id | string | urlencode }}">
+        <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+        进入第一课
+      </a>
+      {% endif %}
+      <button class="btn btn-secondary btn-lg" type="button" data-open-load>
+        <svg class="icon" aria-hidden="true"><use href="#i-load"></use></svg>
+        加载已有结果
+      </button>
+    </div>
+    <dl class="hero-stats">
+      <div class="hero-stat">
+        <dt>课程</dt>
+        <dd>{{ cards | length }}<span> 节</span></dd>
+      </div>
+      <div class="hero-stat">
+        <dt>知识类别</dt>
+        <dd>{{ cats | length }}<span> 类</span></dd>
+      </div>
+      <div class="hero-stat">
+        <dt>最近运行</dt>
+        <dd>{{ runs | length }}<span> 次</span></dd>
+      </div>
+    </dl>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="hero-card">
+      <div class="hero-card-top">
+        <span class="hero-card-badge"><svg class="icon"><use href="#i-activity"></use></svg> 实时观测量</span>
+        <span class="hero-card-live"><i></i> LIVE</span>
+      </div>
+      <svg class="hero-curve" viewBox="0 0 420 190" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="heroLine" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#4fd1a1"/>
+            <stop offset=".55" stop-color="#7be0b4"/>
+            <stop offset="1" stop-color="#f0b45c"/>
+          </linearGradient>
+          <linearGradient id="heroFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#54d6a4" stop-opacity=".34"/>
+            <stop offset="1" stop-color="#54d6a4" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g class="hero-grid">
+          <line x1="0" y1="48" x2="420" y2="48"/>
+          <line x1="0" y1="96" x2="420" y2="96"/>
+          <line x1="0" y1="144" x2="420" y2="144"/>
+          <line x1="105" y1="0" x2="105" y2="190"/>
+          <line x1="210" y1="0" x2="210" y2="190"/>
+          <line x1="315" y1="0" x2="315" y2="190"/>
+        </g>
+        <path class="hero-area" d="M6 128 C 38 122, 52 74, 82 86 S 132 142, 164 116 S 212 52, 246 76 S 292 128, 326 92 S 370 54, 414 66 L 414 190 L 6 190 Z" fill="url(#heroFill)"/>
+        <path class="hero-stroke" d="M6 128 C 38 122, 52 74, 82 86 S 132 142, 164 116 S 212 52, 246 76 S 292 128, 326 92 S 370 54, 414 66" fill="none" stroke="url(#heroLine)" stroke-width="3" stroke-linecap="round"/>
+        <path class="hero-stroke hero-stroke-alt" d="M6 152 C 44 150, 66 138, 98 144 S 152 164, 190 148 S 240 128, 276 142 S 330 154, 360 132 S 392 122, 414 126" fill="none" stroke="#8fb7ff" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round" opacity=".85"/>
+        <g class="hero-dots">
+          <circle cx="82" cy="86" r="4.5" fill="#eaf6ec" stroke="#2f9c72" stroke-width="2.5"/>
+          <circle cx="246" cy="76" r="4.5" fill="#eaf6ec" stroke="#2f9c72" stroke-width="2.5"/>
+          <circle cx="326" cy="92" r="4.5" fill="#f7d9a8" stroke="#e0a04a" stroke-width="2.5"/>
+        </g>
+      </svg>
+      <div class="hero-card-foot">
+        <div class="hero-metric"><span class="hero-metric-label">总能量</span><span class="hero-metric-val">-412.8 <small>kJ/mol</small></span></div>
+        <div class="hero-metric"><span class="hero-metric-label">温度</span><span class="hero-metric-val">300.0 <small>K</small></span></div>
+        <div class="hero-metric"><span class="hero-metric-label">系综</span><span class="hero-metric-val">NPT</span></div>
+      </div>
+    </div>
+    <div class="hero-float hero-float-a">
+      <span class="float-dot"></span>
+      <div><strong>白盒阶段</strong><span>邻居表 → 力 → 半步</span></div>
+    </div>
+    <div class="hero-float hero-float-b">
+      <svg class="icon"><use href="#i-cube"></use></svg>
+      <div><strong>Mol* 3D</strong><span>随帧更新 · 保持视角</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="feature-strip" aria-label="核心特性">
+  <div class="feature-item">
+    <span class="feature-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+    <div>
+      <h3>白盒执行管线</h3>
+      <p>邻居列表、势能/力、半步加速、位移、恒温恒压逐步可见。</p>
+    </div>
+  </div>
+  <div class="feature-item">
+    <span class="feature-icon tint-amber"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+    <div>
+      <h3>实时观测量曲线</h3>
+      <p>能量分解、温度、压力与结构观测量随采样同步绘制。</p>
+    </div>
+  </div>
+  <div class="feature-item">
+    <span class="feature-icon tint-teal"><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg></span>
+    <div>
+      <h3>交互式 3D 结构</h3>
+      <p>Mol* 原生渲染原子、键与周期盒子，拖拽旋转、滚轮缩放。</p>
+    </div>
+  </div>
+  <div class="feature-item">
+    <span class="feature-icon tint-blue"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg></span>
+    <div>
+      <h3>可复现与自检</h3>
+      <p>显式随机种子，运行自动归档，能量守恒等检查一键核对。</p>
+    </div>
+  </div>
+</section>
+
+<section class="catalog" id="catalog">
+  <div class="section-head">
+    <div>
+      <p class="section-kicker">课程目录</p>
+      <h2 class="section-title">从一个概念，到一个可运行的实验</h2>
+    </div>
+    <p class="section-desc">每节课都包含原理叙事、可调参数、实时 3D 与可观测曲线，适合课堂大屏演示与课后自主探索。</p>
+  </div>
+
+  {% if cards %}
+    {% for raw_cat in cats %}
+    {% set cat = raw_cat | default('未分类', true) %}
+    {% set cat_name = cat if cat else '未分类' %}
+    {% set cat_cards = cards | selectattr('category', 'defined') | selectattr('category', 'equalto', cat_name) | list %}
+    {% if not cat_cards and not raw_cat %}
+      {% set cat_cards = cards | rejectattr('category', 'defined') | list %}
+    {% endif %}
+    <div class="category-block">
+      <div class="category-head">
+        <span class="category-index">{{ "%02d" | format(loop.index) }}</span>
+        <h3 class="category-title">{{ cat_name }}</h3>
+        <span class="category-count">{{ cat_cards | length }} 节课</span>
+        <span class="category-rule"></span>
+      </div>
+      <div class="lesson-grid">
+        {% for c in cat_cards %}
+        {% set cid = c.id | default('') | string %}
+        <a class="lesson-card" href="/lesson/{{ cid | urlencode }}">
+          <div class="lesson-card-top">
+            <span class="lesson-card-num">{{ "%02d" | format(loop.index) }}</span>
+            {% if c.difficulty is defined and c.difficulty %}
+            <span class="difficulty" title="难度 {{ c.difficulty }}/3" aria-label="难度 {{ c.difficulty }}/3">
+              {% for i in range(1, 4) %}<i class="{% if i <= (c.difficulty | int) %}on{% endif %}"></i>{% endfor %}
+            </span>
+            {% endif %}
+          </div>
+          <h3 class="lesson-card-title">{{ c.title | default(cid) }}</h3>
+          {% if c.subtitle %}
+          <p class="lesson-card-subtitle">{{ c.subtitle }}</p>
+          {% endif %}
+          <p class="lesson-card-summary">{{ c.summary | default('打开课程查看实验说明与交互模拟。') }}</p>
+          <div class="lesson-card-meta">
+            {% if c.ensemble %}<span class="meta-chip"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>{{ c.ensemble }}</span>{% endif %}
+            {% if c.steps %}<span class="meta-chip"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg>{{ c.steps }} 步</span>{% endif %}
+            {% if c.dt %}<span class="meta-chip"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>dt {{ c.dt }} ps</span>{% endif %}
+            {% if c.param_count is defined and c.param_count %}<span class="meta-chip">{{ c.param_count }} 个参数</span>{% endif %}
+          </div>
+          {% set card_tags = c.tags if c.tags is defined and c.tags else (c.concepts if c.concepts is defined and c.concepts else []) %}
+          {% if card_tags %}
+          <div class="lesson-card-tags">
+            {% for t in card_tags[:4] %}<span class="tag">{{ t }}</span>{% endfor %}
+          </div>
+          {% endif %}
+          <div class="lesson-card-foot">
+            <span>开始学习</span>
+            <span class="lesson-card-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state card">
+      <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg></span>
+      <h3>还没有可用的课程</h3>
+      <p>请确认内容目录中存在 <code>scenario.json</code> 与 <code>lesson.json</code>，然后刷新页面。</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="recent-section" id="recent">
+  <div class="section-head">
+    <div>
+      <p class="section-kicker">运行记录</p>
+      <h2 class="section-title">最近运行</h2>
+    </div>
+    <button class="btn btn-secondary btn-sm" type="button" data-open-load>
+      <svg class="icon" aria-hidden="true"><use href="#i-load"></use></svg>
+      从目录加载结果
+    </button>
+  </div>
+  {% if runs %}
+  <div class="run-grid">
+    {% for r in runs %}
+    {% set rid = r.run_id | default('') | string %}
+    {% set created = r.created_at | default('') | string %}
+    {% set status = r.status | default('finished') | string %}
+    {% set status_key = status if status in ['finished', 'running', 'error', 'cancelled'] else 'finished' %}
+    <a class="run-card" href="/results/{{ rid | urlencode }}">
+      <div class="run-card-head">
+        <span class="status-pill status-{{ status_key }}"><i></i>{{ {'finished': '已完成', 'running': '运行中', 'error': '出错', 'cancelled': '已取消'}.get(status_key, '已完成') }}</span>
+        <span class="run-card-time"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>{{ created[:16] | replace('T', ' ') }}</span>
+      </div>
+      <h3 class="run-card-title">{{ (r.title | default(r.scenario_id | default(rid)) | string) | truncate(90, true, '…') }}</h3>
+      <p class="run-card-id">{{ rid }}</p>
+      <div class="run-card-meta">
+        {% if r.total_steps %}<span class="meta-chip">{{ r.total_steps }} 步</span>{% endif %}
+        {% if r.dt %}<span class="meta-chip">dt {{ r.dt }} ps</span>{% endif %}
+        {% if r.checks_total is defined and r.checks_total %}
+        <span class="meta-chip {% if r.checks_passed | default(0) == r.checks_total %}ok{% else %}warn{% endif %}">
+          自检 {{ r.checks_passed | default(0) }}/{{ r.checks_total }}
+        </span>
+        {% endif %}
+      </div>
+      <span class="run-card-arrow"><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state card empty-inline">
+    <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+    <div>
+      <h3>还没有运行记录</h3>
+      <p>进入任意课程，点击「开始」运行一次模拟；完成后会自动归档并出现在这里。</p>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

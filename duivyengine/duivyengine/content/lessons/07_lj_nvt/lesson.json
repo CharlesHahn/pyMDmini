@@ -1,0 +1,46 @@
+{
+  "id": "07_lj_nvt",
+  "title": "LJ 流体 NVT：Berendsen 恒温器",
+  "subtitle": "与热浴交换能量：从 500 K 到 300 K 的弱耦合降温",
+  "category": "流体与系综",
+  "order": 80,
+  "summary": "同 125 个 Ar 原子体系，从 500 K 初温出发，用 Berendsen 弱耦合恒温器（目标 300 K、τ = 0.2 ps）模拟 NVT 系综：观察温度衰减至目标值、总能量不再守恒（与热浴交换热量），以及动能、势能和压力随降温的调整。",
+  "concepts": [
+    "NVT ensemble",
+    "Berendsen thermostat",
+    "weak coupling",
+    "canonical ensemble",
+    "temperature control"
+  ],
+  "tags": [
+    "NVT",
+    "LJ",
+    "thermostat",
+    "Berendsen",
+    "Ar"
+  ],
+  "sections": [
+    {
+      "heading": "NVT 系综与 Berendsen 恒温器",
+      "html": "<p>NVE 系综固定总能量，温度由动能决定并只能被动涨落。若我们想研究某个温度下的平衡性质，就需要让体系与一个<strong>热浴</strong>接触，使温度维持目标值，这就是 <strong>NVT 系综（正则系综）</strong>。在统计力学中，正则系综的平均动能为 <span class=\"formula\">⟨E_kin⟩ = (3N − 3) k_B T / 2</span>，温度与平均动能一一对应；这里采用本引擎的约定：先移除总动量（零质心速度），体系有 <code>3N − 3</code> 个内部自由度。若体系带非零总动量，整体平动的 3 个自由度也会贡献动能，平均动能应改为 <code>3N k_B T / 2</code>，温度也应按 <code>3N</code> 定义。</p><p>分子动力学中最简单的控温实现是 <strong>Berendsen 弱耦合恒温器</strong>：每一步根据当前瞬时温度 T 计算一个速度缩放因子 <span class=\"formula\">λ = √[1 + (Δt/τ)(T_target/T − 1)]</span>，然后把所有粒子速度乘以 λ（<code>v → λ v</code>）。当 T 高于目标温度时 <code>λ 小于 1</code>，速度减小、动能降低；低于目标时 λ 大于 1，体系被加热。λ 的作用相当于让体系以时间常数 τ 向目标温度指数弛豫：当 <code>Δt/τ ≪ 1</code> 时把 λ² 线性化可得 <span class=\"formula\">T(t + Δt) ≈ T(t) + (Δt/τ)[T_target − T(t)]</span>，因此 <span class=\"formula\">T(t) − T_target ≈ [T(0) − T_target] e^(−t/τ)</span>。注意该线性化要求 Δt/τ 远小于 1；若 τ 接近或小于 Δt，一步更新会过冲并产生振荡（见后文）。</p><p>注意 λ 的推导与实现里有几个细节：引擎会对零动能/零温 NVT 与 <code>T≈0</code> 的温控显式报错（抛出异常并拒绝，而不是静默跳过），并要求初始温度 <code>initial_temperature &gt; 0</code>；缩放会同时改变所有粒子的速度，从而改变动能而不改变坐标；每一步都记录 <code>T_before</code> 与 <code>T_after</code>，可以在白盒事件中看到恒温器如何作用于温度。Berendsen 恒温器简单稳定，但它<strong>不会产生严格的正则系综速度分布</strong>，会压制温度涨落；生产模拟通常改用 Nosé–Hoover、v-rescale 或 Langevin 恒温器，而 Berendsen 常用于预平衡或教学演示。</p>"
+    },
+    {
+      "heading": "场景配置与参数",
+      "html": "<p>本场景复用 06_lj_nve 的 125 个 Ar 原子构型（相同 <code>np.random.default_rng(42)</code> 生成的坐标、L = 2.5 nm、σ = 0.34 nm、ε = 0.98 kJ/mol、相同 cutoff 1.0625 nm / rlist 1.1125 nm / <code>neighbor_rebuild=20</code> 的固定调度，另有位移与盒长变化触发重建），但初始温度改为 <strong>500 K</strong>，并启用恒温器：</p><ul><li><code>ensemble</code>：<code>NVT</code>；</li><li><code>thermostat</code>：<code>{\"target_temperature\": 300.0, \"tau\": 0.2}</code>，即目标温度 300 K、耦合时间 0.2 ps；</li><li><code>barostat</code>：<code>null</code>（体积固定，L = 2.5 nm 不变）；</li><li><code>dt = 0.002 ps</code>、<code>steps = 1500</code>（总时长 3.0 ps ≈ 15τ），每 15 步采样、每 75 步输出一帧。</li></ul><p>可调参数有两个：</p><ul><li><code>target_temperature</code> → <code>run.thermostat.target_temperature</code>（150–600 K）：目标温度。修改后体系会弛豫到新的温度；本场景的自检使用<strong>自适应阈值</strong>：以 <code>run.thermostat.target_temperature</code> 为参考，取后 50% 采样的温度均值并允许 15% 相对偏差，因此改变目标温度时检查会自动跟随，不会误报。</li><li><code>tau</code> → <code>run.thermostat.tau</code>（0.01–1.0 ps）：耦合时间常数。τ 越小，λ 每步对温度偏差的修正越强，降温越快，但速度被强行缩放得更厉害，温度涨落被压制、动力学被扭曲；τ 越大，耦合越弱，3 ps 内可能还没到目标温度。配置校验要求 <code>Δt/τ &lt; 1</code>：Δt=0.002 ps 时，允许范围下限 0.01 ps 对应 Δt/τ=0.2，安全；τ=0.01 ps 耦合很强，降温很快但会显著压制温度涨落（实测后 50% 采样标准差约 1.16 K）；更小的 τ（如 0.001 ps）既低于参数下限，又使 Δt/τ=2，引擎会抛出 <code>ScenarioError</code> 拒绝。</li></ul><p>初始动能由 500 K 的 Maxwell–Boltzmann 分布经 seed=42 抽样得到，之后由 Berendsen 恒温器主导温度演化。因为体积固定，压力仍按 <code>P = (N k_B T + W/3)/V × 16.6054</code> 计算，但此时 <code>T</code> 是瞬时温度。邻表方面，默认 1500 步运行共产生 150 个 <code>neighbor_list</code> 事件（75 个 <code>schedule</code> + 75 个 <code>displacement</code>，平均约每 10 步一次；初始 500 K 原子位移更快，首次 displacement 在 step 11），原因与判定规则见 06 场景说明。</p>"
+    },
+    {
+      "heading": "你应该看到什么",
+      "html": "<p>能量组展示 LJ 势能（绿）、动能（蓝）与总能量（石板灰）；热力学组展示温度（琥珀）与压力（蓝）。预期现象如下：</p><ul><li><strong>温度指数下降</strong>：温度从约 <code>444 K</code> 起步（由 500 K 的 Maxwell–Boltzmann 分布经 seed=42 抽样得到；有限体系抽样涨落约 ±20 K，因此初始瞬时值低于 500 K），在前约 0.9 ps 内迅速下降，随后在 300 K 附近涨落。按 <code>τ = 0.2 ps</code> 的指数规律，在 <code>t = 0.2、0.4、0.6 ps</code> 时与 300 K 的差约为初始差的 <code>e⁻¹、e⁻²、e⁻³</code>（理论约 353 K、320 K、307 K）；默认曲线实际在 0.3 ps 约 335 K、0.6 ps 约 314 K、0.9 ps 约 296 K，之后在约 290–306 K 间涨落。</li><li><strong>动能与温度同步</strong>：动能从约 <code>687 kJ/mol</code> 降到约 <code>466 kJ/mol</code>，曲线形状与温度一致（只差常数因子 <code>(3N−3)k_B/2</code>），因为温度就是由动能定义的。</li><li><strong>总能量不守恒</strong>：总能量从初始约 <code>491 kJ/mol</code> 降到约 <code>246 kJ/mol</code> 后趋于稳定（体系把热量交给热浴）。这里不应套用 NVE 的“总能量漂移”检查；NVT 中能量与热浴交换是物理必然。</li><li><strong>LJ 势能与压力</strong>：LJ 势能在约 <code>−242</code> 到 <code>−156 kJ/mol</code> 之间变化（平均约 −212）；压力并不简单随温度单调下降：初始近晶格构型压力约 <code>153 bar</code>，结构弛豫使维里变化，压力随后升至约 <code>300–483 bar</code>（最大 <code>482.6 bar</code>；平均约 <code>361 bar</code>，末值约 320 bar）。这说明压力由温度与维里（局域结构）共同决定。</li><li><strong>温度均值与自适应自检</strong>：默认运行后 50% 采样的温度均值约 <code>300 K</code>（101 个采样全程均值约 311 K，因前段降温过程被计入整体平均）；自适应检查取后 50% 采样均值与目标温度比较，相对偏差约 0.01%，远小于 15% 容差。若改看全程均值，应理解它会因初始降温过程而高于目标。</li></ul><p>下面“后段”均指与自适应检查相同的<strong>后 50% 采样窗口</strong>（默认 101 个采样取最后 51 个），均值与总体标准差都在该窗口内计算。默认 τ=0.2 ps：末值约 301 K、后段均值约 300.0 K、后段标准差约 <code>4.96 K</code>；把 <code>tau</code> 设为 0.01 ps：降温更快，末值约 300.3 K、后段均值约 300.0 K、后段标准差约 <code>1.16 K</code>（范围约 297.5–302.7 K），平均温度仍正确但涨落被强烈压制；τ=0.05 ps：末值约 296 K、后段均值约 299.9 K、后段标准差约 <code>3.23 K</code>、全程均值约 303 K；τ=1.0 ps：降温变慢，3 ps 末值约 304 K、后段均值约 318 K、后段标准差约 <code>11.24 K</code>、全程均值约 348 K——后段均值仍通过 15% 自适应容差（300 ± 45 K），但明显还在向 300 K 弛豫，应结合曲线判断收敛。把 <code>target_temperature</code> 设为 450 K：温度升到约 450 K 附近，后 50% 均值约 449 K（相对偏差 &lt;1%，自适应检查通过）；设为 150 K 或 600 K 时后段均值分别约 150.5 K 与 599 K，同样通过自适应检查。</p>"
+    },
+    {
+      "heading": "常见误区与边界",
+      "html": "<p>第一，<strong>NVT 中总能量本来就不守恒</strong>。很多初学者看到 NVT 的总能量曲线下降就以为“能量不守恒/程序有 bug”；实际上恒温器每步缩放速度就是向体系注入或抽取热量，<code>E_total</code> 不是该系综的守恒量。真正受控的是温度（平均动能），而总能量会与热浴交换。判断 NVT 是否合理，应检查温度均值、涨落以及势能/动力学行为，而不是总能量漂移。引擎的 <code>summary</code> 仍会输出 <code>energy_drift_percent</code>（以及 <code>energy_scale</code>、<code>ensemble</code>）以保持接口一致，但在 NVT 中它包含热浴交换的贡献，只作为非守恒诊断，不作为守恒自检；本场景自检使用温度自适应项。</p><p>第二，<strong>Berendsen 弱耦合不是严格正则采样</strong>。它通过整体缩放速度把温度拉向目标，这会使速度分布偏离 Maxwell–Boltzmann，并且压制温度涨落（尤其是小 τ）。因此它适合平衡/预平衡阶段，不适合需要精确统计性质或动力学（如扩散系数、相关时间）的生产模拟。真实 GROMACS 工作流中常用 <code>v-rescale</code>（Bussi）或 Nosé–Hoover 进行 NVT 生产。</p><p>第三，<strong>温度涨落是有限体系的本征特征</strong>。对于 N=125（按本引擎约定有 372 个内部自由度），正则系综温度的相对涨落约为 <code>√(2/(3N−3)) ≈ 7%</code>，即 ±20 K 量级。因此即使控温完美，瞬时温度也会在 280–320 K 间波动；自检不能要求每个采样点都精确等于 300 K。默认场景总时长仅 3 ps，初始 500 K 的降温过程尚未完全平衡到统计平均 300 K，全程均值偏高是正常现象；因此自适应检查只看后 50% 采样。</p><p>第四，<strong>τ 的物理含义与稳定性</strong>。τ 是热浴与体系能量交换的特征时间：τ 越小，λ 每步修正越强，降温越快，但会更强地压制温度自然涨落、扭曲动力学；τ 越大，降温越慢，温度涨落更接近自然值，但在有限模拟时间内可能尚未达到目标。实测 τ=0.01 ps 在允许范围内（Δt/τ=0.2）更新仍然稳定：后 50% 采样均值约 299.99 K、范围约 297.45–302.65 K、总体标准差约 1.16 K，平均温度正确但涨落被强烈压制；τ=0.05/0.2/1.0 ps 的后 50% 采样标准差分别约 3.23/4.96/11.24 K（三者均按最后 50% 采样窗口统计，不要与更晚窗口或全程统计混用）。真正危险的是 <code>Δt/τ</code> 接近或超过 1：例如 <code>dt=0.002 ps、τ=0.001 ps</code> 时 Δt/τ=2，一步更新会把温度偏差反向放大，产生剧烈过冲与非物理振荡；而 τ=0.001 ps 也低于本场景参数下限 0.01 ps。引擎会显式拒绝 <code>dt/tau ≥ 1</code>、参数越界以及零动能/零温温控。默认参数取 τ=0.2 ps（Δt/τ=0.01），允许范围下限 0.01 ps（Δt/τ=0.2）保证稳定。另需注意 Berendsen 公式的线性化只在 Δt/τ≪1 时成立，强耦合下应改用 v-rescale、Nosé–Hoover 或 Langevin 等更严格的方法。</p><p>第五，<strong>恒温器不改变体积与密度</strong>。本场景保持 L = 2.5 nm 不变，因此只是等容降温；对应的压力会下降，这与等压系综（下一课）不同。若要研究恒压下的温度响应，应同时启用恒温器与恒压器。</p>"
+    }
+  ],
+  "questions": [
+    "根据 λ = √[1 + (Δt/τ)(T_target/T − 1)]，初始时刻 T = 500 K、T_target = 300 K、Δt/τ = 0.01 时，每一步速度缩放约多少？为什么温度按时间常数 τ 衰减？",
+    "为什么本场景不能用“总能量守恒”作为自检？应该观测哪些量来判断 NVT 模拟是否合理？",
+    "若把 τ 从 0.2 ps 改为 1.0 ps，1500 步内温度曲线会如何变化？还能在 3 ps 内达到 300 K 吗？",
+    "Berendsen 恒温器与 Nosé–Hoover / v-rescale / Langevin 恒温器的本质区别是什么？为什么生产模拟更偏好后者？"
+  ]
+}

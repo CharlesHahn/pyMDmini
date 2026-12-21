@@ -1,0 +1,1853 @@
+/* DuIvyEngine — lesson page: session control, live polling, charts, Mol* frames, stage trace. */
+
+import {
+  apiFetchJson,
+  apiFetchText,
+  apiPostJson,
+  clamp,
+  createSvgIcon,
+  formatNumber,
+  sanitizeText,
+  toFiniteNumber,
+  showToast,
+} from "./app.js";
+import { createChartBoard } from "./charts.js";
+import { StructureViewer, countPdbAtoms } from "./viewer.js";
+
+const POLL_RUNNING_MS = 120;
+const POLL_PAUSED_MS = 280;
+const POLL_ERROR_MS = 900;
+const POLL_HIDDEN_MS = 550;
+const MAX_STEPS = 100000;
+const MAX_SEED = 4294967295;
+const MAX_DT = 1.0;
+
+const STATUS_LABELS = Object.assign(Object.create(null), {
+  ready: "就绪",
+  running: "运行中",
+  paused: "已暂停",
+  finished: "已完成",
+  error: "出错",
+  cancelled: "已停止",
+});
+
+const ACTION_LABELS = Object.assign(Object.create(null), {
+  start: "开始",
+  pause: "暂停",
+  resume: "继续",
+  step: "单步",
+  reset: "重置",
+  stop: "停止",
+});
+
+const TERM_SHORT = Object.assign(Object.create(null), {
+  lj: "LJ",
+  coulomb: "静电",
+  bond: "键",
+  angle: "键角",
+  dihedral: "二面角",
+  improper: "非平面",
+});
+
+const STAGE_LABELS = Object.assign(Object.create(null), {
+  neighbor_list: "邻居列表",
+  neighbor_check: "邻居检查",
+  force_eval: "势能 / 力",
+  half_kick_1: "半步加速",
+  drift: "位置漂移",
+  wrap: "周期性折回",
+  half_kick_2: "半步校正",
+  thermostat: "恒温缩放",
+  barostat: "恒压缩放",
+});
+
+const SUMMARY_FIELDS = [
+  ["energy_initial", "初始总能量", "kJ/mol", 2],
+  ["energy_final", "末态总能量", "kJ/mol", 2],
+  ["energy_drift_percent", "能量漂移", "%", 3],
+  ["temperature_mean", "平均温度", "K", 2],
+  ["temperature_final", "末态温度", "K", 2],
+  ["box_initial", "初始盒长", "nm", 4],
+  ["box_final", "末态盒长", "nm", 4],
+];
+
+function ensembleName() {
+  const runCfg = state.runCfg && typeof state.runCfg === "object" ? state.runCfg : {};
+  return String(runCfg.ensemble || "").trim().toUpperCase();
+}
+
+function isOpenEnsemble() {
+  const ens = ensembleName();
+  return !!ens && !ens.startsWith("NVE");
+}
+
+function driftMetricLabel() {
+  return isOpenEnsemble() ? "能量变化（开放系综）" : "能量漂移";
+}
+
+const state = {
+  scenarioId: "",
+  observables: [],
+  runCfg: {},
+  paramControls: new Map(),
+  paramDefaults: new Map(),
+  runDefaults: { steps: 1000, seed: 42, dt: 0.001 },
+  baseline: null,
+  dirty: false,
+  sessionId: null,
+  status: "",
+  step: 0,
+  totalSteps: 0,
+  samplesCount: 0,
+  logsCount: 0,
+  logs: [],
+  stageTrace: [],
+  stageTraceKey: "",
+  frameIndex: -1,
+  frameCount: 0,
+  frameKey: "",
+  frameReqSeq: 0,
+  summary: null,
+  runId: null,
+  error: null,
+  lastSample: null,
+  polling: false,
+  pollTimer: 0,
+  pollAgain: false,
+  busy: false,
+  creating: false,
+  terminalHandled: "",
+  viewerError: "",
+  pollErrorShown: false,
+  createFailed: false,
+  serverEpoch: null,
+  recovering: false,
+  recoveryPromise: null,
+  epoch: 0,
+  destroyed: false,
+};
+
+let chartBoard = null;
+let viewer = null;
+let els = {};
+let defaultSubs = new Map();
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+function collectEls() {
+  els = {
+    statusPill: byId("statusPill"),
+    statusText: byId("statusText"),
+    sessionNote: byId("sessionNote"),
+    controlTip: byId("controlTip"),
+    progressFill: byId("progressFill"),
+    progressPercent: byId("progressPercent"),
+    stepLabel: byId("stepLabel"),
+    progressTrack: byId("progressTrack"),
+    errorBanner: byId("errorBanner"),
+    errorBannerText: byId("errorBannerText"),
+    errorBannerClose: byId("errorBannerClose"),
+    statTiles: byId("statTiles"),
+    btnStart: byId("btnStart"),
+    btnPause: byId("btnPause"),
+    btnResume: byId("btnResume"),
+    btnStep: byId("btnStep"),
+    btnReset: byId("btnReset"),
+    btnStop: byId("btnStop"),
+    btnParamReset: byId("btnParamReset"),
+    paramForm: byId("paramForm"),
+    optSteps: byId("optSteps"),
+    optSeed: byId("optSeed"),
+    optDt: byId("optDt"),
+    logDetails: byId("logDetails"),
+    logCount: byId("logCount"),
+    logList: byId("logList"),
+    viewerBadge: byId("viewerBadge"),
+    viewerEmpty: byId("viewerEmpty"),
+    viewerEmptyText: byId("viewerEmptyText"),
+    viewerRetry: byId("viewerRetry"),
+    viewerLoading: byId("viewerLoading"),
+    frameInfo: byId("frameInfo"),
+    btnResetView: byId("btnResetView"),
+    stageStep: byId("stageStep"),
+    stageTrace: byId("stageTrace"),
+    stageNote: byId("stageNote"),
+    chartsArea: byId("chartsArea"),
+    resultPanel: byId("resultPanel"),
+    resultSub: byId("resultSub"),
+    summaryMetrics: byId("summaryMetrics"),
+    checksList: byId("checksList"),
+    resultLink: byId("resultLink"),
+    downloadLinks: byId("downloadLinks"),
+    resultNote: byId("resultNote"),
+  };
+}
+
+/* ---------------- Formatting helpers ---------------- */
+
+function formatDefaultValue(value) {
+  const num = toFiniteNumber(value);
+  if (num === null) return "";
+  return String(num);
+}
+
+function computeSliderStep(min, max, step) {
+  const num = toFiniteNumber(step);
+  if (num !== null && num > 0) return num;
+  const span = max - min;
+  if (!(span > 0)) return 0.01;
+  return Math.pow(10, Math.floor(Math.log10(span / 200)));
+}
+
+function paramValueForInput(num) {
+  if (Number.isInteger(num)) return String(num);
+  return String(Number(num.toPrecision(10)));
+}
+
+/* ---------------- Parameter form ---------------- */
+
+function initParamForm() {
+  const form = els.paramForm;
+  if (!form) return;
+  const parameters = Array.isArray(scenario.parameters) ? scenario.parameters : [];
+  if (!parameters.length) {
+    form.innerHTML = '<p class="param-empty">此场景没有可调参数，可直接运行观察默认行为。</p>';
+    return;
+  }
+  form.innerHTML = "";
+  parameters.forEach((param, index) => {
+    if (!param || typeof param !== "object" || param.key === undefined || param.key === null) return;
+    const key = sanitizeText(param.key, 80);
+    if (!key) return;
+    const label = sanitizeText(param.label || key, 80);
+    const unit = param.unit ? sanitizeText(param.unit, 24) : "";
+    const desc = param.description ? sanitizeText(param.description, 500) : "";
+    const rawValue = toFiniteNumber(param.value);
+    const defaultValue = rawValue !== null ? rawValue : 0;
+    const min = toFiniteNumber(param.min);
+    const max = toFiniteNumber(param.max);
+    const hasRange = min !== null && max !== null && max > min;
+    const step = hasRange ? computeSliderStep(min, max, param.step) : 0.01;
+
+    state.paramDefaults.set(key, defaultValue);
+
+    const field = document.createElement("div");
+    field.className = "param-field";
+    field.dataset.paramKey = key;
+
+    const head = document.createElement("div");
+    head.className = "param-head";
+    const labelWrap = document.createElement("label");
+    labelWrap.className = "param-label";
+    const inputId = `param-num-${index}`;
+    labelWrap.setAttribute("for", inputId);
+    labelWrap.textContent = label;
+    head.appendChild(labelWrap);
+    if (unit) {
+      const unitEl = document.createElement("span");
+      unitEl.className = "param-unit";
+      unitEl.textContent = unit;
+      head.appendChild(unitEl);
+    }
+    field.appendChild(head);
+
+    if (desc) {
+      const descEl = document.createElement("p");
+      descEl.className = "param-desc";
+      descEl.textContent = desc;
+      field.appendChild(descEl);
+    }
+
+    const controls = document.createElement("div");
+    controls.className = "param-controls";
+    let range = null;
+    let number = null;
+
+    if (hasRange) {
+      range = document.createElement("input");
+      range.type = "range";
+      range.className = "param-slider";
+      range.min = String(min);
+      range.max = String(max);
+      range.step = String(step);
+      range.value = String(clamp(defaultValue, min, max));
+      range.setAttribute("aria-label", `${label}${unit ? " (" + unit + ")" : ""}`);
+      range.id = `param-range-${index}`;
+    }
+
+    number = document.createElement("input");
+    number.type = "number";
+    number.className = "param-number";
+    number.id = inputId;
+    number.step = hasRange ? String(step) : "any";
+    number.value = paramValueForInput(defaultValue);
+    number.setAttribute("inputmode", "decimal");
+    if (hasRange) {
+      number.min = String(min);
+      number.max = String(max);
+    }
+
+    if (range) controls.appendChild(range);
+    controls.appendChild(number);
+    field.appendChild(controls);
+
+    if (hasRange) {
+      const hint = document.createElement("div");
+      hint.className = "param-range-hint";
+      const minEl = document.createElement("span");
+      minEl.textContent = `最小 ${formatNumber(min)}`;
+      const maxEl = document.createElement("span");
+      maxEl.textContent = `最大 ${formatNumber(max)}`;
+      hint.append(minEl, maxEl);
+      field.appendChild(hint);
+    }
+
+    const updateFill = () => {
+      if (!range) return;
+      const value = toFiniteNumber(range.value);
+      if (value === null) return;
+      const pct = ((clamp(value, min, max) - min) / (max - min)) * 100;
+      range.style.setProperty("--fill", `${pct.toFixed(2)}%`);
+    };
+
+    const syncFromRange = () => {
+      if (!range) return;
+      const value = toFiniteNumber(range.value);
+      if (value === null) return;
+      number.value = paramValueForInput(value);
+      updateFill();
+      handleParamEdited();
+    };
+    const syncFromNumber = () => {
+      const value = toFiniteNumber(number.value);
+      if (value === null) return;
+      if (hasRange) {
+        range.value = String(clamp(value, min, max));
+        updateFill();
+      }
+      handleParamEdited();
+    };
+    const finalizeNumber = () => {
+      let value = toFiniteNumber(number.value);
+      if (value === null) value = defaultValue;
+      if (hasRange) value = clamp(value, min, max);
+      number.value = paramValueForInput(value);
+      if (range) {
+        range.value = String(clamp(value, min, max));
+        updateFill();
+      }
+      handleParamEdited();
+    };
+
+    if (range) range.addEventListener("input", syncFromRange);
+    number.addEventListener("input", syncFromNumber);
+    number.addEventListener("change", finalizeNumber);
+    number.addEventListener("blur", finalizeNumber);
+
+    form.appendChild(field);
+    state.paramControls.set(key, { range, number, min, max, step, defaultValue, updateFill });
+    updateFill();
+  });
+}
+
+function initRunSettings() {
+  const run = scenario.run && typeof scenario.run === "object" ? scenario.run : {};
+  const stepsVal = toFiniteNumber(run.steps);
+  const seedVal = toFiniteNumber(run.seed);
+  const dtVal = toFiniteNumber(run.dt);
+  state.runDefaults = {
+    steps: stepsVal !== null ? stepsVal : 1000,
+    seed: seedVal !== null ? seedVal : 42,
+    dt: dtVal !== null ? dtVal : 0.001,
+  };
+  if (els.optSteps) els.optSteps.value = String(state.runDefaults.steps);
+  if (els.optSeed) els.optSeed.value = String(state.runDefaults.seed);
+  if (els.optDt) els.optDt.value = String(state.runDefaults.dt);
+  for (const input of [els.optSteps, els.optSeed, els.optDt]) {
+    if (!input) continue;
+    input.addEventListener("input", handleParamEdited);
+    input.addEventListener("change", handleParamEdited);
+  }
+}
+
+function handleParamEdited() {
+  updateDirtyState();
+}
+
+function resetParamsToDefaults() {
+  for (const [key, item] of state.paramControls.entries()) {
+    const value = state.paramDefaults.get(key) !== undefined ? state.paramDefaults.get(key) : item.defaultValue;
+    item.number.value = paramValueForInput(value);
+    if (item.range && item.min !== null && item.max !== null) {
+      item.range.value = String(clamp(value, item.min, item.max));
+    }
+    if (item.updateFill) item.updateFill();
+  }
+  updateDirtyState();
+  showToast("已恢复课程默认参数。", { type: "info", duration: 2600 });
+}
+
+function collectParameters() {
+  const out = {};
+  for (const [key, item] of state.paramControls.entries()) {
+    let value = toFiniteNumber(item.number.value);
+    if (value === null) value = item.defaultValue;
+    if (item.min !== null && item.max !== null) value = clamp(value, item.min, item.max);
+    out[key] = value;
+  }
+  return out;
+}
+
+function collectRunSettings(showErrors = false) {
+  const stepsRaw = els.optSteps ? els.optSteps.value.trim() : "";
+  const seedRaw = els.optSeed ? els.optSeed.value.trim() : "";
+  const dtRaw = els.optDt ? els.optDt.value.trim() : "";
+  const steps = Number(stepsRaw);
+  const seed = Number(seedRaw);
+  const dt = Number(dtRaw);
+  if (!stepsRaw || !Number.isFinite(steps) || !Number.isInteger(steps) || steps < 1 || steps > MAX_STEPS) {
+    if (showErrors) showToast(`总步数需为 1–${MAX_STEPS} 的整数。`, { type: "error" });
+    return null;
+  }
+  if (!seedRaw || !Number.isFinite(seed) || !Number.isInteger(seed) || seed < 0 || seed > MAX_SEED) {
+    if (showErrors) showToast(`随机种子需为 0–${MAX_SEED} 的整数。`, { type: "error" });
+    return null;
+  }
+  if (!dtRaw || !Number.isFinite(dt) || dt <= 0 || dt > MAX_DT) {
+    if (showErrors) showToast("时间步长 dt 需满足 0 < dt ≤ 1 ps。", { type: "error" });
+    return null;
+  }
+  return { steps, seed, dt };
+}
+
+function configSignature(config) {
+  const params = Object.keys(config.parameters)
+    .sort()
+    .map((key) => [key, Number(config.parameters[key])]);
+  return JSON.stringify({
+    parameters: params,
+    steps: config.steps,
+    seed: config.seed,
+    dt: Number(config.dt),
+  });
+}
+
+function isDirty() {
+  if (!state.baseline) return false;
+  const settings = collectRunSettings(false);
+  if (!settings) return true;
+  const config = { parameters: collectParameters(), steps: settings.steps, seed: settings.seed, dt: settings.dt };
+  return configSignature(config) !== configSignature(state.baseline);
+}
+
+function updateDirtyState() {
+  state.dirty = isDirty();
+  updateSessionNote();
+  refreshControls();
+}
+
+/* ---------------- Status / UI ---------------- */
+
+function updateSessionNote() {
+  if (els.sessionNote) {
+    if (!state.sessionId) {
+      els.sessionNote.textContent = state.creating
+        ? "正在创建实验会话…"
+        : state.createFailed
+          ? "会话创建失败：点击「开始」可重试"
+          : "尚未创建实验会话";
+    } else if (state.dirty) {
+      els.sessionNote.textContent =
+        state.status === "paused"
+          ? "参数已修改：点击「开始」按新配置重建会话；「继续」仍沿用旧参数"
+          : "参数或运行设置已修改：点击「开始」按新配置重建会话；「重置」按当前配置回到初始状态";
+    } else {
+      const shortId = state.sessionId.length > 14 ? `${state.sessionId.slice(0, 12)}…` : state.sessionId;
+      els.sessionNote.textContent = `会话 ${shortId} · 第 ${state.step} / ${state.totalSteps} 步`;
+    }
+  }
+  if (els.controlTip) {
+    let tip = "";
+    if (!state.sessionId && state.createFailed && !state.creating) {
+      tip = "会话创建失败：请检查上方错误提示与参数设置，然后点击「开始」重试。";
+    } else if (state.dirty && state.status === "paused") {
+      tip = "参数已修改：点击「开始」按新配置重建会话并运行；「重置」按当前配置回到初始状态；「继续」沿用旧参数。";
+    } else if (state.dirty) {
+      tip = "参数或运行设置已修改：点击「开始」将按新配置重建会话并运行；「重置」将按当前配置回到初始状态。";
+    } else {
+      const tips = {
+        "": "正在创建初始会话…",
+        ready: "会话就绪：点击「开始」运行，或用「单步」逐帧观察白盒阶段。",
+        running: "模拟运行中：可暂停、停止或重置；运行期间请先暂停/停止，再按新参数开始。",
+        paused: "已暂停：可单步推进、继续运行、重置或停止；「继续」会沿用当前会话参数。",
+        finished: state.runId ? `已完成并归档：${state.runId}` : "已完成：可查看汇总与自检结果。",
+        error: "运行出错：查看日志或重置会话后重试。",
+        cancelled: "已停止：重置会话即可回到初始状态，或点击「开始」重新运行。",
+      };
+      tip = tips[state.status] || "";
+    }
+    els.controlTip.textContent = tip;
+    els.controlTip.classList.toggle("is-warn", state.dirty || state.status === "error");
+  }
+}
+
+function updateStatusUi(status) {
+  const pill = els.statusPill;
+  if (!pill) return;
+  const normalized = status || "ready";
+  pill.className = `status-pill status-${normalized}`;
+  if (els.statusText) {
+    const label = STATUS_LABELS[normalized] || normalized;
+    if (els.statusText.textContent !== label) els.statusText.textContent = label;
+  }
+}
+
+function updateProgress(step, total) {
+  const totalSteps = total > 0 ? total : 0;
+  const current = Math.max(0, toFiniteNumber(step) || 0);
+  let pct = totalSteps > 0 ? clamp((current / totalSteps) * 100, 0, 100) : 0;
+  if (state.status === "finished") pct = 100;
+  if (els.progressFill) els.progressFill.style.width = `${pct.toFixed(1)}%`;
+  if (els.progressPercent) els.progressPercent.textContent = `${Math.round(pct)}%`;
+  if (els.stepLabel) {
+    els.stepLabel.textContent = `第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步`;
+  }
+  if (els.progressTrack) els.progressTrack.setAttribute("aria-valuenow", String(Math.round(pct)));
+}
+
+function formatStepNumber(value) {
+  return String(Math.max(0, Math.round(value || 0)));
+}
+
+function refreshControls() {
+  const status = state.status || "";
+  const busy = state.busy || state.creating || state.recovering;
+  const hasSession = !!state.sessionId;
+  const running = status === "running";
+  const paused = status === "paused";
+  const ready = status === "ready";
+  const terminal = ["finished", "error", "cancelled"].includes(status);
+  const dirty = state.dirty;
+
+  if (els.btnStart) {
+    els.btnStart.disabled = busy || running || (hasSession && paused && !dirty);
+    const label = els.btnStart.querySelector(".btn-label");
+    if (label) {
+      const text = running ? "运行中…" : terminal ? "再次运行" : "开始";
+      if (label.textContent !== text) label.textContent = text;
+    }
+    els.btnStart.title = running
+      ? "模拟运行中：请先暂停或停止"
+      : paused && dirty
+        ? "按当前参数重建会话并运行"
+        : terminal
+          ? "按当前配置重新运行"
+          : "开始运行当前会话";
+  }
+  if (els.btnPause) {
+    els.btnPause.disabled = busy || !running;
+    els.btnPause.title = running ? "暂停模拟" : "仅在运行中可暂停";
+  }
+  if (els.btnResume) {
+    els.btnResume.disabled = busy || !paused || dirty;
+    els.btnResume.title = dirty
+      ? "参数已修改：继续会沿用旧参数；请点击「开始」重建会话"
+      : paused
+        ? "沿用当前参数继续运行"
+        : "仅在暂停时可继续";
+  }
+  if (els.btnStep) {
+    els.btnStep.disabled = busy || !(ready || paused) || dirty;
+    els.btnStep.title = dirty
+      ? "参数已修改：请先开始或重置以应用新参数"
+      : ready || paused
+        ? "推进一个积分步并保持暂停"
+        : "仅在就绪或暂停时可单步";
+  }
+  if (els.btnReset) {
+    els.btnReset.disabled = busy || !hasSession;
+    els.btnReset.title = dirty
+      ? "按当前配置重建会话并回到初始状态"
+      : running
+        ? "停止当前运行并重置到初始状态"
+        : "重置会话到初始状态";
+  }
+  if (els.btnStop) {
+    els.btnStop.disabled = busy || !(running || paused);
+    els.btnStop.title = running || paused ? "停止当前运行" : "仅在运行或暂停时可停止";
+  }
+}
+
+function showErrorBanner(message) {
+  if (!els.errorBanner || !els.errorBannerText) return;
+  els.errorBannerText.textContent = message || "发生未知错误";
+  els.errorBanner.hidden = false;
+}
+
+function hideErrorBanner() {
+  if (els.errorBanner) els.errorBanner.hidden = true;
+}
+
+function handleError(prefix, err) {
+  const message = err && err.message ? err.message : String(err || "未知错误");
+  const full = prefix ? `${prefix}：${message}` : message;
+  showErrorBanner(full);
+  showToast(full, { type: "error", duration: 5200 });
+}
+
+/* ---------------- Stats ---------------- */
+
+function initStats() {
+  if (!els.statTiles) return;
+  defaultSubs = new Map();
+  els.statTiles.querySelectorAll("[data-stat]").forEach((tile) => {
+    const key = tile.dataset.stat;
+    const sub = tile.querySelector("[data-stat-sub]");
+    if (key && sub) defaultSubs.set(key, sub.textContent || "");
+  });
+}
+
+function setStat(key, value, options = {}) {
+  if (!els.statTiles) return;
+  const tile = els.statTiles.querySelector(`[data-stat="${key}"]`);
+  if (!tile) return;
+  const valueEl = tile.querySelector("[data-stat-value]");
+  const subEl = tile.querySelector("[data-stat-sub]");
+  const num = toFiniteNumber(value);
+  if (valueEl) valueEl.textContent = num === null ? "—" : formatNumber(num, options.numberOptions || {});
+  if (subEl) {
+    if (options.sub !== undefined) subEl.textContent = options.sub;
+    else if (defaultSubs.has(key)) subEl.textContent = defaultSubs.get(key);
+  }
+}
+
+function setStatsEmpty() {
+  if (!els.statTiles) return;
+  els.statTiles.querySelectorAll("[data-stat]").forEach((tile) => {
+    const key = tile.dataset.stat;
+    const valueEl = tile.querySelector("[data-stat-value]");
+    const subEl = tile.querySelector("[data-stat-sub]");
+    if (valueEl) valueEl.textContent = "—";
+    if (subEl) subEl.textContent = defaultSubs.get(key) || "等待采样";
+  });
+}
+
+function updateStats(sample) {
+  if (!sample || typeof sample !== "object") return;
+  const energy = sample.energy && typeof sample.energy === "object" ? sample.energy : {};
+  setStat("total", energy.total, { sub: "势能 + 动能" });
+  setStat("potential", energy.potential, { sub: "势能项之和" });
+  setStat("kinetic", energy.kinetic, { sub: "½ Σ m v²" });
+  setStat("temperature", sample.temperature, { sub: "动能温度" });
+  const pressure = toFiniteNumber(sample.pressure);
+  if (pressure === null) {
+    setStat("pressure", null, { sub: "该系综无盒子 / 压力" });
+  } else {
+    setStat("pressure", pressure, { sub: "由维里计算" });
+  }
+  const time = toFiniteNumber(sample.time);
+  const step = toFiniteNumber(sample.step);
+  setStat("time", time, { sub: step !== null ? `第 ${formatStepNumber(step)} 步` : "模拟时间" });
+}
+
+/* ---------------- Charts ---------------- */
+
+function ensureChartBoard(samples) {
+  if (chartBoard) return chartBoard;
+  const meta = Array.isArray(state.observables) ? state.observables : [];
+  if (!meta.length && !(samples && samples.length)) return null;
+  const area = els.chartsArea;
+  if (!area) return null;
+  try {
+    chartBoard = createChartBoard(area, meta, {
+      samples: samples || [],
+      xLabel: "时间 (ps)",
+      formatValue: (value) => formatNumber(value),
+      emptyText: "等待采样数据…",
+      noDataText: "此场景未定义可观测量。",
+    });
+  } catch (err) {
+    console.error("[lesson] chart init failed", err);
+    area.innerHTML = '<div class="charts-empty">图表初始化失败。</div>';
+  }
+  return chartBoard;
+}
+
+function initCharts() {
+  const meta = Array.isArray(state.observables) ? state.observables : [];
+  if (meta.length) ensureChartBoard([]);
+}
+
+/* ---------------- Viewer ---------------- */
+
+function showViewerEmpty(text, isError) {
+  const overlay = els.viewerEmpty;
+  if (!overlay) return;
+  overlay.hidden = false;
+  overlay.setAttribute("aria-hidden", "false");
+  overlay.classList.remove("is-hidden");
+  overlay.classList.toggle("is-error", !!isError);
+  if (els.viewerEmptyText) els.viewerEmptyText.textContent = text || "";
+  const sub = overlay.querySelector(".viewer-empty-sub");
+  if (sub) {
+    sub.textContent = isError ? "请检查浏览器 WebGL 支持或静态资源是否可访问" : "Mol* 引擎与初始帧正在准备";
+  }
+  if (els.viewerRetry) els.viewerRetry.hidden = !isError;
+}
+
+function hideViewerEmpty() {
+  const overlay = els.viewerEmpty;
+  if (!overlay) return;
+  overlay.classList.add("is-hidden");
+  overlay.classList.remove("is-error");
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.hidden = true;
+  if (els.viewerRetry) els.viewerRetry.hidden = true;
+}
+
+function showViewerLoading(loading) {
+  if (els.viewerLoading) els.viewerLoading.hidden = !loading;
+}
+
+function updateFrameLabel(index, count) {
+  const total = Math.max(0, count || 0);
+  if (els.frameInfo) {
+    els.frameInfo.textContent = index >= 0 && total > 0 ? `帧 ${index + 1} / ${total}` : "帧 — / —";
+  }
+}
+
+function createViewerInstance() {
+  const host = byId("molstarHost");
+  if (!host) return null;
+  if (viewer) {
+    try {
+      viewer.dispose();
+    } catch (err) {
+      /* ignore dispose errors */
+    }
+    viewer = null;
+  }
+  viewer = new StructureViewer(host, {
+    onLoadingChange(loading) {
+      showViewerLoading(!!loading);
+    },
+    onFrameLoaded() {
+      state.viewerError = "";
+      hideViewerEmpty();
+    },
+  });
+  return viewer;
+}
+
+function startViewerInit() {
+  const inst = createViewerInstance();
+  if (!inst) return Promise.resolve(false);
+  return inst
+    .init()
+    .then(() => {
+      state.viewerError = "";
+      return true;
+    })
+    .catch((err) => {
+      state.viewerError = err && err.message ? err.message : String(err);
+      showViewerEmpty(`3D 视图不可用：${state.viewerError}`, true);
+      return false;
+    });
+}
+
+function retryViewer() {
+  if (state.viewerError) {
+    state.viewerError = "";
+    showViewerEmpty("正在重试加载 3D 视图…", false);
+    startViewerInit().then((ok) => {
+      if (!ok) return;
+      if (state.sessionId && state.frameIndex >= 0) {
+        state.frameKey = "";
+        state.frameReqSeq += 1;
+        requestFrame(state.frameIndex, state.frameCount);
+      }
+      if (state.sessionId) requestPoll(0);
+    });
+    return;
+  }
+  if (viewer && viewer.hasContent) {
+    viewer.resetView();
+    return;
+  }
+  if (state.sessionId && state.frameIndex >= 0) {
+    state.frameKey = "";
+    state.frameReqSeq += 1;
+    requestFrame(state.frameIndex, state.frameCount);
+  }
+}
+
+function initViewer() {
+  startViewerInit();
+  if (els.viewerRetry) {
+    els.viewerRetry.addEventListener("click", retryViewer);
+  }
+  if (els.btnResetView) {
+    els.btnResetView.addEventListener("click", () => {
+      if (!viewer || !viewer.hasContent) {
+        if (state.viewerError) {
+          retryViewer();
+          return;
+        }
+        showToast("尚未加载分子结构，正在重试…", { type: "info", duration: 2200 });
+        retryViewer();
+        return;
+      }
+      viewer.resetView();
+    });
+  }
+}
+
+function requestFrame(index, frameCount) {
+  if (!state.sessionId || state.viewerError || !viewer) return;
+  const safeIndex = Math.max(0, Math.trunc(index));
+  const total = Math.max(0, Math.trunc(frameCount || state.frameCount || 0));
+  const key = `${state.sessionId}:${safeIndex}`;
+  state.frameCount = Math.max(total, safeIndex + 1);
+  state.frameIndex = safeIndex;
+  updateFrameLabel(safeIndex, state.frameCount);
+  if (state.frameKey === key) return;
+  state.frameKey = key;
+  const seq = ++state.frameReqSeq;
+  const sid = state.sessionId;
+  if (!viewer.hasContent) {
+    showViewerEmpty("正在加载分子结构…", false);
+  }
+  const url = `/api/sessions/${encodeURIComponent(sid)}/frame/${safeIndex}`;
+  apiFetchText(url)
+    .then(async (pdb) => {
+      if (state.destroyed || seq !== state.frameReqSeq || sid !== state.sessionId) return;
+      await viewer.loadPdb(pdb);
+      if (state.destroyed || seq !== state.frameReqSeq || sid !== state.sessionId) return;
+      hideViewerEmpty();
+      updateFrameLabel(safeIndex, state.frameCount);
+      const atoms = countPdbAtoms(pdb);
+      if (els.viewerBadge) {
+        els.viewerBadge.textContent = atoms > 0
+          ? `${atoms} 原子 · 帧 ${safeIndex + 1}/${state.frameCount}`
+          : `帧 ${safeIndex + 1}/${state.frameCount}`;
+      }
+    })
+    .catch((err) => {
+      if (seq !== state.frameReqSeq || sid !== state.sessionId) return;
+      state.frameKey = "";
+      const message = err && err.message ? err.message : String(err);
+      if (!viewer.hasContent) {
+        showViewerEmpty(`帧加载失败：${message}`, true);
+      } else {
+        showToast(`帧 ${safeIndex + 1} 加载失败：${message}`, { type: "error" });
+      }
+    });
+}
+
+/* ---------------- Stage trace ---------------- */
+
+function expectedStagePlaceholders() {
+  const ensemble = String((state.runCfg && state.runCfg.ensemble) || "NVE").toUpperCase();
+  const hasThermo = ensemble.includes("T") || !!(state.runCfg && state.runCfg.thermostat);
+  const hasBaro = ensemble.includes("P") || !!(state.runCfg && state.runCfg.barostat);
+  const nonbonded = scenario && scenario.nonbonded && typeof scenario.nonbonded === "object" ? scenario.nonbonded : null;
+  let nonbondedDisabled = false;
+  if (nonbonded) {
+    nonbondedDisabled = nonbonded.lj === false && nonbonded.coulomb === false;
+  } else {
+    // Public scenario metadata may omit the nonbonded block; infer from the
+    // declared observables whether any nonbonded term is actually present.
+    const observables = Array.isArray(state.observables) ? state.observables : [];
+    const hasNonbondedObservable = observables.some(
+      (item) =>
+        item &&
+        typeof item.key === "string" &&
+        (item.key === "energy.terms.lj" || item.key === "energy.terms.coulomb")
+    );
+    nonbondedDisabled = !hasNonbondedObservable;
+  }
+  const allPairsOnly = !!nonbonded && nonbonded.use_neighbor_list === false && !nonbondedDisabled;
+  const items = [];
+  if (!nonbondedDisabled) {
+    items.push(
+      allPairsOnly
+        ? { stage: "neighbor_list", name: "非键全对", detail: "无邻居表 · 全对枚举" }
+        : { stage: "neighbor_list", name: "邻居列表", detail: "Verlet 邻表 / 全对 · pairs = —" }
+    );
+  }
+  items.push(
+    { stage: "half_kick_1", name: "半步加速", detail: "v ← v + (F/m)·Δt/2" },
+    { stage: "drift", name: "位置漂移", detail: "r ← r + v·Δt" },
+    { stage: "force_eval", name: "势能 / 力", detail: "各势能项与维里" },
+    { stage: "half_kick_2", name: "半步校正", detail: "v ← v + (F_new/m)·Δt/2" }
+  );
+  if (hasThermo) items.push({ stage: "thermostat", name: "恒温缩放", detail: "λ = — · T → 目标温度" });
+  if (hasBaro) items.push({ stage: "barostat", name: "恒压缩放", detail: "μ = — · L → 目标压力" });
+  return items;
+}
+
+function compactEventText(event) {
+  const parts = [];
+  for (const [key, value] of Object.entries(event || {})) {
+    if (["event", "stage", "step"].includes(key)) continue;
+    if (value === null || value === undefined) continue;
+    const safeKey = sanitizeText(key, 32) || "field";
+    if (typeof value === "number") parts.push(`${safeKey}=${formatNumber(value, { digits: 3 })}`);
+    else if (typeof value === "string") parts.push(`${safeKey}=${sanitizeText(value, 36)}`);
+    else if (typeof value === "boolean") parts.push(`${safeKey}=${value}`);
+    else if (typeof value === "object") {
+      const keys = Object.keys(value);
+      if (keys.length) parts.push(`${safeKey}: ${keys.length} 项`);
+    }
+  }
+  return parts.slice(0, 3).join(" · ") || "—";
+}
+
+function formatStageEvent(event) {
+  const ev = event && typeof event === "object" ? event : {};
+  const rawStage = String(ev.stage || ev.event || "stage");
+  const stage = rawStage.length <= 40 && /^[A-Za-z0-9_\-]+$/.test(rawStage) ? rawStage : "stage";
+  const name = STAGE_LABELS[stage] || sanitizeText(stage, 40);
+  let detail = "";
+  let sub = "";
+  const num = toFiniteNumber;
+
+  switch (stage) {
+    case "neighbor_list": {
+      const pairs = num(ev.pairs);
+      const parts = [];
+      const mode = typeof ev.mode === "string" ? ev.mode : "";
+      if (mode === "all_pairs") parts.push("非键全对");
+      else if (mode === "verlet") parts.push("Verlet 邻表");
+      else if (ev.rebuilt === false) parts.push("复用邻表");
+      else if (ev.rebuilt === true) parts.push("重建邻表");
+      if (pairs !== null) parts.push(`${pairs} 对`);
+      detail = parts.length ? parts.join(" · ") : compactEventText(ev);
+      if (num(ev.rcut) !== null) sub = `rcut = ${formatNumber(ev.rcut, { digits: 3 })} nm`;
+      if (num(ev.rlist) !== null) sub = sub ? `${sub} · rlist = ${formatNumber(ev.rlist, { digits: 3 })} nm` : `rlist = ${formatNumber(ev.rlist, { digits: 3 })} nm`;
+      break;
+    }
+    case "force_eval": {
+      const terms = ev.term_energies && typeof ev.term_energies === "object" ? ev.term_energies : null;
+      if (terms) {
+        const entries = Object.entries(terms).filter(([, value]) => num(value) !== null);
+        if (entries.length) {
+          detail = entries
+            .slice(0, 3)
+            .map(([key, value]) => `${TERM_SHORT[key] || sanitizeText(key, 24)} ${formatNumber(value, { digits: 2 })}`)
+            .join(" · ");
+          if (entries.length > 3) detail += ` · +${entries.length - 3} 项`;
+          detail += " kJ/mol";
+        } else {
+          detail = "无势能项贡献";
+        }
+      } else if (num(ev.total_energy) !== null) {
+        detail = `U = ${formatNumber(ev.total_energy)} kJ/mol`;
+      } else {
+        detail = compactEventText(ev);
+      }
+      const virial = num(ev.virial);
+      if (virial !== null) sub = `维里 W = ${formatNumber(virial, { digits: 2 })} kJ/mol`;
+      break;
+    }
+    case "half_kick_1":
+      detail = "v ← v + (F / m)·Δt / 2";
+      break;
+    case "half_kick_2":
+      detail = "v ← v + (F_new / m)·Δt / 2";
+      break;
+    case "drift":
+      detail = "r ← r + v·Δt";
+      break;
+    case "wrap":
+      detail = "坐标折回周期盒子";
+      break;
+    case "thermostat": {
+      const parts = [];
+      const lam = num(ev.lambda);
+      const before = num(ev.temperature_before);
+      const after = num(ev.temperature_after);
+      if (lam !== null) parts.push(`λ = ${formatNumber(lam, { digits: 4 })}`);
+      if (before !== null && after !== null) {
+        parts.push(`T ${formatNumber(before, { digits: 1 })} → ${formatNumber(after, { digits: 1 })} K`);
+      } else if (before !== null) {
+        parts.push(`T_before = ${formatNumber(before, { digits: 1 })} K`);
+      } else if (after !== null) {
+        parts.push(`T_after = ${formatNumber(after, { digits: 1 })} K`);
+      }
+      detail = parts.join(" · ") || compactEventText(ev);
+      break;
+    }
+    case "barostat": {
+      const parts = [];
+      const mu = num(ev.mu);
+      const before = num(ev.box_before);
+      const after = num(ev.box_after);
+      if (mu !== null) parts.push(`μ = ${formatNumber(mu, { digits: 5 })}`);
+      if (before !== null && after !== null) {
+        parts.push(`L ${formatNumber(before, { digits: 4 })} → ${formatNumber(after, { digits: 4 })} nm`);
+      }
+      detail = parts.join(" · ") || compactEventText(ev);
+      break;
+    }
+    default:
+      detail = compactEventText(ev);
+  }
+  return { stage, name, detail, sub };
+}
+
+function renderStagePlaceholders() {
+  if (!els.stageTrace) return;
+  els.stageTrace.innerHTML = "";
+  for (const item of expectedStagePlaceholders()) {
+    const el = document.createElement("div");
+    el.className = "stage-item is-placeholder";
+    el.dataset.stage = item.stage;
+    const head = document.createElement("div");
+    head.className = "stage-head";
+    const dot = document.createElement("span");
+    dot.className = "stage-dot";
+    const name = document.createElement("span");
+    name.className = "stage-name";
+    name.textContent = item.name;
+    head.append(dot, name);
+    const detail = document.createElement("div");
+    detail.className = "stage-detail";
+    detail.textContent = item.detail;
+    el.append(head, detail);
+    els.stageTrace.appendChild(el);
+  }
+  if (els.stageStep) els.stageStep.textContent = state.status === "finished" ? "已完成" : "尚未运行";
+  if (els.stageNote) els.stageNote.textContent = "运行开始后，这里会展示当前步骤的完整白盒事件。";
+}
+
+function renderStageTrace() {
+  if (!els.stageTrace) return;
+  const events = Array.isArray(state.stageTrace) ? state.stageTrace : [];
+  if (!events.length) {
+    renderStagePlaceholders();
+    return;
+  }
+  els.stageTrace.innerHTML = "";
+  const active = state.status === "running";
+  events.forEach((event, index) => {
+    const info = formatStageEvent(event);
+    const el = document.createElement("div");
+    el.className = "stage-item" + (active && index === events.length - 1 ? " is-active" : "");
+    el.dataset.stage = info.stage;
+    const head = document.createElement("div");
+    head.className = "stage-head";
+    const dot = document.createElement("span");
+    dot.className = "stage-dot";
+    const name = document.createElement("span");
+    name.className = "stage-name";
+    name.textContent = info.name;
+    head.append(dot, name);
+    const detail = document.createElement("div");
+    detail.className = "stage-detail";
+    detail.textContent = info.detail;
+    el.append(head, detail);
+    if (info.sub) {
+      const sub = document.createElement("div");
+      sub.className = "stage-sub";
+      sub.textContent = info.sub;
+      el.appendChild(sub);
+    }
+    els.stageTrace.appendChild(el);
+  });
+  const stepValue = toFiniteNumber(events[0] && events[0].step);
+  if (els.stageStep) {
+    if (stepValue !== null) els.stageStep.textContent = `第 ${formatStepNumber(stepValue)} 步`;
+    else if (state.step) els.stageStep.textContent = `第 ${formatStepNumber(state.step)} 步`;
+    else els.stageStep.textContent = active ? "运行中" : "最近一步";
+  }
+  if (els.stageNote) {
+    els.stageNote.textContent = active
+      ? `正在展示第 ${formatStepNumber(stepValue !== null ? stepValue : state.step)} 步的 ${events.length} 个白盒阶段，持续随每一步刷新。`
+      : `展示最近一步的 ${events.length} 个白盒阶段事件。`;
+  }
+}
+
+/* ---------------- Logs ---------------- */
+
+function createLogLine(entry) {
+  const line = document.createElement("div");
+  const rawLevel = String((entry && entry.level) || "info").toLowerCase();
+  const level = ["info", "warning", "error"].includes(rawLevel) ? rawLevel : "info";
+  line.className = `log-line level-${level}`;
+  const seq = document.createElement("span");
+  seq.className = "log-seq";
+  const seqValue = entry ? toFiniteNumber(entry.seq) : null;
+  seq.textContent = seqValue !== null ? `#${Math.round(seqValue)}` : "·";
+  const msg = document.createElement("span");
+  msg.className = "log-msg";
+  msg.textContent = sanitizeText(entry && entry.message !== undefined ? entry.message : "", 500);
+  line.append(seq, msg);
+  return line;
+}
+
+function appendLogEntries(entries) {
+  if (!els.logList || !Array.isArray(entries) || !entries.length) return;
+  const list = els.logList;
+  const empty = list.querySelector(".log-empty");
+  if (empty) empty.remove();
+  const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 36;
+  const frag = document.createDocumentFragment();
+  for (const entry of entries) {
+    if (entry && typeof entry === "object") frag.appendChild(createLogLine(entry));
+  }
+  list.appendChild(frag);
+  while (list.children.length > 140) list.removeChild(list.firstChild);
+  if (els.logCount) els.logCount.textContent = String(state.logs.length);
+  if (els.logDetails && els.logDetails.open && wasNearBottom) {
+    list.scrollTop = list.scrollHeight;
+  }
+}
+
+function renderLogs() {
+  if (!els.logList) return;
+  if (els.logCount) els.logCount.textContent = String(state.logs.length);
+  const list = els.logList;
+  const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 36;
+  list.innerHTML = "";
+  if (!state.logs.length) {
+    const empty = document.createElement("div");
+    empty.className = "log-empty";
+    empty.textContent = "暂无日志。开始运行后这里会显示服务端日志。";
+    list.appendChild(empty);
+    return;
+  }
+  const recent = state.logs.slice(-140);
+  const frag = document.createDocumentFragment();
+  for (const entry of recent) {
+    frag.appendChild(createLogLine(entry));
+  }
+  list.appendChild(frag);
+  if (els.logDetails && els.logDetails.open && wasNearBottom) {
+    list.scrollTop = list.scrollHeight;
+  }
+}
+
+/* ---------------- Result panel ---------------- */
+
+function hideResultPanel() {
+  if (els.resultPanel) els.resultPanel.hidden = true;
+  if (els.resultLink) {
+    els.resultLink.hidden = true;
+    els.resultLink.href = "#";
+  }
+  if (els.downloadLinks) {
+    els.downloadLinks.hidden = true;
+  }
+}
+
+function renderSummaryMetrics(summary) {
+  if (!els.summaryMetrics) return;
+  els.summaryMetrics.innerHTML = "";
+  const data = summary && typeof summary === "object" ? summary : {};
+  // Only curated, user-facing fields are displayed; internal metrics such as
+  // energy_scale, total_steps, completed_steps or ensemble stay hidden.
+  const ignoredInternalKeys = new Set(["checks", "total_steps", "completed_steps", "energy_scale", "ensemble"]);
+  let count = 0;
+  for (const [key, label, unit, digits] of SUMMARY_FIELDS) {
+    if (ignoredInternalKeys.has(key)) continue;
+    const value = toFiniteNumber(data[key]);
+    if (value === null) continue;
+    appendMetric(key === "energy_drift_percent" ? driftMetricLabel() : label, formatNumber(value, { digits }), unit);
+    count += 1;
+  }
+  if (!count) {
+    const note = document.createElement("p");
+    note.className = "muted-note";
+    note.textContent = "本次运行没有返回汇总指标。";
+    els.summaryMetrics.appendChild(note);
+  }
+
+  function appendMetric(label, valueText, unit) {
+    const item = document.createElement("div");
+    item.className = "summary-metric";
+    const labelEl = document.createElement("span");
+    labelEl.className = "summary-metric-label";
+    labelEl.textContent = label;
+    const valueEl = document.createElement("span");
+    valueEl.className = "summary-metric-value";
+    valueEl.textContent = valueText;
+    if (unit) {
+      const small = document.createElement("small");
+      small.textContent = unit;
+      valueEl.appendChild(small);
+    }
+    item.append(labelEl, valueEl);
+    els.summaryMetrics.appendChild(item);
+  }
+}
+
+function renderChecks(summary) {
+  if (!els.checksList) return;
+  els.checksList.innerHTML = "";
+  const data = summary && typeof summary === "object" ? summary : {};
+  const checks = Array.isArray(data.checks) ? data.checks : [];
+  if (!checks.length) {
+    const note = document.createElement("p");
+    note.className = "muted-note";
+    note.textContent = "本次运行没有定义自检项。";
+    els.checksList.appendChild(note);
+    return;
+  }
+  let rendered = 0;
+  for (const check of checks) {
+    if (!check || typeof check !== "object") continue;
+    if (rendered >= 50) break;
+    rendered += 1;
+    const passed = !!check.passed;
+    const item = document.createElement("div");
+    item.className = `check-item ${passed ? "is-pass" : "is-fail"}`;
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "check-icon";
+    iconWrap.appendChild(createSvgIcon(passed ? "check" : "x"));
+    const body = document.createElement("div");
+    body.className = "check-body";
+    const label = document.createElement("span");
+    label.className = "check-label";
+    label.textContent = sanitizeText(check.label || "自检项", 80);
+    body.appendChild(label);
+    if (check.value !== undefined && check.value !== null) {
+      const valueEl = document.createElement("span");
+      valueEl.className = "check-value";
+      valueEl.textContent =
+        typeof check.value === "number" && Number.isFinite(check.value)
+          ? formatNumber(check.value, { digits: 3 })
+          : sanitizeText(check.value, 80);
+      body.appendChild(valueEl);
+    }
+    if (check.description) {
+      const desc = document.createElement("span");
+      desc.className = "check-desc";
+      desc.textContent = sanitizeText(check.description, 400);
+      body.appendChild(desc);
+    }
+    item.append(iconWrap, body);
+    els.checksList.appendChild(item);
+  }
+}
+
+function renderResultPanel() {
+  if (!els.resultPanel) return;
+  els.resultPanel.hidden = false;
+  const summary = state.summary && typeof state.summary === "object" ? state.summary : {};
+  renderSummaryMetrics(summary);
+  renderChecks(summary);
+
+  const runId = state.runId;
+  if (runId) {
+    if (els.resultSub) els.resultSub.textContent = `运行已归档：${runId}`;
+    if (els.resultLink) {
+      els.resultLink.href = `/results/${encodeURIComponent(runId)}`;
+      els.resultLink.hidden = false;
+    }
+    if (els.downloadLinks) {
+      els.downloadLinks.hidden = false;
+      els.downloadLinks.querySelectorAll("[data-download]").forEach((link) => {
+        const name = link.dataset.download;
+        if (!name) return;
+        link.href = `/api/runs/${encodeURIComponent(runId)}/download/${encodeURIComponent(name)}`;
+      });
+    }
+    if (els.resultNote) els.resultNote.textContent = "归档文件可复现本次运行";
+  } else {
+    if (els.resultSub) els.resultSub.textContent = "模拟已结束，等待结果归档完成。";
+    if (els.resultLink) els.resultLink.hidden = true;
+    if (els.downloadLinks) els.downloadLinks.hidden = true;
+    if (els.resultNote) els.resultNote.textContent = "未生成 run_id";
+  }
+}
+
+function handleTerminal(status) {
+  const key = `${state.sessionId}:${status}:${state.runId || ""}:${state.step}`;
+  if (state.terminalHandled === key) return;
+  state.terminalHandled = key;
+  if (status === "finished") {
+    hideErrorBanner();
+    renderResultPanel();
+    updateProgress(state.step, state.totalSteps);
+    showToast("模拟运行完成，结果已归档。", { type: "success", duration: 3600 });
+  } else if (status === "error") {
+    hideResultPanel();
+    const message = state.error ? `模拟运行出错：${state.error}` : "模拟运行出错";
+    showErrorBanner(message);
+    showToast(message, { type: "error", duration: 5200 });
+  } else if (status === "cancelled") {
+    hideResultPanel();
+    showToast("已停止当前运行。", { type: "info", duration: 2800 });
+  }
+}
+
+/* ---------------- Polling ---------------- */
+
+function computeNextDelay() {
+  if (state.destroyed) return null;
+  if (state.status === "running") {
+    return document.hidden ? POLL_HIDDEN_MS : POLL_RUNNING_MS;
+  }
+  if (state.status === "paused") {
+    return document.hidden ? 700 : POLL_PAUSED_MS;
+  }
+  return null;
+}
+
+function requestPoll(delay = 0) {
+  if (state.destroyed || !state.sessionId) return;
+  if (state.polling) {
+    state.pollAgain = true;
+    return;
+  }
+  if (state.pollTimer) clearTimeout(state.pollTimer);
+  state.pollTimer = setTimeout(() => {
+    state.pollTimer = 0;
+    pollOnce();
+  }, Math.max(0, delay));
+}
+
+async function pollOnce() {
+  if (state.destroyed || state.polling || !state.sessionId) return;
+  state.polling = true;
+  const sid = state.sessionId;
+  const epoch = state.epoch;
+  let nextDelay = null;
+  let stale = false;
+  let sessionLost = false;
+  try {
+    const url = `/api/sessions/${encodeURIComponent(sid)}/state?since_sample=${state.samplesCount}&since_log=${state.logsCount}`;
+    const payload = await apiFetchJson(url);
+    if (state.destroyed) {
+      nextDelay = null;
+    } else if (sid !== state.sessionId || epoch !== state.epoch) {
+      stale = true;
+    } else {
+      if (state.pollErrorShown && !state.error) {
+        state.pollErrorShown = false;
+        hideErrorBanner();
+      }
+      applyState(payload);
+      nextDelay = computeNextDelay();
+    }
+  } catch (err) {
+    if (!state.destroyed) {
+      if (sid !== state.sessionId || epoch !== state.epoch) {
+        stale = true;
+      } else if (isSessionNotFound(err)) {
+        sessionLost = true;
+      } else {
+        state.pollErrorShown = true;
+        const message = err && err.message ? err.message : String(err);
+        showErrorBanner(`状态轮询失败：${message}`);
+        nextDelay = POLL_ERROR_MS;
+      }
+    }
+  } finally {
+    state.polling = false;
+  }
+  if (state.destroyed) return;
+  if (stale) {
+    // The in-flight poll belonged to an older session/client epoch. Process a
+    // deferred poll request that arrived while this request was pending.
+    if (state.pollAgain) {
+      state.pollAgain = false;
+      if (state.sessionId) requestPoll(0);
+    }
+    return;
+  }
+  if (sessionLost) {
+    state.pollAgain = false;
+    await recoverLostSession("");
+    return;
+  }
+  const again = state.pollAgain;
+  state.pollAgain = false;
+  if (again) requestPoll(0);
+  else if (nextDelay !== null) requestPoll(nextDelay);
+}
+
+function isSessionNotFound(err) {
+  return !!(err && err.status === 404);
+}
+
+function syncAfterServerEpochChange(incomingEpoch) {
+  const baseline = state.baseline;
+  const totalSteps = state.totalSteps;
+  resetSessionState();
+  state.serverEpoch = incomingEpoch;
+  state.totalSteps = totalSteps;
+  state.baseline = baseline;
+  state.dirty = false;
+  state.status = "ready";
+  resetClientView();
+  renderStagePlaceholders();
+  updateStatusUi("ready");
+  updateProgress(0, state.totalSteps);
+  updateSessionNote();
+  refreshControls();
+  showToast("会话已在服务端重置，正在同步最新状态…", { type: "info", duration: 2800 });
+  requestPoll(0);
+}
+
+function recoverLostSession(action = "") {
+  if (state.recoveryPromise) return state.recoveryPromise;
+  state.recoveryPromise = doRecoverLostSession(action).finally(() => {
+    state.recoveryPromise = null;
+    state.recovering = false;
+    updateSessionNote();
+    refreshControls();
+  });
+  return state.recoveryPromise;
+}
+
+async function doRecoverLostSession(action) {
+  state.recovering = true;
+  const hadSession = !!state.sessionId;
+  if (state.pollTimer) {
+    clearTimeout(state.pollTimer);
+    state.pollTimer = 0;
+  }
+  state.pollAgain = false;
+  state.sessionId = null;
+  state.busy = false;
+  state.creating = false;
+  state.pollErrorShown = false;
+  const baseline = state.baseline;
+  resetSessionState();
+  state.baseline = baseline;
+  state.dirty = false;
+  hideErrorBanner();
+  updateStatusUi("ready");
+  updateProgress(0, state.totalSteps || state.runDefaults.steps);
+  resetClientView();
+  renderStagePlaceholders();
+  updateSessionNote();
+  refreshControls();
+  if (hadSession) {
+    showToast(
+      action === "reset"
+        ? "旧会话已失效，正在重建会话…"
+        : "实验会话已过期或失效，正在自动重建…",
+      { type: "info", duration: 3200 }
+    );
+  }
+  const created = await createSession();
+  if (!created) return false;
+  if (action === "start" || action === "step") {
+    return controlAction(action, { _retry: true });
+  }
+  if (action && action !== "reset") {
+    showToast("会话已重建为就绪状态。", { type: "info", duration: 2600 });
+  }
+  return true;
+}
+
+function applyState(payload) {
+  if (!payload || typeof payload !== "object") return;
+  const incomingEpoch = toFiniteNumber(payload.epoch);
+  if (incomingEpoch !== null) {
+    if (state.serverEpoch !== null && incomingEpoch !== state.serverEpoch) {
+      state.serverEpoch = incomingEpoch;
+      syncAfterServerEpochChange(incomingEpoch);
+      return;
+    }
+    state.serverEpoch = incomingEpoch;
+  }
+  const prevStatus = state.status;
+  state.status = String(payload.status || state.status || "ready");
+  const step = toFiniteNumber(payload.step);
+  if (step !== null) state.step = Math.max(0, Math.round(step));
+  const totalSteps = toFiniteNumber(payload.total_steps);
+  if (totalSteps !== null) state.totalSteps = Math.max(0, Math.round(totalSteps));
+  const frameCount = toFiniteNumber(payload.frame_count);
+  if (frameCount !== null) state.frameCount = Math.max(0, Math.round(frameCount));
+
+  if (payload.error) state.error = String(payload.error);
+
+  if (Array.isArray(payload.logs) && payload.logs.length) {
+    for (const entry of payload.logs) {
+      if (entry && typeof entry === "object") state.logs.push(entry);
+    }
+    if (state.logs.length > 140) state.logs.splice(0, state.logs.length - 140);
+    state.logsCount += payload.logs.length;
+    appendLogEntries(payload.logs);
+  }
+
+  if (Array.isArray(payload.samples) && payload.samples.length) {
+    const samples = payload.samples.filter((s) => s && typeof s === "object");
+    if (samples.length) {
+      state.samplesCount += payload.samples.length;
+      const board = ensureChartBoard(samples);
+      if (board) board.appendSamples(samples);
+      const last = samples[samples.length - 1];
+      state.lastSample = last;
+      updateStats(last);
+      const stepNum = toFiniteNumber(last.step);
+      if (stepNum !== null && state.step < stepNum) state.step = Math.round(stepNum);
+    }
+  }
+
+  if (Array.isArray(payload.stage_trace)) {
+    if (payload.stage_trace.length) {
+      const key = JSON.stringify(payload.stage_trace);
+      if (key !== state.stageTraceKey) {
+        state.stageTraceKey = key;
+        state.stageTrace = payload.stage_trace;
+        renderStageTrace();
+      }
+    } else if (state.stageTrace.length) {
+      state.stageTrace = [];
+      state.stageTraceKey = "";
+      renderStageTrace();
+    }
+  }
+
+  if (payload.summary && typeof payload.summary === "object") state.summary = payload.summary;
+  if (payload.run_id) state.runId = String(payload.run_id);
+
+  updateStatusUi(state.status);
+  updateProgress(state.step, state.totalSteps);
+  updateSessionNote();
+  refreshControls();
+
+  if (prevStatus !== state.status && state.status === "running") {
+    hideErrorBanner();
+    state.terminalHandled = "";
+    if (els.resultPanel) els.resultPanel.hidden = true;
+  }
+
+  if (frameCount !== null && frameCount > 0) {
+    const fi = toFiniteNumber(payload.frame_index);
+    if (fi !== null && fi >= 0) {
+      const idx = Math.round(fi);
+      if (idx !== state.frameIndex || state.frameKey === "") {
+        requestFrame(idx, frameCount);
+      }
+    }
+  }
+
+  if (["finished", "error", "cancelled"].includes(state.status)) {
+    handleTerminal(state.status);
+  }
+}
+
+/* ---------------- Session lifecycle ---------------- */
+
+function resetClientView() {
+  if (chartBoard) chartBoard.clear();
+  state.logs = [];
+  state.logsCount = 0;
+  state.samplesCount = 0;
+  renderLogs();
+  state.stageTrace = [];
+  state.stageTraceKey = "";
+  renderStageTrace();
+  hideResultPanel();
+  hideErrorBanner();
+  setStatsEmpty();
+  updateFrameLabel(-1, 0);
+  if (els.viewerBadge) els.viewerBadge.textContent = "等待初始帧";
+}
+
+function resetSessionState() {
+  state.epoch += 1;
+  state.serverEpoch = null;
+  state.pollErrorShown = false;
+  state.samplesCount = 0;
+  state.logsCount = 0;
+  state.logs = [];
+  state.stageTrace = [];
+  state.stageTraceKey = "";
+  state.summary = null;
+  state.runId = null;
+  state.error = null;
+  state.lastSample = null;
+  state.step = 0;
+  state.frameIndex = -1;
+  state.frameCount = 0;
+  state.frameKey = "";
+  state.frameReqSeq += 1;
+  state.terminalHandled = "";
+  state.status = "ready";
+}
+
+function releaseSession(sid) {
+  if (!sid) return;
+  try {
+    fetch(`/api/sessions/${encodeURIComponent(sid)}/close`, {
+      method: "POST",
+      keepalive: true,
+    }).catch(() => {
+      /* close endpoint is optional; ignore 404/network errors */
+    });
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+async function createSession() {
+  if (state.creating || state.busy) return false;
+  const settings = collectRunSettings(true);
+  if (!settings) return false;
+  if (!state.scenarioId) {
+    handleError("初始化失败", new Error("缺少 scenario id"));
+    return false;
+  }
+  const parameters = collectParameters();
+  const oldSessionId = state.sessionId;
+  state.creating = true;
+  state.createFailed = false;
+  updateSessionNote();
+  refreshControls();
+  try {
+    const res = await apiPostJson("/api/sessions", {
+      scenario_id: state.scenarioId,
+      parameters,
+      steps: settings.steps,
+      seed: settings.seed,
+      dt: settings.dt,
+    });
+    if (!res || !res.session_id) throw new Error("服务器未返回 session_id");
+    state.sessionId = String(res.session_id);
+    state.createFailed = false;
+    if (oldSessionId && oldSessionId !== state.sessionId) releaseSession(oldSessionId);
+    const total = toFiniteNumber(res.total_steps);
+    state.totalSteps = total !== null ? Math.round(total) : settings.steps;
+    state.baseline = {
+      parameters: { ...parameters },
+      steps: settings.steps,
+      seed: settings.seed,
+      dt: settings.dt,
+    };
+    resetSessionState();
+    state.dirty = false;
+    updateStatusUi("ready");
+    updateProgress(0, state.totalSteps);
+    resetClientView();
+    renderStagePlaceholders();
+    updateSessionNote();
+    refreshControls();
+    requestPoll(0);
+    return true;
+  } catch (err) {
+    state.createFailed = !state.sessionId;
+    handleError("创建会话失败", err);
+    return false;
+  } finally {
+    state.creating = false;
+    updateSessionNote();
+    refreshControls();
+  }
+}
+
+async function controlAction(action, options = {}) {
+  if (!state.sessionId) {
+    showToast("尚未创建会话，请稍候重试。", { type: "error" });
+    return false;
+  }
+  if (state.busy) return false;
+  state.busy = true;
+  refreshControls();
+  try {
+    await apiPostJson(`/api/sessions/${encodeURIComponent(state.sessionId)}/control`, { action });
+    if (typeof options.onSuccess === "function") options.onSuccess();
+    if (action === "start") {
+      hideErrorBanner();
+      state.status = "running";
+      state.terminalHandled = "";
+    } else if (action === "pause" || action === "step") {
+      state.status = "paused";
+    } else if (action === "resume") {
+      state.status = "running";
+    } else if (action === "stop") {
+      state.status = "cancelled";
+    } else if (action === "reset") {
+      state.status = "ready";
+    }
+    updateStatusUi(state.status);
+    updateProgress(state.step, state.totalSteps);
+    updateSessionNote();
+    state.busy = false;
+    refreshControls();
+    requestPoll(0);
+    return true;
+  } catch (err) {
+    state.busy = false;
+    if (isSessionNotFound(err) && !options._retry) {
+      refreshControls();
+      return recoverLostSession(action);
+    }
+    handleError(`操作「${ACTION_LABELS[action] || action}」失败`, err);
+    refreshControls();
+    return false;
+  }
+}
+
+async function handleStart() {
+  if (state.busy || state.creating) return;
+  if (state.status === "running") return;
+  const settings = collectRunSettings(true);
+  if (!settings) return;
+  const terminal = ["finished", "cancelled", "error"].includes(state.status);
+  const needsNew = !state.sessionId || isDirty() || terminal;
+  if (needsNew) {
+    const ok = await createSession();
+    if (!ok) return;
+  }
+  await controlAction("start");
+}
+
+function handlePause() {
+  if (state.status !== "running") return;
+  controlAction("pause");
+}
+
+function handleResume() {
+  if (state.status !== "paused") return;
+  if (isDirty()) {
+    showToast("参数已修改：请点击「开始」按新配置重建会话，或「重置」应用当前配置。", {
+      type: "info",
+      duration: 3600,
+    });
+    return;
+  }
+  controlAction("resume");
+}
+
+function handleStep() {
+  if (!(state.status === "ready" || state.status === "paused")) return;
+  if (isDirty()) {
+    showToast("参数已修改：请点击「开始」或「重置」按新配置重建会话。", { type: "info", duration: 3400 });
+    return;
+  }
+  controlAction("step");
+}
+
+function handleStop() {
+  if (!(state.status === "running" || state.status === "paused")) return;
+  controlAction("stop");
+}
+
+async function handleReset() {
+  if (state.busy || state.creating) return;
+  const cleanSession =
+    state.sessionId && !isDirty() && ["ready", "paused", "running"].includes(state.status);
+  if (!cleanSession) {
+    const ok = await createSession();
+    if (ok) showToast("已按当前配置重置会话到初始状态。", { type: "info", duration: 2800 });
+    return;
+  }
+  await controlAction("reset", {
+    onSuccess() {
+      resetSessionStateKeepBaseline();
+      resetClientView();
+      renderStagePlaceholders();
+      updateStatusUi("ready");
+      updateProgress(0, state.totalSteps);
+      updateSessionNote();
+      showToast("会话已重置到初始状态。", { type: "info", duration: 2600 });
+    },
+  });
+}
+
+function resetSessionStateKeepBaseline() {
+  const baseline = state.baseline;
+  resetSessionState();
+  state.baseline = baseline;
+  state.dirty = false;
+}
+
+function bindEvents() {
+  if (els.btnStart) els.btnStart.addEventListener("click", handleStart);
+  if (els.btnPause) els.btnPause.addEventListener("click", handlePause);
+  if (els.btnResume) els.btnResume.addEventListener("click", handleResume);
+  if (els.btnStep) els.btnStep.addEventListener("click", handleStep);
+  if (els.btnReset) els.btnReset.addEventListener("click", handleReset);
+  if (els.btnStop) els.btnStop.addEventListener("click", handleStop);
+  if (els.btnParamReset) els.btnParamReset.addEventListener("click", resetParamsToDefaults);
+  if (els.errorBannerClose) {
+    els.errorBannerClose.addEventListener("click", () => hideErrorBanner());
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!state.destroyed && !document.hidden && ["running", "paused"].includes(state.status)) {
+      requestPoll(0);
+    }
+  });
+  window.addEventListener("pagehide", (event) => {
+    if (event.persisted) return;
+    releaseSession(state.sessionId);
+    state.destroyed = true;
+    if (state.pollTimer) {
+      clearTimeout(state.pollTimer);
+      state.pollTimer = 0;
+    }
+    if (chartBoard) {
+      chartBoard.destroy();
+      chartBoard = null;
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    if (chartBoard) chartBoard.resize();
+    if (viewer) viewer.handleResize();
+    if (state.sessionId && ["running", "paused"].includes(state.status)) requestPoll(0);
+  });
+}
+
+/* ---------------- Boot ---------------- */
+
+let scenario = {};
+let lesson = {};
+
+function initFromPageData() {
+  const script = document.getElementById("page-data");
+  if (!script) throw new Error("页面缺少 page-data 数据");
+  let data;
+  try {
+    data = JSON.parse(script.textContent || "{}");
+  } catch (err) {
+    throw new Error("page-data JSON 解析失败");
+  }
+  lesson = data.lesson && typeof data.lesson === "object" ? data.lesson : {};
+  scenario = data.scenario && typeof data.scenario === "object" ? data.scenario : {};
+  state.scenarioId = String(scenario.id || lesson.scenario_id || lesson.id || "");
+  state.observables = Array.isArray(scenario.observables) ? scenario.observables : [];
+  state.runCfg = scenario.run && typeof scenario.run === "object" ? scenario.run : {};
+}
+
+async function boot() {
+  try {
+    collectEls();
+    if (!els.paramForm && !els.chartsArea) return;
+    initFromPageData();
+    initStats();
+    initParamForm();
+    initRunSettings();
+    initCharts();
+    initViewer();
+    bindEvents();
+    renderStagePlaceholders();
+    renderLogs();
+    updateStatusUi("ready");
+    updateProgress(0, state.runDefaults.steps);
+    refreshControls();
+    updateSessionNote();
+    const ok = await createSession();
+    if (ok) {
+      updateDirtyState();
+    }
+  } catch (err) {
+    console.error("[lesson] boot failed", err);
+    handleError("页面初始化失败", err);
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot, { once: true });
+} else {
+  boot();
+}

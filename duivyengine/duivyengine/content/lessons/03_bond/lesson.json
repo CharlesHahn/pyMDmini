@@ -1,0 +1,45 @@
+{
+  "id": "03_bond",
+  "title": "键伸缩：谐振子与能量转换",
+  "subtitle": "单根化学键如何把势能变成动能",
+  "category": "分子结构",
+  "order": 30,
+  "summary": "C–O 键被拉长到 0.15 nm 后释放，在谐振势 U = ½k(r − r₀)² 下做简谐振动：观察势能与动能的周期性交换、振动周期 T = 2π√(μ/k) 以及小步长对高频振动的必要性。",
+  "concepts": [
+    "harmonic oscillator",
+    "bond stretching",
+    "reduced mass",
+    "velocity Verlet",
+    "energy exchange"
+  ],
+  "tags": [
+    "NVE",
+    "bond",
+    "harmonic",
+    "vibration"
+  ],
+  "sections": [
+    {
+      "heading": "化学键的谐振子模型",
+      "html": "<p>当键长在平衡值附近做小振幅振动时，最常用的近似是<strong>谐振势</strong>：<span class=\"formula\">U_bond(r) = ½ k (r − r₀)²</span>，其中 <code>r₀</code> 是平衡键长（势能最低点），<code>k</code> 是键力常数，量纲为 <code>kJ/(mol·nm²)</code>。对应的回复力沿键轴：<span class=\"formula\">F = −dU/dr = −k (r − r₀)</span>，方向总是指向平衡位置，大小与偏离量成正比——这正是胡克定律。</p><p>本场景是一根 C–O 键：C 在原点，O 在 <code>x = 0.15 nm</code> 处，而平衡键长 <code>r₀ = 0.12 nm</code>，所以初始拉伸量 <code>Δr = 0.03 nm</code>。取 <code>k = 300000 kJ/(mol·nm²)</code>，则初始势能为 <span class=\"formula\">U₀ = ½ × 300000 × 0.03² = 135 kJ/mol</span>，动能为 0，总能量为 <code>135 kJ/mol</code>。</p><p>两体谐振子的运动并不是两个原子各自独立振动，而是由<strong>约化质量</strong> <span class=\"formula\">μ = m₁ m₂ / (m₁ + m₂)</span> 控制的相对运动。对 C（12 g/mol）与 O（16 g/mol）：<span class=\"formula\">μ = 12 × 16 / 28 ≈ 6.857 g/mol</span>。角频率与周期分别为 <span class=\"formula\">ω = √(k/μ) ≈ √(300000/6.857) ≈ 209.2 rad/ps</span> 和 <span class=\"formula\">T_osc = 2π/ω ≈ 0.0300 ps</span>。振幅等于初始拉伸量 0.03 nm；当键长回到 r₀ 时，势能全部转化为动能，最大动能为 <code>135 kJ/mol</code>，最大相对速率为 <span class=\"formula\">v_rel = √(2E/μ) ≈ 6.27 nm/ps</span>。</p>"
+    },
+    {
+      "heading": "配置、单位与参数",
+      "html": "<p>场景的拓扑只有一项：<code>{\"i\": 0, \"j\": 1, \"k\": 300000.0, \"r0\": 0.12}</code>，所有非键开关关闭（成键原子对属于 1-2 排除范围，不重复计算非键作用）。运行设置为 <code>dt = 0.0002 ps</code>（0.2 fs）、<code>steps = 2000</code>，总时长 <code>0.4 ps</code>，大约覆盖 <code>13.3</code> 个振动周期；每 10 步采样、每 20 步输出 PDB 帧。注意这里的时间步长比无机 LJ 流体小一个数量级：<code>T_osc/dt ≈ 150</code>，只有每周期采样足够多步，Velocity Verlet 才能准确解析高频振动并保持能量。</p><p>可调参数有两个：</p><ul><li><code>bond_k</code> → <code>system.bonds.0.k</code>（范围 50000–600000 kJ/(mol·nm²)）：增大 k 会让键更“硬”，角频率按 √k 增长（周期按 1/√k 缩短），同时在相同初始拉伸下初始势能 <code>½kΔr²</code> 成比例增大。例如 k 变为 4 倍，周期变为一半，而初始势能与最大动能都变为 4 倍。</li><li><code>bond_r0</code> → <code>system.bonds.0.r0</code>（范围 0.08–0.18 nm）：初始键长固定为 0.15 nm，因此 r₀ 决定拉伸量 <code>Δr = 0.15 − r₀</code>，也决定初始势能与振幅。r₀ 大于 0.15 nm 时体系变为压缩释放。</li></ul><p>势能项的名称是 <code>bond</code>，会同时出现在 <code>energy.terms.bond</code> 与总势能 <code>energy.potential</code> 中；结构观测量 <code>structure.bond_0_1</code> 以 nm 报告当前键长，满足 <span class=\"formula\">r = |r_O − r_C|</span>。</p>"
+    },
+    {
+      "heading": "你应该看到什么",
+      "html": "<p>图表中会看到三条能量曲线：键势能（常春藤绿）、动能（蓝色）和总能量（石板灰），以及结构组的键长曲线（紫色）。典型现象是：</p><ul><li>初始时刻全部能量为势能（135 kJ/mol），动能为 0；</li><li>随着 O 原子被拉回，势能下降、动能上升；约四分之一周期（<code>t ≈ T/4 ≈ 0.0075 ps</code>）时键长经过平衡位置，势能为 0、动能达到最大 135 kJ/mol；</li><li>半个周期后键长达到另一侧的最大压缩，动能回到 0；之后周而复始；</li><li>势能与动能的正弦式互换周期是 <code>T/2 ≈ 0.015 ps</code>，而键长完成一次完整往返是 <code>T ≈ 0.030 ps</code>；</li><li>总能量曲线应保持水平，能量漂移检查阈值设为 1%，正常数值下远小于该值；</li><li>由于总动量为零，C 与 O 绕共同质心做反向运动，质心保持不动（可在 PDB 轨迹中看到两原子振动而整体不漂移）。</li></ul><p>试着把 <code>bond_k</code> 调到 120000：振动明显变慢（周期约 0.048 ps，0.4 ps 内只有 8 个周期），同时初始势能降为 <code>54 kJ/mol</code>，振幅仍是 0.03 nm。再试 <code>bond_r0 = 0.14</code>，初始拉伸只剩 0.01 nm，初始势能变为约 15 kJ/mol，键长曲线在 0.14 ± 0.01 nm 之间振荡。</p>"
+    },
+    {
+      "heading": "常见误区与边界",
+      "html": "<p>第一，<strong>谐振子只是真实化学键的局部近似</strong>。真实键势是<strong>非谐</strong>的（常用 Morse 势或高阶多项式描述），在拉伸较大时会软化甚至解离，而谐振势无论拉多长都会无限上升。因此谐振模型适合描述平衡位置附近的小振幅振动（典型 0.01 nm 量级）与常温下的光谱频率，不适合模拟断键/成键反应。</p><p>第二，<strong>时间步长必须匹配最快的运动</strong>。本场景 0.2 fs 的步长是为了解析周期约 30 fs 的 C–O 伸缩振动（<code>T/dt ≈ 150</code>）。实测：把 dt 增大到 <code>0.001 ps</code>（<code>T/dt ≈ 30</code>）时，能量在约 <strong>133.7–135.0 kJ/mol</strong> 间周期振荡，首末相对漂移约 <strong>0.99%</strong>，正好贴近 1% 自检阈值——是否判为通过会取决于采样相位与终止时刻；<code>dt = 0.002 ps</code> 时漂移约 <strong>2.8%</strong>，超过阈值；<code>dt = 0.005 ps</code> 时漂移约 24% 并明显失真，更大步长则迅速失稳。真实 MD 中 O–H 伸缩比 C–O 更硬（<code>k ≈ 3.8×10⁵ kJ/(mol·nm²)</code>，周期约 10 fs），因此常用 SHAKE/LINCS/SETTLE 把含氢键长约束住，从而允许 2 fs 的时间步长——这是一项重要的工程妥协（详见“水分子键角”与“LJ 流体”课程）。</p><p>第三，<strong>为什么键伸缩不参与非键对</strong>。成键原子（1-2 对）的能量已经由 <code>bond</code> 项描述；如果不排除它们，非键 LJ/库仑项会重复计算同一对原子的相互作用。本场景关闭了非键项，因此结果干净；在完整力场中，1-2、1-3、1-4 对会自动从非键列表中排除。</p><p>第四，<strong>约化质量的意义</strong>。如果把氧原子质量人为增大，质心不变但相对振动会变慢；用 μ 而不是单个原子质量计算周期，才能正确描述两体相对运动。本场景的 <code>bond_k</code> 改变同时影响频率与能量，因此观察频率时应固定初始拉伸（或分别记录初始能量）；这也是“一次只改一个变量”的实验设计原则。</p>"
+    }
+  ],
+  "questions": [
+    "若把 k 提高 4 倍，振动周期、初始势能与最大动能分别如何变化？",
+    "如果初始键长压缩到 0.10 nm（r₀ = 0.12 nm），势能-动能交换曲线与拉伸 0.03 nm 时有何异同？",
+    "为什么本场景取 dt = 0.0002 ps，而后续的无机 LJ 流体可以使用 dt = 0.002 ps？最快的振动周期如何限制时间步长？",
+    "为什么谐振子周期由约化质量 μ 而不是单个原子质量决定？总动量为零在轨迹中如何体现？"
+  ]
+}

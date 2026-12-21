@@ -1,0 +1,918 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://duivyengine.local/schema/scenario.schema.json",
+  "title": "DuIvyEngine Scenario",
+  "description": "DuIvyEngine 教学场景（scenario.json）契约 v0.1。单位约定：长度 nm、能量 kJ/mol、质量 g/mol、时间 ps、电荷 e、温度 K、压力 bar；拓扑中的角度/二面角/improper 平衡角用弧度，观测量 structure 输出 nm 与度（deg）。所有随机性由 run.seed 经 np.random.default_rng(seed) 决定，保证可复现。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "summary",
+    "category",
+    "concepts",
+    "tags",
+    "difficulty",
+    "order",
+    "system",
+    "nonbonded",
+    "run",
+    "parameters",
+    "observables",
+    "checks"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_]*$",
+      "description": "场景唯一标识，对应 content/lessons/<id>/ 目录名。"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "中文标题。"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "场景摘要（中文，面向课堂展示）。"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "课程分类，如“力学基础”“分子结构”“流体与系综”。"
+    },
+    "concepts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "覆盖的物理/算法概念（英文技术标识符）。"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "检索标签，如 NVE/NVT/NPT/LJ/Coulomb/bond/dihedral。"
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3,
+      "description": "难度 1–3。"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "课程排序键（升序）。"
+    },
+    "system": {
+      "$ref": "#/$defs/system"
+    },
+    "nonbonded": {
+      "$ref": "#/$defs/nonbonded"
+    },
+    "run": {
+      "$ref": "#/$defs/run"
+    },
+    "parameters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/parameter"
+      },
+      "description": "场景可调参数列表；每项路径指向配置中的当前值。"
+    },
+    "observables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/observable"
+      },
+      "minItems": 1,
+      "description": "图表与统计展示的观测量绑定，依次对应 snapshot 中的数值路径。"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/check"
+      },
+      "description": "运行结束后的自检条件。"
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "三维向量 [x, y, z]，单位由字段语义决定（位置 nm、速度 nm/ps）。"
+    },
+    "atom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "mass",
+        "charge",
+        "position",
+        "velocity",
+        "sigma",
+        "epsilon"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "原子名（PDB/3D 视图用，如 Ar、OW、HW1）。"
+        },
+        "mass": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "质量 [g/mol]。"
+        },
+        "charge": {
+          "type": "number",
+          "description": "电荷 [e]。"
+        },
+        "position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "velocity": {
+          "$ref": "#/$defs/vec3"
+        },
+        "sigma": {
+          "type": "number",
+          "minimum": 0,
+          "description": "LJ σ [nm]；0 表示不参与 LJ。"
+        },
+        "epsilon": {
+          "type": "number",
+          "minimum": 0,
+          "description": "LJ ε [kJ/mol]；0 表示不参与 LJ。"
+        }
+      }
+    },
+    "bond": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "i",
+        "j",
+        "k",
+        "r0"
+      ],
+      "properties": {
+        "i": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子索引 i（i ≠ j）。"
+        },
+        "j": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子索引 j。"
+        },
+        "k": {
+          "type": "number",
+          "minimum": 0,
+          "description": "键力常数 [kJ/(mol·nm²)]。"
+        },
+        "r0": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "平衡键长 [nm]。"
+        }
+      }
+    },
+    "angle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "i",
+        "j",
+        "k",
+        "k_theta",
+        "theta0"
+      ],
+      "properties": {
+        "i": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "端点原子 i。"
+        },
+        "j": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "顶点原子 j（∠i–j–k）。"
+        },
+        "k": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "端点原子 k。"
+        },
+        "k_theta": {
+          "type": "number",
+          "minimum": 0,
+          "description": "角力常数 [kJ/(mol·rad²)]。"
+        },
+        "theta0": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.141592653589793,
+          "description": "平衡键角 [rad]（不是度）；必须在 [0, π] 内（运行时校验并提示用 math.radians 转换）。"
+        }
+      }
+    },
+    "dihedral": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "i",
+        "j",
+        "k",
+        "l",
+        "k_phi",
+        "n",
+        "delta"
+      ],
+      "properties": {
+        "i": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子 A（i）。"
+        },
+        "j": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子 B（中心键起点）。"
+        },
+        "k": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子 C（中心键终点）。"
+        },
+        "l": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子 D（l）。"
+        },
+        "k_phi": {
+          "type": "number",
+          "minimum": 0,
+          "description": "扭转力常数 [kJ/mol]，U = k[1 + cos(nφ − δ)]。"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "周期数 n。"
+        },
+        "delta": {
+          "type": "number",
+          "description": "相位 δ [rad]；δ = π 时 cos(nφ−π) = −cos(nφ)。"
+        }
+      }
+    },
+    "improper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "i",
+        "j",
+        "k",
+        "l",
+        "k_improper",
+        "chi0"
+      ],
+      "properties": {
+        "i": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子索引 i（improper 的原子的顺序由拓扑规定）。"
+        },
+        "j": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子索引 j。"
+        },
+        "k": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子索引 k。"
+        },
+        "l": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原子索引 l。"
+        },
+        "k_improper": {
+          "type": "number",
+          "minimum": 0,
+          "description": "improper 力常数 [kJ/(mol·rad²)]，U = ½k(χ − χ0)²。"
+        },
+        "chi0": {
+          "type": "number",
+          "description": "平衡赝二面角 χ0 [rad]，必须在 [−π, π] 内（运行时校验并提示用 math.radians 转换）。",
+          "minimum": -3.141592653589793,
+          "maximum": 3.141592653589793
+        }
+      }
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "box",
+        "atoms",
+        "bonds",
+        "angles",
+        "dihedrals",
+        "impropers"
+      ],
+      "properties": {
+        "box": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "description": "立方盒边长 L [nm]；null 表示无周期性边界。"
+        },
+        "atoms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/atom"
+          },
+          "minItems": 1
+        },
+        "bonds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bond"
+          }
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/angle"
+          }
+        },
+        "dihedrals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dihedral"
+          }
+        },
+        "impropers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/improper"
+          }
+        }
+      }
+    },
+    "nonbonded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lj",
+        "coulomb",
+        "cutoff",
+        "rlist",
+        "neighbor_rebuild",
+        "use_neighbor_list"
+      ],
+      "properties": {
+        "lj": {
+          "type": "boolean",
+          "description": "是否启用 Lennard-Jones 12-6 势（仅对双方 σ、ε > 0 的对生效）。"
+        },
+        "coulomb": {
+          "type": "boolean",
+          "description": "是否启用库仑势（仅对双方 |q| > 1e-12 的对生效）。"
+        },
+        "cutoff": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "description": "力截断半径 [nm]；null 表示不截断。有盒子时须满足 cutoff ≤ L/2 − 0.01（运行时校验）。"
+        },
+        "rlist": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "description": "Verlet 邻居列表半径 [nm]；必须严格大于 cutoff（运行时校验；本 schema 无法直接比较两个数值）。有盒子时还须满足 rlist ≤ L/2 − 0.01（运行时校验）。use_neighbor_list=true 时应为正数。"
+        },
+        "neighbor_rebuild": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "邻居列表重建间隔（步）。"
+        },
+        "use_neighbor_list": {
+          "type": "boolean",
+          "description": "false 时每步计算全部非键对（排除 1-2/1-3/1-4）；true 时使用 Verlet 邻居列表。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "use_neighbor_list": {
+                "const": true
+              }
+            },
+            "required": [
+              "use_neighbor_list"
+            ]
+          },
+          "then": {
+            "required": [
+              "cutoff",
+              "rlist"
+            ],
+            "properties": {
+              "cutoff": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "rlist": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "thermostat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_temperature",
+        "tau"
+      ],
+      "properties": {
+        "target_temperature": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "目标温度 T_target [K]。"
+        },
+        "tau": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Berendsen 恒温耦合时间常数 τ [ps]。"
+        }
+      }
+    },
+    "barostat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_pressure",
+        "tau",
+        "beta"
+      ],
+      "properties": {
+        "target_pressure": {
+          "type": "number",
+          "description": "目标压力 P_target [bar]。"
+        },
+        "tau": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Berendsen 恒压耦合时间常数 τ_P [ps]。"
+        },
+        "beta": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "等温压缩率 β [bar⁻¹]。"
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dt",
+        "steps",
+        "seed",
+        "ensemble",
+        "initial_temperature",
+        "sample_stride",
+        "frame_stride"
+      ],
+      "properties": {
+        "dt": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "时间步长 [ps]。"
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "总步数。"
+        },
+        "seed": {
+          "type": "integer",
+          "description": "随机种子（显式传入 np.random.default_rng）。"
+        },
+        "ensemble": {
+          "type": "string",
+          "enum": [
+            "NVE",
+            "NVT",
+            "NPT"
+          ],
+          "description": "系综标识，必须为 NVE/NVT/NPT；运行时要求与 thermostat/barostat 一致：NVE 不允许非空 thermostat/barostat，NVT 须 thermostat 且 barostat 为空，NPT 须两者齐全。"
+        },
+        "initial_temperature": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          ],
+          "description": "非空时必须 > 0，用 Maxwell–Boltzmann 分布（seed）覆盖 JSON 初速度 [K]；null 时使用 JSON 中显式初速度。"
+        },
+        "sample_stride": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "每多少步采样一次观测量。"
+        },
+        "frame_stride": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "每多少步输出一帧 PDB 轨迹。"
+        },
+        "thermostat": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/thermostat"
+            }
+          ],
+          "description": "恒温器配置；NVE 省略或为 null，NVT/NPT 必须为非空对象且 Δt/τ < 1。"
+        },
+        "barostat": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/barostat"
+            }
+          ],
+          "description": "恒压器配置；NPT 必须为非空对象，NVE/NVT 省略或为 null。引擎对每步 μ 限幅，并把盒长钳制在安全下限 safe_min_box 之上（取各下限最大值且不超过初始盒长）：存在 nonbonded cutoff/rlist 时下限为 2 × (max(cutoff, effective_rlist, rlist) + 0.01) + 10⁻⁶ nm；存在周期性盒子的成键拓扑时另有下限 2 × (max 拓扑最小镜像跨度, max bond r0) + 0.2 nm，防止键/角/二面角的最小镜像向量卷绕。具体数值随场景参数与拓扑变化；进入事件字段包括 min_box、floor_applied、already_at_floor、note 以及能量/维里/压力 after 字段：盒长已在安全下限时给出 mu=1.0、floor_applied=False、already_at_floor=True 的跳过说明，只有真正被钳制时才标 floor_applied=True。"
+        }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "path",
+        "label",
+        "unit",
+        "value"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "参数键名（覆盖时使用）。"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*$",
+          "description": "点分 JSON 路径（列表索引用整数），如 system.bonds.0.k、run.thermostat.target_temperature。"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "UI 显示名称（中文）。"
+        },
+        "unit": {
+          "type": "string",
+          "description": "单位文本（如 kJ/mol、nm、bar⁻¹）。"
+        },
+        "value": {
+          "type": "number",
+          "description": "当前默认值，必须等于配置中 path 处的值。"
+        },
+        "min": {
+          "type": "number",
+          "description": "可选最小值。"
+        },
+        "max": {
+          "type": "number",
+          "description": "可选最大值。"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "可选滑块步长。"
+        },
+        "description": {
+          "type": "string",
+          "description": "参数物理意义说明（中文）。"
+        }
+      }
+    },
+    "observable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "unit",
+        "group",
+        "color"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*$",
+          "description": "snapshot 中的数值路径，如 energy.terms.bond、energy.kinetic、temperature、pressure、structure.bond_0_1。"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "图例/统计卡名称（中文）。"
+        },
+        "unit": {
+          "type": "string",
+          "description": "单位文本。"
+        },
+        "group": {
+          "type": "string",
+          "enum": [
+            "energy",
+            "thermo",
+            "structure"
+          ],
+          "description": "图表分组，只能为 energy/thermo/structure；引擎 Scenario 解析与 registry.validate_content 均按此枚举校验，与前端按组渲染约定一致。"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "十六进制颜色（#RRGGBB）。"
+        }
+      }
+    },
+    "check": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "kind",
+            "max"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "const": "energy_drift_percent"
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0,
+              "description": "允许的最大归一化能量漂移百分比。漂移 = |E_final − E_initial| / energy_scale × 100，其中 energy_scale = max(|E_initial|, E_kin_initial, Σ|terms_initial|, 1.0)，由引擎计算并在 summary 中一并输出 energy_scale 与 ensemble；这样总能量接近零或为负时百分比不会失真。"
+            },
+            "description": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "kind",
+            "key"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "const": "observable_mean"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "description": "snapshot 观测量路径，如 temperature、structure.box_length。"
+            },
+            "min": {
+              "type": "number",
+              "description": "固定下限；至少给出 min 或 max 之一（不可与 reference_path/tolerance 混用）。"
+            },
+            "max": {
+              "type": "number",
+              "description": "固定上限。"
+            },
+            "tail_fraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "从样本序列末尾取多少比例求均值（0<值≤1，默认 1.0；如 0.5 表示后一半采样）。"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "kind",
+            "key",
+            "reference_path",
+            "tolerance"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "const": "observable_mean"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reference_path": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*$",
+              "description": "解析后的场景配置路径（如 run.thermostat.target_temperature），与 tolerance 成对出现。"
+            },
+            "tolerance": {
+              "type": "number",
+              "minimum": 0,
+              "description": "相对容差（分数，不是百分比）：通过条件为 |mean − reference| ≤ tolerance × |reference|。"
+            },
+            "tail_fraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "从样本序列末尾取多少比例求均值（0<值≤1，默认 1.0）。"
+            },
+            "description": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "description": "自检项：归一化能量漂移（energy_drift_percent）、固定区间 observable_mean（min/max）或自适应 observable_mean（reference_path+tolerance），均不可混用。"
+    }
+  },
+  "$comment": "运行时由 Engine Scenario/registry 额外校验跨字段约束：拓扑索引在原子范围内且互异；theta0∈[0,π]、chi0∈[−π,π]（弧度）；有盒子时 cutoff 与 rlist 均须满足 ≤ box/2−0.01；use_neighbor_list=true 时 cutoff 为正且 rlist 严格大于 cutoff（运行时也可按 cutoff+0.05 推导，但本契约要求显式给出）；ensemble 与 thermostat/barostat 一致（NVE 不允许非空 thermostat/barostat，NVT 须有 thermostat 且 barostat 为空，NPT 须两者齐全）；温控要求初始温度 >0 且 dt/tau < 1；参数 value 必须等于配置 path 当前值；observable_mean 检查不得混用 min/max 与 reference_path/tolerance，reference_path 必须解析为非零有限数值、tail_fraction ∈ (0,1]、tolerance ≥ 0；observable.group 限定为 energy/thermo/structure；lesson 的 sections 3–5、questions 2–4、concepts/tags 非空且不重复、subtitle 非空等规则由 registry.validate_content 与引擎校验共同保证。引擎不依赖 jsonschema 库；其余纯 JSON Schema 约束（required 字段、pattern、minLength、scenario concepts/tags 唯一性等）由 tests/test_content.py 用 Draft 2020-12 校验器检查。",
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "run"
+        ],
+        "properties": {
+          "run": {
+            "properties": {
+              "ensemble": {
+                "const": "NVE"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "run": {
+            "properties": {
+              "thermostat": {
+                "type": "null"
+              },
+              "barostat": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "run"
+        ],
+        "properties": {
+          "run": {
+            "properties": {
+              "ensemble": {
+                "const": "NVT"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "run": {
+            "required": [
+              "thermostat"
+            ],
+            "properties": {
+              "thermostat": {
+                "$ref": "#/$defs/thermostat"
+              },
+              "barostat": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "run"
+        ],
+        "properties": {
+          "run": {
+            "properties": {
+              "ensemble": {
+                "const": "NPT"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "run": {
+            "required": [
+              "thermostat",
+              "barostat"
+            ],
+            "properties": {
+              "thermostat": {
+                "$ref": "#/$defs/thermostat"
+              },
+              "barostat": {
+                "$ref": "#/$defs/barostat"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

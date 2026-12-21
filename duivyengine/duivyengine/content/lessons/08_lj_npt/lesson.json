@@ -1,0 +1,46 @@
+{
+  "id": "08_lj_npt",
+  "title": "LJ 流体 NPT：Berendsen 恒压器与盒子涨落",
+  "subtitle": "让盒子呼吸：维里压力、可压缩性与密度",
+  "category": "流体与系综",
+  "order": 90,
+  "summary": "同 125 个 Ar 原子体系，在 300 K 恒温下加入 Berendsen 恒压器（目标 1 bar、τ_P = 1.0 ps、β = 5×10⁻⁴ bar⁻¹）：初始近晶格构型弛豫使内部压力升至数百 bar，远高于目标压力，盒长 L 在 2 ps 内从 2.5 nm 膨胀到约 2.72 nm（+8.9%），压力回落到约 255 bar 但仍远未达到 1 bar——由此理解维里压力、压力-体积反馈与弱耦合恒压器的局限。",
+  "concepts": [
+    "NPT ensemble",
+    "Berendsen barostat",
+    "virial pressure",
+    "isothermal compressibility",
+    "box scaling"
+  ],
+  "tags": [
+    "NPT",
+    "LJ",
+    "barostat",
+    "Berendsen",
+    "Ar"
+  ],
+  "sections": [
+    {
+      "heading": "NPT 系综与维里压力",
+      "html": "<p>在等温等压（<strong>NPT 系综</strong>）中，粒子数 N、压力 P、温度 T 恒定，而体积 V（盒长 L）成为可以涨落的变量。这是生物体系模拟最常用的平衡阶段：先让溶剂和盒子在目标压力下弛豫到合理密度，再进行生产模拟。</p><p>压力由<strong>维里定理</strong>给出：<span class=\"formula\">P = (N k_B T + W/3) / V × 16.6054 bar</span>，其中 <code>V = L³</code>，<code>W = Σ_{i&lt;j} r_ij · F_ij</code> 为维里。第一项 <code>N k_B T/V</code> 是理想气体项（动能碰撞贡献），第二项 <code>W/(3V)</code> 是相互作用贡献：排斥力使维里为正、增大压力，吸引力使维里为负、减小压力。本场景初始近晶格构型中 LJ 吸引维里几乎抵消理想气体项，而结构弛豫后吸引与排斥的平衡发生显著变化——这会在下面“你应该看到什么”中产生重要后果。</p><p><strong>Berendsen 恒压器</strong>采用类似弱耦合的思路：每一步由当前压力 P 与目标压力 P_target 的偏差计算盒长缩放因子 <span class=\"formula\">μ = [1 − β (Δt / τ_P)(P_target − P)]^(1/3)</span>，然后以盒中心为原点缩放所有坐标 <span class=\"formula\">r → r_c + μ(r − r_c)</span>，并令 <code>L → μL</code>、<code>V → μ³V</code>。其中 <code>β</code> 是等温压缩率（bar⁻¹），<code>τ_P</code> 是压力耦合时间常数。每步 μ 被限幅在 ±1% 以内，防止压差过大时一步缩放爆炸。注意符号：当体系压力 P 高于目标 P_target 时，<code>P_target − P 小于 0</code>，括号内大于 1，μ 大于 1，盒子膨胀、压力下降；反之盒子收缩、压力上升。</p><p>由于盒子会变化，<strong>盒子边长 L 本身也是重要观测量</strong>；引擎在存在盒子时自动在 <code>structure</code> 中输出 <code>box_length</code>（nm），本场景将其列入热力学组，与压力一起观察。</p>"
+    },
+    {
+      "heading": "场景配置与参数",
+      "html": "<p>本场景继续使用 125 个 Ar 原子、相同初始构型（<code>L = 2.5 nm</code>、<code>seed = 42</code>、<code>σ = 0.34 nm</code>、<code>ε = 0.98 kJ/mol</code>），初始温度 300 K。运行设置为：<code>dt = 0.002 ps</code>、<code>steps = 1000</code>（2 ps）；每 10 步采样、每 50 步输出一帧；<code>nonbonded</code> 与 06/07 相同（cutoff 1.0625 nm、rlist 1.1125 nm、<code>neighbor_rebuild=20</code> 的固定调度，另有位移与盒长变化触发重建）。恒温与恒压配置为：</p><ul><li><code>thermostat</code>：<code>{\"target_temperature\": 300.0, \"tau\": 0.2}</code>；</li><li><code>barostat</code>：<code>{\"target_pressure\": 1.0, \"tau\": 1.0, \"beta\": 0.0005}</code>，即目标压力 1 bar、压力耦合时间 1.0 ps、等温压缩率 5×10⁻⁴ bar⁻¹。</li></ul><p>可调参数有五个：<code>target_temperature</code>（150–600 K）、<code>tau_T</code>（0.05–1.0 ps）、<code>target_pressure</code>（1–500 bar）、<code>tau_P</code>（0.5–5.0 ps）、<code>beta</code>（1×10⁻⁴–1×10⁻³ bar⁻¹）。相对于最初的范围，<code>beta</code> 上限收紧到 1×10⁻³ bar⁻¹、<code>tau_P</code> 下限收紧到 0.5 ps，使课堂允许范围内任意参数组合都不会把盒子在 1000 步内压到邻居列表安全边界以下；引擎另设盒长安全下限（约 2.245 nm，见后文），即便组合最激进也只会停在安全下限而不会崩溃。</p><p>初始压力与理想气体估算差别很大：默认 seed=42 从 300 K 的 Maxwell–Boltzmann 分布抽样得到初始瞬时温度约 <code>266 K</code>，此时理想项 <code>N k_B T/V ≈ 294 bar</code>，而近晶格构型的吸引维里项约 <code>−338 bar</code>，净压力约 <code>−43 bar</code>（若按 300 K 估算，理想项约 331 bar、净压约 −6 bar；初始瞬时压力对速度抽样与初始构型十分敏感）。更重要的是，近晶格初始构型并不是热力学平衡态：随着原子在热运动下弛豫，维里迅速变化，压力在 0.4 ps 左右升到 300 bar 以上（默认运行最大约 378 bar），随后才随盒子膨胀缓慢回落。邻表方面，默认 1000 步运行共产生 100 个 <code>neighbor_list</code> 事件（50 个 <code>schedule</code> + 50 个 <code>displacement</code>，平均约每 10 步一次，首次 displacement 在 step 14；盒长变化触发条件也启用，但默认膨胀速率下主要由位移触发补足；判定规则见 06 场景说明）。</p>"
+    },
+    {
+      "heading": "你应该看到什么",
+      "html": "<p>能量组展示 LJ 势能（绿）、动能（蓝）与总能量（石板灰）；热力学组展示温度（琥珀）、压力（蓝）与盒长 L（紫）。默认运行（seed=42）的实际现象如下：</p><ul><li><strong>温度趋向目标</strong>：初始瞬时温度约 266.3 K，0.4 ps 后接近 300 K，随后在约 290–313 K 之间涨落；全程温度均值 <code>296.0 K</code>、末值 <code>295.1 K</code>、后 50% 采样均值 <code>297.7 K</code>。自适应检查以 <code>run.thermostat.target_temperature = 300 K</code> 为参考、12% 相对容差，实测相对偏差约 0.76%，通过。</li><li><strong>压力先回升、后随膨胀下降</strong>：初始近晶格构型压力约 <code>−43.4 bar</code>；结构弛豫使压力迅速升到 300 bar 以上（最大约 <code>378.2 bar</code>），随后随盒子膨胀缓慢回落，末值约 <code>254.4 bar</code>，全程平均约 253.5 bar、后 50% 均值约 276.7 bar。压力涨落明显大于温度涨落，说明它强烈依赖瞬时维里与局域结构。</li><li><strong>盒长 L 单调膨胀</strong>：初始短暂微收缩到约 2.4988 nm 后，由于内部压力远高于目标 1 bar（<code>P_target − P &lt; 0</code>，μ 大于 1），盒子持续膨胀；2 ps 末 <code>L ≈ 2.7214 nm</code>，相对初始 2.5 nm 增大约 <code>+8.86%</code>，后 50% 采样均值约 2.6636 nm；密度从约 0.531 g/cm³ 降到约 0.411 g/cm³。压力曲线与 L 曲线反向联动：L 增大 → 密度降低 → 压力下降。</li><li><strong>远未达到 1 bar 平衡</strong>：即使盒长膨胀了 8.9%，末压仍约 254 bar（后段均值约 277 bar），远高于目标 1 bar。300 K 下该 LJ Ar 已远高于临界温度（约 154 K；实验 Ar 为 150.7 K），1 bar 平衡应是极低密度的气体，理想气体估算需要 L 约 17 nm；Berendsen 弱耦合（τ_P = 1 ps、β = 5×10⁻⁴ bar⁻¹）在 2 ps 内只能让盒子移动约 9%，远不足以达到 1 bar 平衡。因此本场景展示的是压力反馈方向与膨胀趋势，而不是达到 1 bar 的平衡态。</li><li><strong>通过目标压力观察压缩</strong>：把 <code>target_pressure</code> 提高到 300–500 bar（高于内部压力）时，<code>P_target − P &gt; 0</code>，μ 小于 1，每步盒子收缩、压力升高。实测默认其余参数下：400 bar 时 L 从 2.5 nm 收缩到约 <code>2.447 nm</code>（−2.1%）、末压约 302 bar、后段均值约 373 bar；500 bar 时 L 收缩到约 <code>2.389 nm</code>（−4.4%）、末压约 481 bar、后段均值约 411 bar。二者都通过自适应温度检查与盒长安全检查。</li><li><strong>参数边界组合也安全</strong>：最激进的压缩组合（<code>target_pressure=500、beta=0.001、tau_P=0.5</code>，其余默认）在 1000 步内 L 最低约 <code>2.283 nm</code>、末值 2.313 nm、末压约 583 bar，检查仍通过；若同时把 <code>target_temperature</code> 降到 150 K，盒长会触及引擎安全下限 <code>2.245 nm</code> 并停在那里，不崩溃且检查通过。膨胀方向的极端组合（<code>target_temperature=600 K、target_pressure=1 bar、beta=0.001、tau_P=0.5</code>）后段平均盒长约 <code>3.51 nm</code>，仍远低于盒长检查上限 5.0 nm。</li><li><strong>总能量不守恒</strong>：恒温器向初始偏冷的体系输入热量，恒压器随体积变化对体系做功；总能量从初始约 216.7 kJ/mol 上升到末值约 278.2 kJ/mol（LJ 势能从 −195.2 变到约 −178.3 kJ/mol），因此不能套用 NVE 能量漂移检查。</li></ul><p>为什么默认目标 1 bar 会得到“膨胀但仍远未平衡”的结果？在 300 K 下 Ar 已是超临界流体，1 bar 对应稀薄气体；但本场景初始密度较高（L=2.5 nm 对应约 0.53 g/cm³），热化后的内部压力约 250–300 bar。Berendsen 恒压器每步只按 <code>β(Δt/τ_P)(P_target−P)</code> 做很弱的体积修正，且 <code>β</code> 本身只有 5×10⁻⁴ bar⁻¹，因此 2 ps 内只能把盒长改变约 9%。这正是弱耦合恒压器 + 短时间演示的物理边界：默认场景用于观察反馈方向与定性趋势，生产模拟需要调到合适的目标压力/更大 β 或更长平衡时间，并检查压力与密度是否真正收敛。</p>"
+    },
+    {
+      "heading": "常见误区与边界",
+      "html": "<p>第一，<strong>压力不是理想气体公式，而且初始构型不是平衡态</strong>。初始近晶格快照在 266 K 下理想气体项约 294 bar，但吸引维里约 −338 bar，净压力约 −43 bar；随着结构弛豫，压力升至 300–380 bar（最大 378.2 bar），随后随膨胀回落到约 254 bar。维里压力对截断非常敏感：简单截断在 <code>r_c</code> 处截断吸引尾部，会使压力偏低；生产模拟需使用长程色散修正或更大的截断/切换函数。</p><p>第二，<strong>Berendsen 恒压器不产生严格 NPT 系综</strong>。它抑制盒长涨落、不能正确给出等温压缩率等涨落响应，且盒子整体缩放会引入非物理的动力学；生产模拟更常用 Parrinello–Rahman、Monte Carlo barostat 或 C-rescale（Bussi）等。本场景的 Berendsen 恒压器用于展示压力-体积反馈回路，简单直观。</p><p>第三，<strong>盒子缩放、PBC 与邻居列表安全下限</strong>：缩放坐标 <code>r → r_c + μ(r − r_c)</code> 保证粒子相对盒子中心同步缩放；盒子变化后最小镜像与邻居列表必须使用新盒长。最小镜像要求 <code>r_list ≤ L/2 − 0.01</code>；本场景 <code>r_list = 1.1125 nm</code>，因此安全的盒长下限是 <code>L ≥ 2 × (1.1125 + 0.01) = 2.245 nm</code>（仅看 cutoff 1.0625 nm 会得到 2.135 nm，但 rlist 约束更严格）。引擎在恒压步骤中计算 <code>safe_min_box = 2 × (max(cutoff, effective_rlist) + 0.01) + 10⁻⁶ ≈ 2.245001 nm</code>，每步对 μ 限幅并把盒长钳制在安全下限之上（不会把盒子压到门槛以下）；恒压事件会记录 <code>min_box</code>、<code>floor_applied</code>、<code>already_at_floor</code> 与 <code>note</code>，并始终包含缩放后的 <code>energy_after</code>、<code>virial_after</code>、<code>term_energies_after</code>、<code>pressure_after</code>；当盒长已经位于安全下限时，事件给出 <code>mu=1.0</code>、<code>floor_applied=False</code>、<code>already_at_floor=True</code> 的跳过说明，只有真正被钳制时才是 <code>floor_applied=True</code>。初始配置的 box/rlist 关系也会在加载时校验，若手动把 <code>r_list</code> 调得过大或把初始盒子设得过小，会得到带安全范围的友好错误而不是运行中途崩溃。本场景把允许范围收紧为 <code>beta ≤ 0.001</code>、<code>tau_P ≥ 0.5 ps</code>、<code>target_pressure ≤ 500 bar</code>；在这些范围的边界组合上，盒长要么保持在 2.28 nm 以上（如 500 bar、β=0.001、τ_P=0.5 时最低 2.283 nm），要么在更低温度下停在安全下限 2.245 nm——不必依赖“只会在极端组合才出问题”的假设。若把参数改到允许范围之外（例如 β=0.002、τ_P=0.2）或修改场景配置，引擎的安全下限/校验仍会保护，但盒长可能长时间贴在下限、物理结果不再有代表性。</p><p>第四，<strong>恒压器与恒温器必须一起理解</strong>：体积变化会改变势能，进而影响动能与温度；恒温器补偿这种耦合，使温度保持目标值。NPT 中压力与温度都是“受控变量”，能量与体积是“响应变量”；盒长 L 与密度 <code>ρ = NM/(N_A L³)</code> 是判断体系是否达到合理凝聚态的关键观测。</p><p>第五，<strong>自适应自检与小体系统计局限</strong>：本场景有两个自检：① 温度自适应用 <code>run.thermostat.target_temperature</code> 为参考，取后 50% 采样的温度均值、允许 12% 相对偏差，因此改变目标温度不会误报；② 盒长安全检查取后 50% 采样的 <code>structure.box_length</code> 均值，要求位于 [2.2, 5.0] nm 之间（下限低于 2.245 nm 安全边界留出余量，上限防止盒子失控膨胀）。没有设置固定压力阈值检查，因为压力均值强烈依赖目标温度/压力、截断与初始构型，固定区间反而容易误报。引擎的 <code>summary</code> 仍会输出 <code>energy_drift_percent</code>，但在 NPT 中它反映恒温/恒压交换与做功，只作为非守恒诊断，不作为守恒自检。125 个原子、1000 步（2 ps）只够看到局部调整与趋势，压力/盒长的统计平均远未收敛；不要把 2 ps 的平均压力或盒长当成热力学平衡结果。</p>"
+    }
+  ],
+  "questions": [
+    "初始近晶格构型下压力为何接近零甚至为负？请分别估算 300 K 下的理想气体项 Nk_BT/V 与吸引维里项 W/(3V)；为什么晶格弛豫后压力又会升至数百 bar？",
+    "根据 μ = [1 − β(Δt/τ_P)(P_target − P)]^(1/3)，当内部压力高于 target_pressure 时 μ 大于 1 还是小于 1？默认 target_pressure = 1 bar 时盒长为何膨胀？若提高到 400 bar 呢？",
+    "为什么 NPT 中总能量不守恒？恒温器与恒压器各自改变了体系的什么量？",
+    "若盒子在恒压模拟中不断缩小，为什么必须检查 cutoff 是否满足 r_cut ≤ L/2 − 0.01？"
+  ]
+}

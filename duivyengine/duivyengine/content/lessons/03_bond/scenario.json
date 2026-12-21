@@ -1,0 +1,149 @@
+{
+  "id": "03_bond",
+  "title": "键伸缩：谐振子与能量转换",
+  "summary": "C–O 键被拉长到 0.15 nm 后释放，在谐振势 U = ½k(r − r₀)² 下做简谐振动：观察势能与动能的周期性交换、振动周期 T = 2π√(μ/k) 以及小步长对高频振动的必要性。",
+  "category": "分子结构",
+  "concepts": [
+    "harmonic oscillator",
+    "bond stretching",
+    "reduced mass",
+    "velocity Verlet",
+    "energy exchange"
+  ],
+  "tags": [
+    "NVE",
+    "bond",
+    "harmonic",
+    "vibration"
+  ],
+  "difficulty": 2,
+  "order": 30,
+  "system": {
+    "box": null,
+    "atoms": [
+      {
+        "name": "C",
+        "mass": 12.0,
+        "charge": 0.0,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "O",
+        "mass": 16.0,
+        "charge": 0.0,
+        "position": [
+          0.15,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      }
+    ],
+    "bonds": [
+      {
+        "i": 0,
+        "j": 1,
+        "k": 300000.0,
+        "r0": 0.12
+      }
+    ],
+    "angles": [],
+    "dihedrals": [],
+    "impropers": []
+  },
+  "nonbonded": {
+    "lj": false,
+    "coulomb": false,
+    "cutoff": null,
+    "rlist": null,
+    "neighbor_rebuild": 1,
+    "use_neighbor_list": false
+  },
+  "run": {
+    "dt": 0.0002,
+    "steps": 2000,
+    "seed": 42,
+    "ensemble": "NVE",
+    "initial_temperature": null,
+    "sample_stride": 10,
+    "frame_stride": 20
+  },
+  "parameters": [
+    {
+      "key": "bond_k",
+      "path": "system.bonds.0.k",
+      "label": "键力常数 k",
+      "unit": "kJ/(mol·nm²)",
+      "value": 300000.0,
+      "min": 50000.0,
+      "max": 600000.0,
+      "step": 10000.0,
+      "description": "谐振势 U = ½k(r − r₀)² 的曲率；k 越大键越硬、角频率 ω = √(k/μ) 越高，初始拉伸相同的情况下初始势能也越大。"
+    },
+    {
+      "key": "bond_r0",
+      "path": "system.bonds.0.r0",
+      "label": "平衡键长 r₀",
+      "unit": "nm",
+      "value": 0.12,
+      "min": 0.08,
+      "max": 0.18,
+      "step": 0.005,
+      "description": "势能最低点对应的平衡键长；初始键长固定为 0.15 nm，因此 r₀ 越小初始拉伸量 Δr = 0.15 − r₀ 与初始势能越大。"
+    }
+  ],
+  "observables": [
+    {
+      "key": "energy.terms.bond",
+      "label": "键势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#0f766e"
+    },
+    {
+      "key": "energy.kinetic",
+      "label": "动能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#2563eb"
+    },
+    {
+      "key": "energy.total",
+      "label": "总能量",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#334155"
+    },
+    {
+      "key": "structure.bond_0_1",
+      "label": "键长 r",
+      "unit": "nm",
+      "group": "structure",
+      "color": "#7c3aed"
+    }
+  ],
+  "checks": [
+    {
+      "label": "谐振子 NVE 能量守恒",
+      "kind": "energy_drift_percent",
+      "max": 1.0
+    }
+  ]
+}

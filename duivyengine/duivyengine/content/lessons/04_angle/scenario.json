@@ -1,0 +1,190 @@
+{
+  "id": "04_angle",
+  "title": "键角弯曲：SPC/E 水分子的键与角",
+  "summary": "以 SPC/E 几何构建 H₂O（O–H = 0.1 nm、∠HOH = 109.47°），给两个 H 原子反向初速度激发振动：观察高刚度 O–H 伸缩与较软 H–O–H 弯曲之间的频率分离，以及弹性势能向动能的转换。",
+  "category": "分子结构",
+  "concepts": [
+    "bond angle",
+    "angle bending",
+    "SPC/E water",
+    "harmonic potential",
+    "normal modes"
+  ],
+  "tags": [
+    "NVE",
+    "angle",
+    "SPC/E",
+    "water"
+  ],
+  "difficulty": 2,
+  "order": 40,
+  "system": {
+    "box": null,
+    "atoms": [
+      {
+        "name": "OW",
+        "mass": 16.0,
+        "charge": 0.0,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "HW1",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          0.081649043092,
+          0.057735896652,
+          0.0
+        ],
+        "velocity": [
+          0.5,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "HW2",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          -0.081649043092,
+          0.057735896652,
+          0.0
+        ],
+        "velocity": [
+          -0.5,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      }
+    ],
+    "bonds": [
+      {
+        "i": 0,
+        "j": 1,
+        "k": 380000.0,
+        "r0": 0.1
+      },
+      {
+        "i": 0,
+        "j": 2,
+        "k": 380000.0,
+        "r0": 0.1
+      }
+    ],
+    "angles": [
+      {
+        "i": 1,
+        "j": 0,
+        "k": 2,
+        "k_theta": 460.0,
+        "theta0": 1.910611932158
+      }
+    ],
+    "dihedrals": [],
+    "impropers": []
+  },
+  "nonbonded": {
+    "lj": false,
+    "coulomb": false,
+    "cutoff": null,
+    "rlist": null,
+    "neighbor_rebuild": 1,
+    "use_neighbor_list": false
+  },
+  "run": {
+    "dt": 0.0002,
+    "steps": 3000,
+    "seed": 42,
+    "ensemble": "NVE",
+    "initial_temperature": null,
+    "sample_stride": 20,
+    "frame_stride": 40
+  },
+  "parameters": [
+    {
+      "key": "k_theta",
+      "path": "system.angles.0.k_theta",
+      "label": "键角力常数 k_θ",
+      "unit": "kJ/(mol·rad²)",
+      "value": 460.0,
+      "min": 50.0,
+      "max": 1000.0,
+      "step": 10.0,
+      "description": "弯曲势 U = ½k_θ(θ − θ₀)² 的曲率；k_θ 越小键角越软、弯曲振幅越大、弯曲振动频率越低。"
+    }
+  ],
+  "observables": [
+    {
+      "key": "energy.terms.bond",
+      "label": "键伸缩势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#0f766e"
+    },
+    {
+      "key": "energy.terms.angle",
+      "label": "键角弯曲势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#d97706"
+    },
+    {
+      "key": "energy.kinetic",
+      "label": "动能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#2563eb"
+    },
+    {
+      "key": "energy.total",
+      "label": "总能量",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#334155"
+    },
+    {
+      "key": "structure.angle_1_0_2",
+      "label": "键角 ∠H–O–H",
+      "unit": "deg",
+      "group": "structure",
+      "color": "#7c3aed"
+    },
+    {
+      "key": "structure.bond_0_1",
+      "label": "O–H1 键长",
+      "unit": "nm",
+      "group": "structure",
+      "color": "#0284c7"
+    },
+    {
+      "key": "structure.bond_0_2",
+      "label": "O–H2 键长",
+      "unit": "nm",
+      "group": "structure",
+      "color": "#14b8a6"
+    }
+  ],
+  "checks": [
+    {
+      "label": "水分子 NVE 能量守恒",
+      "kind": "energy_drift_percent",
+      "max": 1.0
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "06_lj_nve",
+  "title": "LJ 流体 NVE：周期性边界、截断与邻居列表",
+  "subtitle": "从最小体系走向体相：工程妥协如何保持物理正确",
+  "category": "流体与系综",
+  "order": 70,
+  "summary": "125 个 Ar 原子在 L = 2.5 nm 立方盒中按 5×5×5 微扰晶格排列，以 300 K Maxwell–Boltzmann 初速度启动 NVE 模拟：观察 PBC 最小镜像、截断半径、Verlet 邻居列表与 Velocity Verlet 如何共同实现能量守恒的体相流体。",
+  "concepts": [
+    "periodic boundary conditions",
+    "minimum image convention",
+    "cutoff",
+    "Verlet neighbor list",
+    "NVE ensemble",
+    "Lennard-Jones fluid"
+  ],
+  "tags": [
+    "NVE",
+    "LJ",
+    "PBC",
+    "neighbor list",
+    "Ar"
+  ],
+  "sections": [
+    {
+      "heading": "为什么要 PBC、截断与邻居列表",
+      "html": "<p>真实液体或生物体系包含海量分子，不可能把整杯水都放进模拟盒子。分子动力学用<strong>周期性边界条件（PBC）</strong>解决这个矛盾：把 N 个粒子放进边长为 L 的立方盒，当粒子从一侧离开时，从相对的另一侧以相同速度重新进入，等效于把盒子在三维空间无限复制。于是每个粒子会与邻居的“镜像”发生作用。为了避免同一对粒子因多个镜像而重复计算，必须使用<strong>最小镜像约定</strong>：<span class=\"formula\">Δr = r_i − r_j − L · round((r_i − r_j)/L)</span>，即只取最近的那个镜像距离。</p><p>即使有 PBC，若每一步都计算所有非键对，复杂度仍是 O(N²)。LJ 相互作用随距离按 <code>r⁻⁶</code> 衰减，在 1 nm 以外已很微弱，因此工程上引入两道近似：</p><ul><li><strong>截断半径 cutoff</strong>：只计算 <code>r ≤ r_c</code> 的 LJ 对。本场景 <code>r_c = 0.85 × L/2 = 1.0625 nm</code>，小于安全上限 <code>L/2 − 0.01 = 1.24 nm</code>，避免最小镜像与多个镜像冲突。</li><li><strong>Verlet 邻居列表</strong>：每隔 <code>neighbor_rebuild = 20</code> 步，把所有距离小于 <code>r_list = r_c + 0.05 = 1.1125 nm</code> 的原子对存入列表；中间步骤只遍历这个列表，并跳过距离超过 <code>r_c</code> 的对。r_list 比 r_c 多出的 0.05 nm 称为“skin”，它保证两次重建之间即使原子运动，也不会漏掉进入截断范围的对；除了固定调度，每个漂移后阶段（<code>post_drift</code>）还会检查自上次重建以来的单原子最大位移，若超过 <code>r_c</code> 与 <code>r_list</code> 形成的 <code>skin/2 = 0.025 nm</code> 就提前重建。</li></ul><p>本场景是 125 个 Ar 原子，<code>L = 2.5 nm</code>，初始位置放在 5×5×5 简单立方网格（间距 0.5 nm）上，再用 <code>np.random.default_rng(42)</code> 给每个坐标加 ±0.15×0.5 = ±0.075 nm 的均匀微扰，避免完美晶格的对称性；这些坐标被显式写入 <code>scenario.json</code>，保证任何机器上复现同一初始构型。Ar 的 LJ 参数为 <code>σ = 0.34 nm、ε = 0.98 kJ/mol、m = 39.95 g/mol</code>，电荷为 0（本场景关闭 Coulomb 项）。</p>"
+    },
+    {
+      "heading": "NVE 积分、温度、压力与速度初始化",
+      "html": "<p><strong>NVE 系综</strong>指粒子数 N、体积 V、总能量 E 守恒。积分器采用 Velocity Verlet：先做半步速度更新、再按速度漂移坐标、重新计算力、最后再半步更新速度。相邻两步之间的力只算一次，既省计算又保持时间反演对称与良好的长期能量守恒。</p><p>初始速度不是直接写成“300 K 的某个速度”，而是用 <code>seed = 42</code> 从 Maxwell–Boltzmann 分布抽样：每个分量 <span class=\"formula\">v_{i,d} ∼ N(0, √(k_B T / m_i))</span>，随后减去质心速度使总动量为零（零质心速度约定）。由此得到瞬时动能与温度：<span class=\"formula\">E_kin = ½ Σ_i m_i |v_i|²</span>，<span class=\"formula\">T = 2 E_kin / [(3N − 3) k_B]</span>。分母 <code>3N − 3</code> 对应移除 3 个整体平动自由度后的内部自由度；对 N=125，共 372 个自由度。注意：由于是随机抽样，<strong>初始瞬时温度不会恰好等于 300.0 K</strong>，其自然涨落约为 <code>√(2/(3N−3)) ≈ 7%</code>，即 ±20 K 量级；而且 NVE 中总能量固定，温度会随势能与动能的交换围绕平衡值继续涨落。</p><p>压力由维里定理计算：<span class=\"formula\">P = (N k_B T + W/3) / V × 16.6054 bar</span>，其中 <code>W = Σ_{i&lt;j} r_ij · F_ij</code> 是维里，<code>V = L³</code>，<code>16.6054</code> 是 <code>kJ/(mol·nm³)</code> 到 bar 的换算因子。注意维里中的 <code>W/3</code> 是相互作用贡献：排斥力使 W 为正、吸引使 W 为负；在本场景密度（约 0.53 g/cm³，约 8 atoms/nm³）下，初始近晶格构型的吸引维里几乎抵消理想气体项。默认 <code>seed = 42</code> 从 300 K 的 Maxwell–Boltzmann 分布抽样得到初始瞬时温度约 <code>266 K</code>，因此初始压力约为 <code>−43 bar</code>；随着晶格在热运动下弛豫，维里迅速变化，压力升到 200–400 bar 区间（默认运行平均约 281 bar）。所以不要用理想气体公式或初始构型来估算平衡压力，也不要把短暂的负压当成程序错误。</p><p>运行参数为 <code>dt = 0.002 ps</code>（2 fs）、<code>steps = 1000</code>（总时长 2 ps），每 10 步采样、每 50 步输出一帧；唯一可调参数 <code>init_temperature</code> 修改 <code>run.initial_temperature</code>（100–600 K）。</p>"
+    },
+    {
+      "heading": "你应该看到什么",
+      "html": "<p>能量组有三条曲线：LJ 势能（常春藤绿）、动能（蓝）、总能量（石板灰）；热力学组是温度（琥珀）与压力（蓝）。预期现象如下：</p><ul><li><strong>总能量近似守恒</strong>：初始 LJ 势能约 <code>−195.2 kJ/mol</code>，初始动能约 <code>411.9 kJ/mol</code>（由 seed=42 抽样得到初始瞬时温度约 266 K），总能量约 <code>216.7 kJ/mol</code>；此后势能与动能此消彼长，总能量保持水平。默认运行按引擎的 <code>energy_scale</code> 归一化后相对漂移约 <strong>0.33%</strong>（<code>energy_scale = max(|E_initial|, E_kin_initial, Σ|terms_initial|, 1.0) = 411.9 kJ/mol</code>），通过 &lt;1% 自检阈值；漂移主要来自简单截断处的势能跳变与 2 fs 有限步长。</li><li><strong>为什么漂移要按能量尺度归一化</strong>：不同初温下总能量可能接近零甚至为负。实测允许范围 100–600 K 内：100 K 时初始总能量约 <code>−57.9 kJ/mol</code>、<code>energy_scale = 195.2 kJ/mol</code>、漂移 0.65%；150 K 时总能量约 +10.8 kJ/mol、尺度 206 kJ/mol、漂移 0.62%；300 K 时漂移 0.33%；450 K 时 0.21%；600 K 时 0.17%——五种初温均通过 &lt;1% 检查。若错误地只用 <code>|E_initial|</code> 作分母，100 K 的负总能量会把漂移放大到 2.2% 左右而造成误报。</li><li><strong>温度涨落</strong>：默认运行温度在约 <code>250–296 K</code> 之间波动，平均约 <code>277 K</code>（初始 266 K，随结构弛豫势能释放、动能略升）。这是 125 原子有限体系 NVE 的正常涨落，不是控温失败（本场景没有恒温器）；初始抽到的 266 K 比目标 300 K 低约 1.5σ，也是有限体系的抽样涨落。</li><li><strong>压力涨落</strong>：初始近晶格构型压力约 <code>−43 bar</code>，弛豫后迅速升至数百 bar；默认运行压力在约 <code>−44 bar</code> 到 <code>414 bar</code> 之间大幅波动，平均约 <code>281 bar</code>，末值约 290 bar。负压出现在初始构型，反映近晶格排列下吸引维里占优；弛豫后的正压才更接近该密度下流体的压力。</li><li><strong>邻居列表重建</strong>：白盒阶段事件中，默认 1000 步运行共出现 <strong>100 个 <code>neighbor_list</code> 事件</strong>（平均约每 10 步一次），而不是只在每 20 步出现一次：其中 50 个是固定调度 <code>schedule</code>（step 1, 21, 41, …, <code>phase=start</code>），50 个是位移触发 <code>displacement</code>（step 14, 34, 54, …, <code>phase=post_drift</code>）。每个事件报告 <code>pairs</code> 数目（rlist = 1.1125 nm 内约两千余对，其中进入 cutoff 1.0625 nm 实际求和的约两千余对）以及 <code>mode</code>、<code>phase</code>、<code>reason</code> 字段。没有 <code>neighbor_list</code> 事件的其他步仍会执行力计算、积分与采样等阶段，并非只做力计算与积分。</li><li><strong>三维轨迹</strong>：125 个 Ar 原子在盒内运动，部分原子跨越边界时由 PBC 重新进入；初始位置接近规则网格，早期会看到晶格振动与结构弛豫，随后热运动逐渐模糊有序结构。</li></ul><p>把 <code>init_temperature</code> 调高到 450 K：初始动能增大、总能量提高、压力升高（<code>N k_B T</code> 项增大），温度仍围绕初温涨落；但 NVE 总能量守恒这一性质不变，归一化漂移更小（约 0.21%）。若把初温调低到 150 K 或 100 K，动能降低，总能量可能接近零或为负，压力更容易出现负值，LJ 吸引导致的局域结构更明显——注意 300 K 已远高于该 LJ 参数的临界温度（约 <code>1.31 ε/k_B ≈ 154 K</code>，与实验 Ar 的 150.7 K 接近），而 150 K 正好位于临界区附近，100 K 则低于临界温度、接近液态/两相区。</p>"
+    },
+    {
+      "heading": "常见误区与边界",
+      "html": "<p>第一，<strong>PBC 与截断都是工程妥协</strong>。“无限周期镜像”会引入有限尺寸效应：盒子太小或截断太短时，一个粒子会同时与同一邻居的多个镜像作用，或忽略长程吸引；本场景取 <code>r_c = 0.85 L/2</code> 正是为了留出安全余量。生产模拟还会考虑长程色散修正、截断切换函数（switch/shift）以及更大的体系与更长的截断。</p><p>第二，<strong>简单截断会让势能在 r_c 处不连续</strong>：当一对原子恰好跨过截断半径时，LJ 势能会在 0 与 <code>U_LJ(r_c)</code> 之间跳变，力也在截断处截断。若 r_c 较小或温度较高，这会表现为能量漂移和压力偏差；本引擎按契约使用简单截断，便于教学展示这一妥协。实际 GROMACS/AMBER 等软件默认使用 shift/force-switch 或解析长程修正来缓解。</p><p>第三，<strong>邻居列表参数有硬约束</strong>：<code>r_list</code> 必须严格大于 <code>r_c</code>（否则 skin 层无法容纳原子在两次重建间的位移，会漏掉对）；<code>r_c</code> 与 <code>r_list</code> 都必须满足最小镜像安全约束 <code>≤ L/2 − 0.01</code>（否则会与多个镜像冲突）；<code>neighbor_rebuild</code> 过大会增加漏对风险，过小则频繁重建、浪费算力。本场景固定调度 <code>neighbor_rebuild = 20</code> 步（最大间隔 20 步），<code>skin = r_list − r_c = 0.05 nm</code>，位移阈值为 <code>skin/2 = 0.025 nm</code>；每个漂移后阶段都会检查单原子最大位移，300 K 的 Ar 原子约 13 步即达到该阈值，因此默认 06 在 1000 步内共产生 100 次 <code>neighbor_list</code> 事件（50 次 schedule + 50 次 displacement），实际平均约每 10 步一次；NPT 场景还另有盒长变化触发条件（<code>|L/L_ref − 1| × r_list &gt; skin/2</code>，即相对盒长变化约 2.25%）。<code>neighbor_rebuild</code> 只控制固定调度的最长间隔，不能理解为“每 20 步才重建一次”。</p><p>第四，<strong>NVE 温度为什么会涨落</strong>：NVE 固定的是总能量而不是温度；温度只是动能的统计量，势能与动能不断交换，温度自然涨落。若希望温度保持恒定，需要 NVT 系综（下一课）；若希望压力保持恒定，需要 NPT 系综（再下一课）。另外，能量漂移百分比的分母不是简单的 <code>|E_initial|</code>，而是引擎按 <code>energy_scale = max(|E_initial|, E_kin_initial, Σ|terms_initial|, 1.0)</code> 归一化，避免总能量接近零或为负时百分比被放大；默认 300 K 与整个允许初温范围 100–600 K 的归一化漂移都低于 1%。</p><p>第五，<strong>有限尺寸与初始构型</strong>：125 个原子足以让课堂演示看到体相流体的基本行为，但其温度、压力涨落比宏观体系大得多；初始微扰晶格仍然比较有序，2 ps 内不会完全“熔化”为各向同性液体，因此不要过度解读短轨迹的统计平均值。自检中的能量漂移阈值（1%）检查的是数值积分稳定性，而不是物理平衡收敛。</p>"
+    }
+  ],
+  "questions": [
+    "为什么初始温度由 Maxwell–Boltzmann 分布抽样得到，而不是直接把动能设成 NVE 的温度？抽样后的瞬时温度为什么不等于 300 K？",
+    "若把 cutoff 设为 1.3 nm（大于 L/2 = 1.25 nm）会发生什么？为什么邻居列表要求 r_list 大于 r_c？",
+    "如果去掉 PBC，只保留 125 个原子在盒子中，哪些物理量（能量、压力、密度、扩散）会明显不同？",
+    "总能量守恒与温度守恒有什么区别？为什么 NVE 中温度会涨落，而能量守恒检查只检查总能量？"
+  ]
+}

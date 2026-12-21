@@ -1,7 +1,7 @@
 # DuIvyEngine 设计文档：教学原生 MD 引擎与内容驱动的演示平台
 
-> 版本：v0.1（草案，2026-12-21）  
-> 状态：待审阅  
+> 版本：v0.1（已实现，2026-12-21）
+> 状态：v0.1 已交付；实际落地与设计草案的差异见 §13
 > 来源：合并原 `TODO.md`、项目 [issue #1](https://github.com/CharlesHahn/pyMDmini/issues/1) 的构想，以及 2026-12 后续架构讨论。`TODO.md` 内容已并入本文。
 
 ---
@@ -244,14 +244,14 @@ x: time
 | 层 | 推荐技术 | 说明 |
 |---|---|---|
 | 引擎核心 | Python 3.10+、NumPy | 纯 Python + NumPy，核心零其他科学计算依赖；单一发行包 `duivyengine`（DuIvyEngine）同时包含 engine、web（backend + frontend）、content、schema，重依赖放可选 extras |
-| 共享契约 | JSON Schema（唯一规范） | 引擎能力/事件、Web Block、Content Package 三份 schema；Python 用 `jsonschema`/Pydantic 校验，前端用 Ajv + 自动生成 TS 类型 |
-| Web 后端 | FastAPI + Uvicorn + WebSocket/SSE | 与引擎同语言；模拟运行放在独立 Worker 进程（`multiprocessing` spawn/子进程）隔离阻塞与崩溃 |
-| Web 前端 | 原生 HTML / CSS / JavaScript ES Modules | 无 Node 构建步骤、无 `src/`/`dist/`；前端源码与静态资源直接随 Python 包分发、由后端静态服务；通用 Block 渲染架构 |
-| 3D 引擎 | Mol*（静态资源随包） | 结构/轨迹、盒子、选择/高亮、表示样式；实时帧更新方式在 Phase 1 做技术验证 |
-| 实时图表 | ECharts（可替换为 uPlot） | 美观交互强；高频流瓶颈时可换轻量 uPlot，Block 契约不变 |
-| 内容渲染 | Markdown + 自定义 directive + KaTeX | 解析为 Content AST；块类型注册到 Block registry；公式用 KaTeX |
-| 内容工具链 | Python 包内模块/CLI + 浏览器端渲染 | `validate / preview / build --static` 由包内提供；前端消费结构化内容 JSON，避免双解析实现 |
-| 测试 | pytest + 可选 Playwright | 引擎数值验证 + 契约校验 + 前端/端到端测试 |
+| 共享契约 | JSON Schema + 运行时校验 | 实际交付 `scenario.schema.json` / `lesson.schema.json` + Python 手工校验（无额外 schema 依赖）；内容与接口契约见 `docs/IMPLEMENTATION.md` |
+| Web 后端 | FastAPI + Uvicorn + Jinja2 + REST 游标轮询 | 会话在后台线程中运行（Condition 控制暂停/单步/归零），避免进程序列化与平台复杂度；阻塞端点放入线程池 |
+| Web 前端 | Jinja2 模板 + 原生 HTML / CSS / ES Modules | 无 Node 构建步骤、无 `src/`/`dist/`；模板与静态资源直接随 Python 包分发、由后端静态服务 |
+| 3D 引擎 | Mol*（静态资源随包） | 单实例加载单帧 PDB，帧更新保持相机，周期盒子通过取消隐藏 `model-unitcell-3d` 显示；Mol* 自带控件条隐藏 |
+| 实时图表 | 自研 Canvas2D 图表 | 无第三方图表库/CDN；高 DPI、多序列、悬停读数、图例开关、实时追加与回放光标 |
+| 内容渲染 | JSON 课程/场景 + HTML 叙事片段 | `content/lessons/<id>/{scenario,lesson}.json`；lesson 的 sections 为受信 HTML 片段（外部内容需自行保证可信） |
+| 内容工具链 | Python 包内 registry + `die validate` | 内置/外部内容校验、场景发现与元数据输出由包内提供 |
+| 测试 | pytest + Edge 无头实机验收 | 引擎数值/安全/内容/API/CLI 测试 157 项；Mol*/交互/主题/响应式用 Windows Edge 实机验证 |
 | 工程工具 | `ruff`、GitHub Actions | 纯 Python 打包/环境（uv 或 pip）；无 Node 构建链；离线课堂需全部静态资源本地打包 |
 
 ### 6.2 Engine 技术架构
@@ -282,29 +282,26 @@ engine/
 
 ### 6.3 契约层（duivyengine/schema）
 
-- `EngineCapability.schema.json`：能力、参数、预设、公式与元数据；
-- `EngineEvent.schema.json`：阶段事件、观测字段、单位、采样策略；
-- `WebBlock.schema.json`：通用块配置；
-- `ContentPackage.schema.json`：课程包结构、块序列、场景绑定、版本要求。
+- `scenario.schema.json`：体系/拓扑/势能/系综/参数/观测量/检查项；
+- `lesson.schema.json`：课程叙事、思考题、分类与顺序。
 
-落地方式：JSON Schema 为唯一规范；Python 侧以 `jsonschema`（Web 层可用 Pydantic）校验；前端按 schema 做轻量校验；schema 带版本号，内容包通过 `requires` 声明依赖。
+落地方式：v0.1 采用"JSON Schema 文档 + 引擎运行时校验"双保险（`scenario.py` 校验类型/索引/参数/系综一致性/盒长与邻居安全等；schema 供外部工具与阅读）；后续迭代可再扩展能力/事件/Block 级 schema。
 
 ### 6.4 Web 技术架构
 
 - **目录**：`web/backend/` 放 Python 后端（`duivyengine.web.backend`），`web/frontend/` 直接放浏览器可执行的静态前端源码与本地资源（HTML/CSS/ES Modules/vendor）；无 `src/`/`dist/`、无构建步骤，两者都位于包内并随 wheel 分发。
-- **后端**：FastAPI + Uvicorn；REST 提供能力/场景目录、内容包、静态资源与会话生命周期；WebSocket（或 SSE + POST 控制）传输双向控制消息与事件/观测/帧流。
-- **Worker 进程隔离**：从第一天就让模拟运行在独立进程，保证暂停/单步/取消/异常恢复与 UI 响应；会话状态机 `idle → running → paused → finished/error`。
+- **后端**：FastAPI + Uvicorn + Jinja2 服务端页面；REST 提供场景目录、会话生命周期、增量观测/日志拉取（`since_sample`/`since_log` 游标 + `epoch`）、帧与归档下载；安全层含 token/Host/Origin/CSRF/root 符号链接防护。
+- **Worker 线程**：v0.1 采用后台线程 + Condition 控制（暂停/单步/归零/停止），避免跨进程传递大对象与平台 spawn 差异；线程安全与泄漏通过会话上限、TTL、关闭端点与并发压测保障。状态机 `ready → running ↔ paused → finished/error/cancelled`。
 - **帧/数据序列化**：初期用文本帧（PDB/mmCIF 或紧凑 JSON）满足 125 原子级实时演示；后续按需切换 MessagePack/二进制数组，不改变上层接口。
 - **存储**：本地课堂单用户为主，无需数据库；内存会话 + 文件系统内容包即可（需要持久化时再加 SQLite）。
-- **前端**：原生 HTML/CSS/JavaScript ES Modules（无构建步骤）；Mol* 做 3D 视图；ECharts（或 uPlot）做实时图表；KaTeX 渲染公式；CSS Custom Properties 做主题；按 schema 校验内容/块配置；通用组件按内容 JSON/AST 渲染。
+- **前端**：Jinja2 模板 + 原生 HTML/CSS/JavaScript ES Modules（无构建步骤）；Mol* 做 3D 视图；自研 Canvas2D 做实时图表；CSS Custom Properties 做浅/深主题；外部 run.json 数据一律白名单/DOM textContent 渲染；支持结果回放、bfcache 恢复与内存上限控制。
 - **内容扩展**：内容包可携带轻量前端 ES module 注册自定义 Block；核心 Block 保持通用。
 
 ### 6.5 内容工具链
 
-- 内容包：`content/lessons/<id>/lesson.md + assets/ + 可选 plugin/`；
-- 解析/校验/静态导出入口在包内 Python 模块与 CLI；前端消费结构化内容 JSON/AST，不在浏览器重复实现解析规则；
-- 检查内容引用的能力/场景/块是否存在、字段与单位是否匹配，并定位到文件/行；
-- 同一内容 AST 支持交互式 Web、静态文档、幻灯片与离线回放导出。
+- 内容：`content/lessons/<id>/scenario.json + lesson.json`，以及 `content/{templates,themes,assets}/` 预留目录；
+- 校验入口为 `die validate`（`engine.registry.validate_content`），检查字段、索引、参数路径/范围、观测量/检查项引用与 HTML 安全；
+- 前端消费结构化 JSON 渲染课程叙事、参数控件、实时曲线与 3D 视图；无独立内容 AST 层。
 
 ### 6.6 工程、测试与部署
 
@@ -415,9 +412,9 @@ my_MD_engine/                      # 仓库根
     │   ├── web/
     │   │   ├── __init__.py
     │   │   ├── backend/           # server.py / session.py / worker.py / content_loader.py
-    │   │   └── frontend/          # index.html / app.js / style.css / vendor/（静态资源，无 src/dist）
+    │   │   └── frontend/          # templates/ + static/（ES Modules、自研图表、vendor Mol*；无 src/dist）
     │   ├── content/               # 唯一 content 目录：lessons/ templates/ themes/ assets/
-    │   └── schema/                # 唯一契约目录：三份 JSON Schema
+    │   └── schema/                # scenario.schema.json / lesson.schema.json
     ├── tests/
     ├── docs/                      # 设计与过程文档（DESIGN.md、ADR、路线图、历史归档）
     ├── docs_zh/                   # 中文用户文档
@@ -441,15 +438,15 @@ my_MD_engine/                      # 仓库根
 
 ---
 
-## 11. 待决事项（Phase 0 需拍板）
+## 11. 待决事项（v0.1 落地结论）
 
-1. 目录布局已确认（见 §9）；旧 `pymdmini/` 已归档为 `courseware/legacy_pymdmini/`，新包不保留旧路径兼容层。
-2. Web 技术选型：已确定 Web 静态资源直接随包分发（无 Node 构建链），保留 FastAPI + WebSocket/SSE、原生 HTML/CSS/ES Modules、Mol* 与图表库的具体实现选型待验证。
-3. 内容格式最终语法（Markdown + front-matter + 块指令 / YAML manifest / 其他）与主题/模板机制。
-4. 势能接口与经典力场预设范围（最小可教学集合）；1-4 等规则策略。
-5. ML 势能首个参考 adapter 选型、依赖隔离与硬件要求。
-6. 产物策略（PDB/CSV/MP4/图片提交仓库 vs 工具重建/Release/本地生成）。
-7. 多语言/不同基础学生的分层内容策略与无障碍要求。
+1. 目录布局已确认并实现（见 §9）；旧 `pymdmini/` 已归档为 `courseware/legacy_pymdmini/`，新包不保留旧路径兼容层。
+2. Web 选型已落地：FastAPI + Uvicorn + Jinja2 模板 + 原生 HTML/CSS/ES Modules + 本地 Mol* + 自研 Canvas 图表 + REST 游标轮询；无 Node 构建链。CLI 主命令 `die`（品牌范式，默认安装含 Web 依赖）。
+3. 内容格式：JSON 课程/场景 + HTML 叙事片段（见 §6.5）；`die validate` 校验。
+4. 经典势能覆盖最小教学集合（LJ、Coulomb、bond、angle、proper/improper dihedral、External potential 适配器）；非键对默认排除 1-2/1-3/1-4。
+5. ML 势能：保留 `ExternalPotentialTerm` 统一接口；首个参考 adapter 与重依赖隔离留在后续版本。
+6. 产物策略：运行归档（run.json/trajectory.pdb/observables.json/run.log）由 `die run`/Web 生成，不提交生成物；教学材料保持 courseware。
+7. 多语言与无障碍：界面中文为主，代码/技术标识英文；提供 docs_zh/docs_en；无障碍基础（对比度、焦点管理、aria-live 控制、键盘可用）已实现，后续可扩展英文界面。
 
 ---
 
@@ -465,3 +462,33 @@ my_MD_engine/                      # 仓库根
 | Issue #1 | 兼容机器学习势能 | §3.3、Phase 2 接口、Phase 5 |
 | Issue #1 | 与 DuIvy 生态 / DuIvyTools / DIP / 内容平台同向 | Phase 5、§12 |
 | 后续讨论 | 教学内容与引擎/Web 完全解耦、仅用模板组织 | §2、§5 |
+
+---
+
+## 13. v0.1 实现落地与设计差异说明（2026-12-21）
+
+### 13.1 已交付范围
+
+- **引擎**：`core / geometry / potentials / ensembles / observables / pipeline / scenario / registry` 完整实现；Velocity Verlet、NVE/NVT/NPT（Berendsen）、PBC/非键全对或 Verlet 邻居表、能量分项/维里/温度/压力/结构观测量、白盒阶段事件、快照/恢复、自适应自检与运行归档。
+- **CLI `die`**：`--version / list / info / run / validate / web`；成功/失败路径、进度、summary/checks、默认输出目录与 `--set/--steps/--seed/--dt/--content` 覆盖；`die web` 端口顺延、非回环 token、浏览器就绪后打开。
+- **Web**：课程总览、课程实验台、结果回放、错误页；Mol* 3D（原子/键/周期盒子、帧更新保持相机、重置视角、WebGL 失败重试）；自研 Canvas 实时曲线（能量/热力学/结构多组、图例开关、悬停读数、回放光标）；参数滑块、运行控制、白盒阶段透视、日志、下载；浅/深主题与响应式。
+- **内容**：10 个内置课程覆盖旧 pymdmini 的 1–8 与真空水场景，并配套 20 份 JSON、schema 与完整中文叙事/思考题；`09_water_vacuum` 按早期团聚与表面效应如实命名与说明。
+- **安全与健壮性**：token/cookie 鉴权、Host 严格解析、Origin/Sec-Fetch-Site + JSON Content-Type CSRF 防护、`--root` 目录约束与符号链接拒绝、run_id/下载白名单、畸形外部归档清洗、会话上限/TTL/关闭端点、步数/时间步/帧数上限、严格 JSON 与有限性检查、外部数据 XSS 防护。
+- **测试**：`pytest` 157 项（engine 87 / content 20 / web+cli 50）；Windows Edge 实机验收首页/10 课程页/结果页/主题/回放/手机窄屏/Mol* 3D 与周期盒子。
+
+### 13.2 与设计草案的有意差异
+
+| 设计草案 | 实际实现 | 原因 |
+|---|---|---|
+| WebSocket/SSE 双向流 | REST 控制 + 游标轮询（~120 ms）+ 帧懒加载 | 低复杂度、可断线恢复、易测试；教学规模下延迟足够（实机运行中 125 原子 1000 步约 1 s，界面可捕获中段进度与实时图表） |
+| 独立 Worker 进程 | 后台线程 + Condition 控制 | 避免跨进程序列化/平台 spawn 差异；配合会话上限/TTL/close 与并发压力测试保证安全与释放 |
+| ECharts/Plotly + KaTeX + Markdown AST | 自研 Canvas2D 图表 + JSON 课程与 HTML 叙事 | 零额外前端依赖/CDN，离线可靠，样式与品牌统一；课程文案完全可控 |
+| 三份能力/事件/Block JSON Schema | `scenario.schema.json` + `lesson.schema.json` + 运行时校验 | v0.1 聚焦引擎/内容契约；白盒事件结构与 API 字段在 `docs/IMPLEMENTATION.md` 固化 |
+| LJ 截断能量平移/切换 | 保留旧课件的未平移/未切换截断，显式文档化 | 保持与历史演示的能量账本与教学数值一致；通过 `energy_scale` 归一化与课程说明避免漂移误判 |
+
+### 13.3 已知边界与后续可扩展点
+
+- 力场仅覆盖最小教学集合；未实现约束（SHAKE/LINCS）、PME/长程静电、多原子类型力场文件解析；`ExternalPotentialTerm` 已预留 ML 势能接入接口。
+- 邻居表/非键对为 O(N²) 级；125 原子课堂演示约 1–2 s/千步（NPT 每次恒压后重算约 2× 力评估），更大体系需向量化/加速后端。
+- 内容扩展目录（`content/{templates,themes,assets}`）为后续主题/模板扩展预留；外部内容 HTML 片段视为可信输入。
+- 多语言 UI 目前中文；`docs_zh`/`docs_en` 与代码内英文标识便于后续 i18n。

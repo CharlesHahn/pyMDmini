@@ -1,0 +1,45 @@
+{
+  "id": "02_nonbonded",
+  "title": "非键相互作用：Lennard-Jones + Coulomb 双粒子",
+  "subtitle": "短程排斥、长程吸引与势阱中的两体振荡",
+  "category": "力学基础",
+  "order": 20,
+  "summary": "两个带相反电荷的粒子在 LJ 12-6 排斥-色散势与库仑吸引共同作用下相向加速，在约 0.21–1.0 nm 之间大幅往返振荡：观察 F = −dU/dr、LJ 的短程排斥墙与库仑长程吸引的竞争，以及孤立体系的总能量守恒。",
+  "concepts": [
+    "Lennard-Jones potential",
+    "Coulomb interaction",
+    "Lorentz-Berthelot mixing",
+    "nonbonded interaction",
+    "energy conservation"
+  ],
+  "tags": [
+    "NVE",
+    "LJ",
+    "Coulomb",
+    "nonbonded"
+  ],
+  "sections": [
+    {
+      "heading": "非键相互作用的物理来源",
+      "html": "<p>在分子力场中，并非所有原子间作用都通过化学键传递。任意两个不成键（或未被 1-2/1-3/1-4 规则排除）的原子之间，都存在<strong>非键相互作用</strong>，由两部分叠加描述：</p><ul><li><strong>Lennard-Jones（LJ）12-6 势</strong>：<span class=\"formula\">U_LJ(r) = 4ε [(σ/r)¹² − (σ/r)⁶]</span>。其中 <code>r⁻¹²</code> 项近似描述电子云重叠产生的 Pauli 排斥，<code>r⁻⁶</code> 项描述瞬时偶极涨落产生的色散吸引。ε 是势阱深度，σ 是势能过零处的距离；LJ 势在 <span class=\"formula\">r_min = 2¹ᐟ⁶ σ ≈ 1.122σ</span> 处取最小值 <code>−ε</code>。</li><li><strong>库仑静电势</strong>：<span class=\"formula\">U_C(r) = k_e q_i q_j / r</span>，其中 <code>k_e = 138.935458 kJ·nm/(mol·e²)</code>。异号电荷相互吸引，同号电荷相互排斥；它没有内禀长度尺度，是真正的长程相互作用。</li></ul><p>当两个原子种类不同，LJ 参数按 <strong>Lorentz–Berthelot 混合规则</strong>组合：<span class=\"formula\">σ_ij = (σ_i + σ_j)/2，ε_ij = √(ε_i ε_j)</span>。本场景中两个粒子 A、B 参数相同（<code>m = 12 g/mol，σ = 0.3 nm，ε = 0.5 kJ/mol</code>），电荷分别为 <code>+0.5 e</code> 与 <code>−0.5 e</code>，初始位置在 x 轴 ±0.5 nm 处，相距 <code>r = 1.0 nm</code>，初速度为零，<code>nonbonded</code> 中 LJ 与 Coulomb 均开启、无截断、无邻居列表。</p>"
+    },
+    {
+      "heading": "从势能曲线到力：两体如何在势阱中运动",
+      "html": "<p>力是势能的负梯度，沿两粒子连线方向的径向分量为：<span class=\"formula\">F(r) = −dU/dr</span>。对 LJ 势，<span class=\"formula\">F_LJ(r) = (24ε/r)[2(σ/r)¹² − (σ/r)⁶]</span>：当 <code>r 小于 r_min</code> 时括号为正，表现为强烈排斥；当 <code>r 大于 r_min</code> 时括号为负，表现为微弱吸引。库仑力则始终为 <span class=\"formula\">F_C(r) = k_e q_i q_j / r²</span>，默认情况下 q_A·q_B 小于 0，是长程吸引力。</p><p>在初始距离 <code>r = 1.0 nm</code> 处：<code>U_LJ ≈ −0.00146 kJ/mol</code>（几乎可以忽略），而 <code>U_C = 138.935458 × 0.5 × (−0.5) / 1.0 ≈ −34.734 kJ/mol</code>，总势能约 <code>−34.735 kJ/mol</code>。由于初始动能为 0，总能量就是 <code>−34.735 kJ/mol</code>。</p><p>库仑吸引使 A、B 相向加速，势能迅速转化为动能。两者共同作用的势能最低点（合力为零）在 <code>r ≈ 0.2554 nm</code>：此时 <code>LJ ≈ +8.57 kJ/mol</code>、<code>Coulomb ≈ −136.03 kJ/mol</code>、<code>U ≈ −127.45 kJ/mol</code>。粒子继续靠近，到约 <code>0.2095 nm</code> 时 LJ 排斥墙急剧升到约 <code>+131.2 kJ/mol</code>，几乎抵消 Coulomb 的 <code>−165.8 kJ/mol</code>，势能回到初始总能量 <code>−34.735 kJ/mol</code>，动能耗尽、两粒子被反弹。因此它们在约 <code>0.21 nm</code> 到初始 <code>1.0 nm</code> 之间大幅往返振荡，<code>E_total = E_LJ + E_C + E_kin ≈ −34.735 kJ/mol</code> 始终守恒。</p><p>需要区分<strong>逐积分步</strong>与<strong>采样输出</strong>：本场景每 10 步（0.01 ps）采样一次，采样点可能错过精确转向点。默认运行中采样到的最近距离约 <code>0.2216 nm</code>（LJ≈+63.5、Coulomb≈−156.7、动能≈58.2 kJ/mol），采样势能最低约 <code>−123.96 kJ/mol</code>（r≈0.2751 nm，对应采样动能最大约 89.21 kJ/mol）；而逐积分步的转向点 <code>r≈0.2095 nm</code> 给出 LJ≈+131.2、Coulomb≈−165.8、动能≈0，势能最低点对应理论最大动能约 <code>92.7 kJ/mol</code>。</p><p>这个双粒子体系也直观解释了为什么 LJ 排斥项不可或缺：如果只有异号库仑吸引而没有任何短程排斥，两粒子会不断靠近，<code>U → −∞</code>，发生数值上的“库仑塌缩”。LJ 的 <code>r⁻¹²</code> 排斥墙正是真实力场中防止原子重叠的物理机制。</p>"
+    },
+    {
+      "heading": "参数调节与预期现象",
+      "html": "<p>本场景的四个参数都对应非键项的核心输入：</p><ul><li><code>q_A</code>、<code>q_B</code>（<code>system.atoms.0.charge</code>、<code>system.atoms.1.charge</code>）：把两个电荷改为<strong>同号</strong>（如 +0.5 与 +0.5），初始库仑势能变为 <code>+34.73 kJ/mol</code>，总能量也是 <code>+34.73 kJ/mol</code>；粒子在库仑排斥下从静止开始相互远离，势能单调转化为动能，1 ps 时动能增至约 <code>22.5 kJ/mol</code>、势能降至约 <code>12.2 kJ/mol</code>，随着距离继续增大，势能将趋于 0，动能趋于总能量 <code>34.73 kJ/mol</code>——并不是“动能先增后趋于很小”。把 <code>q_A</code> 设为 0 时，由于双方电荷不同时满足 <code>|q| &gt; 10⁻¹² e</code>，库仑项直接为 0，只剩极弱的 LJ 吸引（约 −0.00146 kJ/mol），粒子几乎静止。</li><li><code>sigma_A</code>（<code>system.atoms.0.sigma</code>）：按 Lorentz–Berthelot 规则，改变 σ_A 相当于调节混合直径 <code>σ_ij = (σ_A + 0.3)/2</code>，从而移动 LJ 排斥墙与势阱位置。减小 σ_A 会让粒子靠得更近才被排斥，振荡更剧烈。</li><li><code>epsilon_A</code>（<code>system.atoms.0.epsilon</code>）：按 <code>ε_ij = √(ε_A × 0.5)</code> 同时缩放 LJ 吸引与短程排斥。增大 ε_A 使势阱更深、排斥墙更硬，初始 LJ 势能变得更负（吸引增强），同时粒子靠近到更短距离时受到的排斥也更强。</li></ul><p>图表按能量组展示四条曲线：LJ 势能、库仑势能、动能与总能量。你会看到<strong>库仑势能（琥珀色）与动能（蓝色）大幅反相振荡</strong>（库仑势能在采样中最低约 −157 kJ/mol、逐转向点约 −166 kJ/mol；采样动能最高约 89 kJ/mol、势能最低点对应约 93 kJ/mol），LJ 势能（绿色）在粒子靠近时出现强排斥峰（逐转向点约 +131 kJ/mol，采样峰值约 +63 kJ/mol）、其余时间接近 0 或略负；总能量（石板灰）保持 <code>−34.735 kJ/mol</code> 水平。由于体系只有 2 个粒子且没有定义拓扑，结构观测量为空；<code>temperature</code> 对两粒子也没有统计意义，因此未列入观测量。</p>"
+    },
+    {
+      "heading": "常见误区与边界",
+      "html": "<p>第一，<strong>这是教学用的“最小非键模型”，不是完整力场</strong>。真实力场中，水中 H 原子通常不设置或只设置很小的 LJ 参数，短程排斥主要由 O 原子承担，并与电荷参数、键角一起经过拟合；如果随意把某个真实力场的电荷与 LJ 参数拆开混搭，很容易出现非物理的塌缩或过强排斥。</p><p>第二，<strong>库仑相互作用是长程的</strong>。本场景只有 2 个粒子、最大距离约 1 nm，直接计算所有对完全没有问题；但在含成千上万个原子的体相体系中，直接求和会让每步计算量随 N² 增长，而且截断库仑势会带来严重误差，因此生产模拟需要 Ewald 求和/PME、反应场或其他长程静电方法。相反，LJ 势随 r⁻⁶ 衰减很快，通常在 1–1.5 nm 处截断即可。</p><p>第三，<strong>时间步长与近距碰撞</strong>。本场景取 <code>dt = 0.001 ps</code>，NVE 能量漂移设为 &lt; 1% 的自检阈值。若把电荷调大或初速度调大，粒子会更猛烈地撞向排斥墙；<code>r⁻¹²</code> 势在极小 r 处的曲率极大，固定步长可能无法解析碰撞，表现为能量暴涨或轨迹发散。这不是物理，而是积分器失稳的信号——减小步长或检查参数范围可以解决。</p><p>第四，<strong>非键对的含义</strong>。在无拓扑的体系中，所有 i 小于 j 的原子对默认都是非键对（本引擎在关闭邻居列表、无截断时直接构建全部对）。一旦加入键/角/二面角拓扑，引擎会自动排除 1-2、1-3、1-4 对，避免与非键项重复计数；这一点在后续水分子与 LJ 流体场景中会反复出现。</p>"
+    }
+  ],
+  "questions": [
+    "把 q_A 与 q_B 都改为 +0.5 e，初始库仑势能会变成多少？两粒子的运动方向会如何改变？",
+    "保持 ε 不变而增大 σ_A，LJ 势阱的位置与初始 LJ 势能会如何变化？为什么必须结合 Lorentz–Berthelot 混合规则来回答？",
+    "为什么移除 LJ 项、只保留异号库仑吸引时模拟会崩溃？真实力场通过什么机制避免这种情况？",
+    "本场景为什么没有结构观测量与温度观测量？若给两粒子加一根谐振键，你会期待出现哪些新观测量？"
+  ]
+}

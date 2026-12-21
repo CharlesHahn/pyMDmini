@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% set run_data = run | default({}) %}
+{% set rid = run_id | default(run_data.run_id | default('')) | string %}
+{% set rid_display = rid | truncate(48, true, '…') %}
+{% set scenario_id = (run_data.scenario_id | default(run_data.scenario | default('')) | string)[:60] %}
+{% set run_title = (run_data.title | default(scenario_id if scenario_id else rid) | string) | truncate(90, true, '…') %}
+{% set created = run_data.created_at | default(run_data.started_at | default(run_data.finished_at | default(''))) | string %}
+{% set run_status = run_data.status | default('finished') | string %}
+{% set summary = run_data.summary | default({}) %}
+{% set total_steps = run_data.total_steps | default(run_data.steps | default(summary.total_steps | default(''))) %}
+{% set run_status_key = run_status if run_status in ['finished', 'running', 'error', 'cancelled'] else 'finished' %}
+
+{% block title %}{{ run_title }} · 结果 · DuIvyEngine{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/static/vendor/molstar.css">
+{% endblock %}
+
+{% block main %}
+<nav class="breadcrumb" aria-label="面包屑">
+  <a href="/">课程</a>
+  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  <span>运行结果</span>
+  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  <span class="crumb-current" title="{{ rid }}">{{ rid_display }}</span>
+</nav>
+
+<section class="run-hero card" id="resultsRoot" data-run-id="{{ rid }}">
+  <div class="run-hero-main">
+    <div class="lesson-pills">
+      <span class="status-pill status-{{ run_status_key }}"><i class="status-dot" aria-hidden="true"></i>{{ {'finished': '已完成', 'running': '运行中', 'error': '出错', 'cancelled': '已取消'}.get(run_status_key, '已完成') }}</span>
+      <span class="pill pill-category">运行结果</span>
+      {% if scenario_id %}<span class="pill pill-id">{{ scenario_id }}</span>{% endif %}
+    </div>
+    <h1 class="lesson-title">{{ run_title }}</h1>
+    <p class="run-id-line"><span class="mono" title="{{ rid }}">{{ rid_display }}</span>{% if created %}<span class="run-created"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>{{ created[:16] | replace('T', ' ') }}</span>{% endif %}</p>
+    <div class="lesson-card-meta run-hero-meta">
+      {% if total_steps is number %}<span class="meta-chip"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg>{{ total_steps }} 步</span>{% endif %}
+      {% if run_data.dt is defined and run_data.dt is number %}<span class="meta-chip"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>dt {{ run_data.dt }} ps</span>{% endif %}
+      {% if run_data.ensemble is defined and run_data.ensemble is not none and run_data.ensemble is string %}
+      {% set ens_text = run_data.ensemble | trim %}
+      {% if ens_text %}<span class="meta-chip"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>{{ ens_text[:24] }}</span>{% endif %}
+      {% endif %}
+      <span class="meta-chip" id="heroChecksChip" hidden><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg><span id="heroChecksText"></span></span>
+    </div>
+  </div>
+  <div class="run-hero-actions">
+    {% if scenario_id %}
+    <a class="btn btn-secondary" href="/lesson/{{ scenario_id | urlencode }}">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+      返回课程
+    </a>
+    {% else %}
+    <a class="btn btn-secondary" href="/">
+      <svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>
+      返回课程
+    </a>
+    {% endif %}
+    <button class="btn btn-ghost" type="button" data-open-load>
+      <svg class="icon" aria-hidden="true"><use href="#i-load"></use></svg>
+      加载其他结果
+    </button>
+  </div>
+</section>
+
+<div class="banner banner-error" id="resultsError" role="alert" hidden>
+  <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+  <span id="resultsErrorText"></span>
+  <button class="btn btn-sm btn-secondary" type="button" id="btnResultsRetry">重试</button>
+</div>
+
+<div class="results-loading" id="resultsLoading">
+  <span class="spinner" aria-hidden="true"></span>
+  <span>正在加载运行数据与轨迹…</span>
+</div>
+
+<div class="results-layout" id="resultsLayout">
+  <div class="results-main">
+    <section class="viewer-card card" id="viewerCard" aria-label="轨迹回放">
+      <header class="card-head viewer-head">
+        <div class="card-head-title">
+          <span class="card-head-icon tint-teal"><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg></span>
+          <div>
+            <h3>轨迹回放</h3>
+            <p class="card-head-sub">Mol* 实时渲染 · 原子 / 键 / 周期盒子</p>
+          </div>
+        </div>
+        <div class="viewer-tools">
+          <span class="viewer-atoms" id="viewerRunBadge">等待帧</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="btnResetView" title="重置相机视角">
+            <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+            重置视角
+          </button>
+        </div>
+      </header>
+      <div class="viewer-stage" id="viewerStage">
+        <div class="molstar-host" id="molstarHost"></div>
+        <div class="viewer-overlay viewer-empty" id="viewerEmpty" role="status" aria-hidden="false">
+          <span class="spinner spinner-lg" aria-hidden="true"></span>
+          <p id="viewerEmptyText">正在加载轨迹帧…</p>
+          <span class="viewer-empty-sub">首次加载 Mol* 引擎可能需要一点时间</span>
+          <button class="btn btn-sm btn-secondary viewer-retry" type="button" id="viewerRetry" hidden>重试 3D 视图</button>
+        </div>
+        <div class="viewer-overlay viewer-loading" id="viewerLoading" aria-hidden="true" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>正在更新帧…</span>
+        </div>
+        <div class="viewer-stage-glow" aria-hidden="true"></div>
+      </div>
+      <footer class="playback-bar">
+        <button class="icon-btn playback-play" type="button" id="btnPlay" aria-label="播放轨迹" title="播放 / 暂停">
+          <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"></use></svg>
+          <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"></use></svg>
+        </button>
+        <button class="icon-btn playback-step" type="button" id="btnPrevFrame" aria-label="上一帧" title="上一帧">
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+        </button>
+        <button class="icon-btn playback-step" type="button" id="btnNextFrame" aria-label="下一帧" title="下一帧">
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+        </button>
+        <input class="frame-slider" type="range" id="frameSlider" min="0" max="0" step="1" value="0" aria-label="轨迹帧" disabled>
+        <span class="frame-label" id="frameLabel">帧 — / —</span>
+      </footer>
+    </section>
+
+    <section class="charts-section" aria-label="全部观测量图表">
+      <div class="charts-head">
+        <div>
+          <p class="section-kicker">全部观测量</p>
+          <h2 class="section-title">曲线与趋势</h2>
+        </div>
+        <span class="charts-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 点击图例可开关曲线 · 悬停查看读数</span>
+      </div>
+      <div class="charts-grid" id="chartsArea">
+        <div class="charts-placeholder" id="chartsPlaceholder">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>正在加载观测数据…</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="results-side">
+    <section class="card summary-card" aria-label="汇总与自检">
+      <header class="card-head">
+        <div class="card-head-title">
+          <span class="card-head-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg></span>
+          <div>
+            <h3>汇总与自检</h3>
+            <p class="card-head-sub">能量账本与物理自洽检查</p>
+          </div>
+        </div>
+      </header>
+      <div class="result-body result-body-compact">
+        <div class="result-block">
+          <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg> 汇总指标</h4>
+          <div class="summary-metrics summary-metrics-compact" id="summaryMetrics">
+            <p class="muted-note">正在读取汇总信息…</p>
+          </div>
+        </div>
+        <div class="result-block">
+          <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> 自检结果</h4>
+          <div class="checks-list" id="checksList">
+            <p class="muted-note">正在读取自检结果…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card download-card" aria-label="下载归档">
+      <header class="card-head">
+        <div class="card-head-title">
+          <span class="card-head-icon tint-amber"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+          <div>
+            <h3>下载归档</h3>
+            <p class="card-head-sub">完整运行目录中的文件</p>
+          </div>
+        </div>
+      </header>
+      <div class="download-list">
+        <a class="download-item" href="/api/runs/{{ rid | urlencode }}/download/run.json" download>
+          <span class="download-file-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+          <span class="download-file-body"><strong>run.json</strong><small>运行元数据、汇总与自检</small></span>
+          <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"></use></svg>
+        </a>
+        <a class="download-item" href="/api/runs/{{ rid | urlencode }}/download/observables.json" download>
+          <span class="download-file-icon"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+          <span class="download-file-body"><strong>observables.json</strong><small>全部采样观测数据</small></span>
+          <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"></use></svg>
+        </a>
+        <a class="download-item" href="/api/runs/{{ rid | urlencode }}/download/trajectory.pdb" download>
+          <span class="download-file-icon"><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg></span>
+          <span class="download-file-body"><strong>trajectory.pdb</strong><small>多帧轨迹结构</small></span>
+          <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"></use></svg>
+        </a>
+        <a class="download-item" href="/api/runs/{{ rid | urlencode }}/download/run.log" download>
+          <span class="download-file-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+          <span class="download-file-body"><strong>run.log</strong><small>运行日志文本</small></span>
+          <svg class="icon download-arrow" aria-hidden="true"><use href="#i-download"></use></svg>
+        </a>
+      </div>
+    </section>
+
+    <section class="card info-card" aria-label="运行信息">
+      <header class="card-head">
+        <div class="card-head-title">
+          <span class="card-head-icon tint-blue"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg></span>
+          <div>
+            <h3>运行信息</h3>
+            <p class="card-head-sub">可复现的运行标识</p>
+          </div>
+        </div>
+      </header>
+      <dl class="info-list">
+        <div class="info-row"><dt>run_id</dt><dd class="mono" title="{{ rid }}">{{ rid_display }}</dd></div>
+        {% if scenario_id %}<div class="info-row"><dt>场景</dt><dd class="mono">{{ scenario_id }}</dd></div>{% endif %}
+        {% if created %}<div class="info-row"><dt>时间</dt><dd>{{ created[:19] | replace('T', ' ') }}</dd></div>{% endif %}
+        {% if run_data.status %}<div class="info-row"><dt>状态</dt><dd>{{ run_data.status }}</dd></div>{% endif %}
+      </dl>
+    </section>
+  </aside>
+</div>
+
+<script id="results-data" type="application/json">{{ {"run_id": rid} | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/molstar.js"></script>
+<script type="module" src="/static/results.js"></script>
+{% endblock %}

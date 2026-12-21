@@ -1,0 +1,397 @@
+{% extends "base.html" %}
+{% set lesson_data = lesson | default({}) %}
+{% set scenario_data = scenario | default({}) %}
+{% set run_cfg = scenario_data.run | default({}) %}
+{% set parameters = scenario_data.parameters | default([]) %}
+{% set observables = scenario_data.observables | default([]) %}
+{% set tags = lesson_data.tags | default(scenario_data.tags | default([])) %}
+{% set concepts = lesson_data.concepts | default(scenario_data.concepts | default([])) %}
+{% set difficulty = lesson_data.difficulty | default(scenario_data.difficulty | default(0)) %}
+{% set ensemble = run_cfg.ensemble | default('NVE') %}
+
+{% block title %}{{ lesson_data.title | default(scenario_data.title | default('课程')) }} · DuIvyEngine{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/static/vendor/molstar.css">
+{% endblock %}
+
+{% block main %}
+<nav class="breadcrumb" aria-label="面包屑">
+  <a href="/">课程</a>
+  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  <span>{{ lesson_data.category | default(scenario_data.category | default('课程')) }}</span>
+  <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  <span class="crumb-current">{{ lesson_data.title | default(scenario_data.title | default('课程')) }}</span>
+</nav>
+
+<section class="lesson-hero">
+  <div class="lesson-hero-main">
+    <div class="lesson-pills">
+      <span class="pill pill-category">{{ lesson_data.category | default(scenario_data.category | default('课程')) }}</span>
+      <span class="pill pill-id">{{ scenario_data.id | default(lesson_data.scenario_id | default('scenario')) }}</span>
+      {% if difficulty %}
+      <span class="pill pill-diff">
+        难度
+        <span class="difficulty" aria-hidden="true">
+          {% for i in range(1, 4) %}<i class="{% if i <= (difficulty | int) %}on{% endif %}"></i>{% endfor %}
+        </span>
+      </span>
+      {% endif %}
+    </div>
+    <h1 class="lesson-title">{{ lesson_data.title | default(scenario_data.title | default('未命名课程')) }}</h1>
+    {% if lesson_data.subtitle %}<p class="lesson-subtitle">{{ lesson_data.subtitle }}</p>{% endif %}
+    {% if lesson_data.summary or scenario_data.summary %}
+    <p class="lesson-summary">{{ lesson_data.summary | default(scenario_data.summary) }}</p>
+    {% endif %}
+    {% if tags or concepts %}
+    <div class="lesson-tags">
+      {% for t in tags %}<span class="tag tag-solid">{{ t }}</span>{% endfor %}
+      {% for cpt in concepts %}<span class="tag">{{ cpt }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="lesson-actions">
+      <a class="btn btn-primary" href="#workspace">
+        <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+        进入交互实验台
+      </a>
+      {% if lesson_data.questions %}
+      <a class="btn btn-ghost" href="#questions">
+        <svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>
+        思考与讨论
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  <aside class="lesson-quick-card" aria-label="实验配置">
+    <p class="quick-card-title"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg> 实验配置</p>
+    <dl class="quick-list">
+      <div class="quick-row"><dt>系综</dt><dd><span class="pill pill-ensemble">{{ ensemble }}</span></dd></div>
+      <div class="quick-row"><dt>总步数</dt><dd>{{ run_cfg.steps | default('—') }}</dd></div>
+      <div class="quick-row"><dt>时间步长 dt</dt><dd>{{ run_cfg.dt | default('—') }} <small>ps</small></dd></div>
+      {% if run_cfg.sample_stride is defined and run_cfg.sample_stride is not none %}
+      <div class="quick-row"><dt>采样间隔</dt><dd>每 {{ run_cfg.sample_stride }} 步</dd></div>
+      {% endif %}
+      {% if run_cfg.frame_stride is defined and run_cfg.frame_stride is not none %}
+      <div class="quick-row"><dt>轨迹帧间隔</dt><dd>每 {{ run_cfg.frame_stride }} 步</dd></div>
+      {% endif %}
+      <div class="quick-row"><dt>随机种子</dt><dd class="mono">{{ run_cfg.seed | default('—') }}</dd></div>
+      <div class="quick-row"><dt>可调参数</dt><dd>{{ parameters | length }} 个</dd></div>
+    </dl>
+  </aside>
+</section>
+
+{% if lesson_data.sections %}
+<section class="narrative-panel card" aria-label="课程叙事">
+  <header class="narrative-head">
+    <div>
+      <p class="section-kicker">原理与现象</p>
+      <h2 class="section-title">带着问题，看懂这一步</h2>
+    </div>
+    <span class="narrative-badge"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg> 阅读约 3 分钟</span>
+  </header>
+  <div class="narrative-list">
+    {% for section in lesson_data.sections %}
+    <article class="narrative-section">
+      <div class="narrative-index" aria-hidden="true">{{ "%02d" | format(loop.index) }}</div>
+      <div class="narrative-body">
+        {% if section.heading %}<h3 class="narrative-heading">{{ section.heading }}</h3>{% endif %}
+        <div class="prose">{{ section.html | default('') | safe }}</div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if lesson_data.questions %}
+<section class="questions-panel card" id="questions" aria-label="思考与讨论">
+  <header class="questions-head">
+    <span class="questions-icon"><svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg></span>
+    <div>
+      <p class="section-kicker">课堂延伸</p>
+      <h2 class="section-title">思考与讨论</h2>
+    </div>
+  </header>
+  <ol class="question-list">
+    {% for q in lesson_data.questions %}
+    <li><span>{{ q }}</span></li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="workspace" id="workspace" aria-label="交互实验台">
+  <div class="workspace-head">
+    <div>
+      <p class="section-kicker">交互实验台</p>
+      <h2 class="section-title">运行、观察、对照</h2>
+      <p class="workspace-desc">调整参数后点击「开始」即可重建会话并运行；所有曲线与 3D 帧都会实时跟随。</p>
+    </div>
+    <div class="status-wrap">
+      <span class="status-pill status-ready" id="statusPill"><i class="status-dot" aria-hidden="true"></i><span id="statusText" aria-live="polite">准备中</span></span>
+      <span class="session-note" id="sessionNote">正在初始化实验会话…</span>
+    </div>
+  </div>
+
+  <div class="progress-panel">
+    <div class="progress-top">
+      <span class="progress-label" id="stepLabel">第 0 / {{ run_cfg.steps | default(0) }} 步</span>
+      <span class="progress-percent" id="progressPercent">0%</span>
+    </div>
+    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <div class="banner banner-error" id="errorBanner" role="alert" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
+    <span id="errorBannerText"></span>
+    <button class="icon-btn banner-close" type="button" id="errorBannerClose" aria-label="关闭提示">
+      <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+    </button>
+  </div>
+
+  <div class="stat-tiles" id="statTiles" aria-label="实时统计量">
+    <div class="stat-tile tint-green" data-stat="total">
+      <div class="stat-head"><span class="stat-label">总能量</span><span class="stat-symbol">E<sub>tot</sub></span></div>
+      <div class="stat-value-row"><span class="stat-value" data-stat-value>—</span><span class="stat-unit">kJ/mol</span></div>
+      <div class="stat-sub" data-stat-sub>等待采样</div>
+    </div>
+    <div class="stat-tile tint-teal" data-stat="potential">
+      <div class="stat-head"><span class="stat-label">势能</span><span class="stat-symbol">V</span></div>
+      <div class="stat-value-row"><span class="stat-value" data-stat-value>—</span><span class="stat-unit">kJ/mol</span></div>
+      <div class="stat-sub" data-stat-sub>势能项之和</div>
+    </div>
+    <div class="stat-tile tint-amber" data-stat="kinetic">
+      <div class="stat-head"><span class="stat-label">动能</span><span class="stat-symbol">E<sub>kin</sub></span></div>
+      <div class="stat-value-row"><span class="stat-value" data-stat-value>—</span><span class="stat-unit">kJ/mol</span></div>
+      <div class="stat-sub" data-stat-sub>½ Σ m v²</div>
+    </div>
+    <div class="stat-tile tint-rose" data-stat="temperature">
+      <div class="stat-head"><span class="stat-label">温度</span><span class="stat-symbol">T</span></div>
+      <div class="stat-value-row"><span class="stat-value" data-stat-value>—</span><span class="stat-unit">K</span></div>
+      <div class="stat-sub" data-stat-sub>动能温度</div>
+    </div>
+    <div class="stat-tile tint-blue" data-stat="pressure">
+      <div class="stat-head"><span class="stat-label">压力</span><span class="stat-symbol">P</span></div>
+      <div class="stat-value-row"><span class="stat-value" data-stat-value>—</span><span class="stat-unit">bar</span></div>
+      <div class="stat-sub" data-stat-sub>仅含盒子时计算</div>
+    </div>
+    <div class="stat-tile tint-slate" data-stat="time">
+      <div class="stat-head"><span class="stat-label">模拟时间</span><span class="stat-symbol">t</span></div>
+      <div class="stat-value-row"><span class="stat-value" data-stat-value>—</span><span class="stat-unit">ps</span></div>
+      <div class="stat-sub" data-stat-sub>第 0 步</div>
+    </div>
+  </div>
+
+  <div class="workspace-grid">
+    <aside class="control-card card" aria-label="模拟控制与参数">
+      <header class="card-head">
+        <div class="card-head-title">
+          <span class="card-head-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
+          <div>
+            <h3>模拟控制</h3>
+            <p class="card-head-sub">Velocity Verlet 积分器</p>
+          </div>
+        </div>
+      </header>
+
+      <div class="control-grid" role="group" aria-label="运行控制">
+        <button class="btn btn-primary ctrl-btn" type="button" id="btnStart" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+          <span class="btn-label">开始</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnPause" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg>
+          <span class="btn-label">暂停</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnResume" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-resume"></use></svg>
+          <span class="btn-label">继续</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnStep" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
+          <span class="btn-label">单步</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnReset" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+          <span class="btn-label">重置</span>
+        </button>
+        <button class="btn btn-danger-ghost ctrl-btn" type="button" id="btnStop" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-stop"></use></svg>
+          <span class="btn-label">停止</span>
+        </button>
+      </div>
+      <p class="control-tip" id="controlTip">正在创建初始会话…</p>
+
+      <div class="card-divider"></div>
+
+      <section class="control-section">
+        <div class="control-section-head">
+          <h4><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg> 可调参数</h4>
+          <button class="link-btn" type="button" id="btnParamReset" title="恢复为课程默认参数">
+            <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg> 恢复默认
+          </button>
+        </div>
+        <div class="param-form" id="paramForm">
+          <p class="param-empty">此场景没有可调参数。</p>
+        </div>
+      </section>
+
+      <div class="card-divider"></div>
+
+      <section class="control-section">
+        <div class="control-section-head">
+          <h4><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> 运行设置</h4>
+          <span class="pill pill-ensemble pill-sm">{{ ensemble }}</span>
+        </div>
+        <div class="run-settings" id="runSettings">
+          <div class="field">
+            <label class="field-label" for="optSteps">总步数 <span class="field-sub">steps</span></label>
+            <input class="text-input" type="number" id="optSteps" min="1" max="100000" step="1" value="{{ run_cfg.steps | default(1000) }}" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label class="field-label" for="optSeed">随机种子 <span class="field-sub">seed</span></label>
+            <input class="text-input" type="number" id="optSeed" min="0" max="4294967295" step="1" value="{{ run_cfg.seed | default(42) }}" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label class="field-label" for="optDt">时间步长 <span class="field-sub">dt · ps</span></label>
+            <input class="text-input" type="number" id="optDt" min="0.000001" max="1" step="0.0001" value="{{ run_cfg.dt | default(0.001) }}" inputmode="decimal">
+          </div>
+        </div>
+      </section>
+
+      <div class="card-divider"></div>
+
+      <details class="log-details" id="logDetails">
+        <summary class="log-summary">
+          <span class="log-summary-title"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> 运行日志</span>
+          <span class="log-summary-right"><span class="log-count" id="logCount">0</span><svg class="icon log-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></span>
+        </summary>
+        <div class="log-list" id="logList" aria-live="off"></div>
+      </details>
+    </aside>
+
+    <div class="workspace-side">
+      <section class="viewer-card card" id="viewerCard" aria-label="3D 分子结构">
+        <header class="card-head viewer-head">
+          <div class="card-head-title">
+            <span class="card-head-icon tint-teal"><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg></span>
+            <div>
+              <h3>3D 分子结构</h3>
+              <p class="card-head-sub" id="viewerSubtitle">Mol* 实时渲染 · 原子 / 键 / 周期盒子</p>
+            </div>
+          </div>
+          <div class="viewer-tools">
+            <span class="viewer-atoms" id="viewerBadge">等待初始帧</span>
+            <button class="btn btn-ghost btn-sm" type="button" id="btnResetView" title="重置相机视角">
+              <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+              重置视角
+            </button>
+          </div>
+        </header>
+        <div class="viewer-stage" id="viewerStage">
+          <div class="molstar-host" id="molstarHost"></div>
+          <div class="viewer-overlay viewer-empty" id="viewerEmpty" role="status" aria-hidden="false">
+            <span class="spinner spinner-lg" aria-hidden="true"></span>
+            <p id="viewerEmptyText">正在加载分子结构…</p>
+            <span class="viewer-empty-sub">Mol* 引擎与初始帧正在准备</span>
+            <button class="btn btn-sm btn-secondary viewer-retry" type="button" id="viewerRetry" hidden>重试 3D 视图</button>
+          </div>
+          <div class="viewer-overlay viewer-loading" id="viewerLoading" aria-hidden="true" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span>正在更新帧…</span>
+          </div>
+          <div class="viewer-stage-glow" aria-hidden="true"></div>
+        </div>
+        <footer class="viewer-foot">
+          <span class="viewer-frame-info" id="frameInfo">帧 — / —</span>
+          <span class="viewer-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 拖拽旋转 · 滚轮缩放 · 右键平移</span>
+        </footer>
+      </section>
+
+      <section class="stage-card card" aria-label="白盒阶段透视">
+        <header class="card-head">
+          <div class="card-head-title">
+            <span class="card-head-icon tint-amber"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+            <div>
+              <h3>白盒阶段透视</h3>
+              <p class="card-head-sub">单步执行管线 · 邻居表 → 力 → 半步 → 控温控压</p>
+            </div>
+          </div>
+          <span class="stage-step-chip" id="stageStep">尚未运行</span>
+        </header>
+        <div class="stage-trace" id="stageTrace" aria-live="off"></div>
+        <p class="stage-note" id="stageNote">运行开始后，这里会展示当前步骤的完整白盒事件。</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="charts-section" aria-label="实时观测量图表">
+    <div class="charts-head">
+      <div>
+        <p class="section-kicker">实时观测量</p>
+        <h2 class="section-title">曲线与趋势</h2>
+      </div>
+      <span class="charts-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 点击图例可开关曲线 · 鼠标悬停查看读数</span>
+    </div>
+    <div class="charts-grid" id="chartsArea">
+      <div class="charts-placeholder" id="chartsPlaceholder">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>正在准备观测量图表…</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="result-panel card" id="resultPanel" hidden aria-label="运行结果">
+    <header class="result-head">
+      <div class="result-head-title">
+        <span class="result-badge"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg></span>
+        <div>
+          <h3>运行完成</h3>
+          <p class="card-head-sub" id="resultSub">模拟已结束，结果已归档。</p>
+        </div>
+      </div>
+      <div class="result-actions">
+        <a class="btn btn-primary" id="resultLink" href="#" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
+          查看完整结果页
+        </a>
+      </div>
+    </header>
+    <div class="result-body">
+      <div class="result-block">
+        <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg> 汇总指标</h4>
+        <div class="summary-metrics" id="summaryMetrics"></div>
+      </div>
+      <div class="result-block">
+        <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> 自检结果</h4>
+        <div class="checks-list" id="checksList"></div>
+      </div>
+    </div>
+    <div class="result-downloads" id="downloadLinks">
+      <span class="downloads-label"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> 下载归档</span>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="run.json" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> run.json
+      </a>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="observables.json" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> observables.json
+      </a>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="trajectory.pdb" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> trajectory.pdb
+      </a>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="run.log" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> run.log
+      </a>
+      <span class="result-note" id="resultNote"></span>
+    </div>
+  </section>
+</section>
+
+<script id="page-data" type="application/json">{{ page_data_json | default({"lesson": lesson_data, "scenario": scenario_data} | tojson) | safe }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/molstar.js"></script>
+<script type="module" src="/static/lesson.js"></script>
+{% endblock %}

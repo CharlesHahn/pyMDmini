@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set code = status_code | default(404) %}
+{% set detail_text = detail | default(message | default(error | default('页面暂时无法访问'))) %}
+{% set titles = {404: '没有找到这个页面', 403: '没有权限访问', 401: '需要访问令牌', 400: '请求有误', 500: '服务器开小差了'} %}
+{% block title %}{{ code }} · {{ titles.get(code | int, '出错了') }} · DuIvyEngine{% endblock %}
+{% block main %}
+<section class="error-page">
+  <div class="error-card card">
+    <div class="error-art" aria-hidden="true">
+      <svg viewBox="0 0 200 140">
+        <defs>
+          <linearGradient id="errLeaf" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#38a87c"/>
+            <stop offset="1" stop-color="#0d3b3a"/>
+          </linearGradient>
+        </defs>
+        <circle cx="100" cy="70" r="56" class="error-ring"/>
+        <circle cx="100" cy="70" r="40" class="error-ring error-ring-2"/>
+        <path d="M124 34c-28 4-47 20-47 42 0 10 8 18 19 18 24 0 36-22 28-60z" fill="url(#errLeaf)" opacity=".92"/>
+        <path d="M74 94c9-17 22-29 38-39" stroke="#eaf6ec" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/>
+        <circle cx="54" cy="38" r="4" class="error-node"/>
+        <circle cx="150" cy="46" r="3" class="error-node"/>
+        <circle cx="164" cy="104" r="4.5" class="error-node"/>
+      </svg>
+      <span class="error-code">{{ code }}</span>
+    </div>
+    <p class="section-kicker">DuIvyEngine · 页面提示</p>
+    <h1 class="error-title">{{ titles.get(code | int, '出了点问题') }}</h1>
+    <p class="error-detail">{{ detail_text }}</p>
+    <div class="error-actions">
+      <a class="btn btn-primary" href="/">
+        <svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>
+        返回课程首页
+      </a>
+      <button class="btn btn-secondary" type="button" data-open-load>
+        <svg class="icon" aria-hidden="true"><use href="#i-load"></use></svg>
+        加载已有结果
+      </button>
+    </div>
+  </div>
+</section>
+{% endblock %}

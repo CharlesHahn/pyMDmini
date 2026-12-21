@@ -1,0 +1,229 @@
+{
+  "id": "05b_nh3_improper",
+  "title": "平面外弯曲：NH₃ 的 improper dihedral",
+  "summary": "以平衡金字塔构型构建 NH₃（N–H = 0.101 nm、∠HNH = 107.8°、N 高出 H₃ 平面 0.036351 nm），用单侧谐振 improper 势 U = ½k(χ − χ₀)²（k = 120 kJ/(mol·rad²)）描述 N 原子偏离 H₃ 平面的伞式振动；初速度按零总动量设置（N 与 3 个 H 沿 z 反向运动），使分子质心保持固定。",
+  "category": "分子结构",
+  "concepts": [
+    "improper dihedral",
+    "out-of-plane bending",
+    "inversion",
+    "NH3",
+    "harmonic potential"
+  ],
+  "tags": [
+    "NVE",
+    "improper",
+    "NH3",
+    "umbrella"
+  ],
+  "difficulty": 3,
+  "order": 60,
+  "system": {
+    "box": null,
+    "atoms": [
+      {
+        "name": "H1",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          0.0,
+          0.094231621748,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          -0.5853661322385588
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "H2",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          0.081606978274,
+          -0.047115810874,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          -0.5853661322385588
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "H3",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          -0.081606978274,
+          -0.047115810874,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          -0.5853661322385588
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "N",
+        "mass": 14.0,
+        "charge": 0.0,
+        "position": [
+          0.0,
+          0.0,
+          0.036351086128
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.1264390845635287
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      }
+    ],
+    "bonds": [
+      {
+        "i": 3,
+        "j": 0,
+        "k": 300000.0,
+        "r0": 0.101
+      },
+      {
+        "i": 3,
+        "j": 1,
+        "k": 300000.0,
+        "r0": 0.101
+      },
+      {
+        "i": 3,
+        "j": 2,
+        "k": 300000.0,
+        "r0": 0.101
+      }
+    ],
+    "angles": [
+      {
+        "i": 0,
+        "j": 3,
+        "k": 1,
+        "k_theta": 350.0,
+        "theta0": 1.88146493365
+      },
+      {
+        "i": 1,
+        "j": 3,
+        "k": 2,
+        "k_theta": 350.0,
+        "theta0": 1.88146493365
+      },
+      {
+        "i": 0,
+        "j": 3,
+        "k": 2,
+        "k_theta": 350.0,
+        "theta0": 1.88146493365
+      }
+    ],
+    "dihedrals": [],
+    "impropers": [
+      {
+        "i": 0,
+        "j": 1,
+        "k": 2,
+        "l": 3,
+        "k_improper": 120.0,
+        "chi0": -0.657136186003
+      }
+    ]
+  },
+  "nonbonded": {
+    "lj": false,
+    "coulomb": false,
+    "cutoff": null,
+    "rlist": null,
+    "neighbor_rebuild": 1,
+    "use_neighbor_list": false
+  },
+  "run": {
+    "dt": 0.0003,
+    "steps": 4000,
+    "seed": 42,
+    "ensemble": "NVE",
+    "initial_temperature": null,
+    "sample_stride": 20,
+    "frame_stride": 80
+  },
+  "parameters": [
+    {
+      "key": "improper_k",
+      "path": "system.impropers.0.k_improper",
+      "label": "improper 力常数 k_χ",
+      "unit": "kJ/(mol·rad²)",
+      "value": 120.0,
+      "min": 20.0,
+      "max": 400.0,
+      "step": 10.0,
+      "description": "单侧谐振势 U = ½k(χ − χ₀)² 的曲率；决定 N 原子伞式振动的频率与回复力强弱，k 越大 N 越难偏离 H₃ 平面。"
+    }
+  ],
+  "observables": [
+    {
+      "key": "energy.terms.bond",
+      "label": "键伸缩势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#0f766e"
+    },
+    {
+      "key": "energy.terms.angle",
+      "label": "键角弯曲势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#d97706"
+    },
+    {
+      "key": "energy.terms.improper",
+      "label": "improper 势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#e11d48"
+    },
+    {
+      "key": "energy.kinetic",
+      "label": "动能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#2563eb"
+    },
+    {
+      "key": "energy.total",
+      "label": "总能量",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#334155"
+    },
+    {
+      "key": "structure.improper_0_1_2_3",
+      "label": "improper 二面角 χ (H1–H2–H3–N)",
+      "unit": "deg",
+      "group": "structure",
+      "color": "#7c3aed"
+    }
+  ],
+  "checks": [
+    {
+      "label": "NH₃ NVE 能量守恒",
+      "kind": "energy_drift_percent",
+      "max": 1.0
+    }
+  ]
+}

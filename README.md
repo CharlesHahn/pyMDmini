@@ -9,6 +9,24 @@
 
 同时配套丰富的 **授课辅助资料**（概念图解、系综对比、力场说明、工作流图示等幻灯片素材）以及最终的 **授课 PPT/PDF**。
 
+## 🚀 DuIvyEngine v0.1（新：教学原生 MD 引擎 + CLI + Web 实验台）
+
+`duivyengine/` 是本仓库的主线 Python 包：**纯 Python + NumPy 教学原生分子动力学引擎**、命令行 **`die`** 与内容驱动的 **Web 实验台**（FastAPI + Jinja2 + 原生 ES Modules + 本地 Mol* + 实时 Canvas 曲线）。已内置 10 个课程场景（自由粒子 → 非键相互作用 → 键/角/二面角/improper → LJ 流体 NVE/NVT/NPT → 真空水初探）。
+
+```bash
+cd duivyengine
+pip install -e .           # Web 依赖默认安装，无需 Node 构建
+
+die list                   # 查看内置课程
+die run 06_lj_nve          # 命令行运行并归档 run.json / trajectory.pdb / observables.json / run.log
+die validate               # 校验内容
+die web                    # 启动 Web 实验台（默认 127.0.0.1:8888，自动打开浏览器）
+```
+
+Web 实验台包含：Mol* 3D 结构与周期盒子、逐帧轨迹回放、能量分解/温度/压力/盒长/结构量实时曲线、白盒阶段透视（邻表→半踢→漂移→势能/力→恒温/恒压）、参数滑块、暂停/单步/重置/停止、结果归档下载、浅/深主题与响应式布局。
+
+完整使用说明见 [`duivyengine/README.md`](duivyengine/README.md)；设计文档见 [`duivyengine/docs/DESIGN.md`](duivyengine/docs/DESIGN.md)；中文/英文文档见 [`duivyengine/docs_zh/README.md`](duivyengine/docs_zh/README.md) 与 [`duivyengine/docs_en/README.md`](duivyengine/docs_en/README.md)。旧版纯 Python 教学引擎已归档于 `courseware/legacy_pymdmini/`。
+
 ## 📦 仓库内容
 
 | 目录 / 文件 | 说明 |

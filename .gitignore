@@ -27,3 +27,7 @@ courseware/legacy_pymdmini/new_md_show.mp4
 
 # Dev tools
 .pytest_cache/
+
+# DuIvyEngine local runs / scratch
+die_runs/
+duivyengine/temp/

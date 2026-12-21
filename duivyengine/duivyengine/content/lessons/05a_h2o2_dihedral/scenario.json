@@ -1,0 +1,223 @@
+{
+  "id": "05a_h2o2_dihedral",
+  "title": "二面角扭转：H₂O₂ 的 proper dihedral",
+  "summary": "以 H–O–O–H 链构建 H₂O₂ 模型（两 HOO 角 100°、初始二面角 φ = 60°），在周期扭转势 U = k[1 + cos(nφ − δ)]（k = 8 kJ/mol、n = 2、δ = π）下绕 O–O 键扭转：总能量 14.016 kJ/mol 低于势垒 16 kJ/mol，二面角被限制在顺式势阱内绕 0° 往返（约 ±60°）；观察扭转势能与动能、键角耦合的周期交换。",
+  "category": "分子结构",
+  "concepts": [
+    "proper dihedral",
+    "torsional potential",
+    "periodicity",
+    "conformational barrier",
+    "H2O2"
+  ],
+  "tags": [
+    "NVE",
+    "dihedral",
+    "torsion",
+    "H2O2"
+  ],
+  "difficulty": 3,
+  "order": 50,
+  "system": {
+    "box": null,
+    "atoms": [
+      {
+        "name": "H1",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          -0.016496576878,
+          0.093556736536,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "O1",
+        "mass": 16.0,
+        "charge": 0.0,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "O2",
+        "mass": 16.0,
+        "charge": 0.0,
+        "position": [
+          0.148,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      },
+      {
+        "name": "H2",
+        "mass": 1.008,
+        "charge": 0.0,
+        "position": [
+          0.164496576878,
+          0.046778368268,
+          0.081022510535
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          2.0
+        ],
+        "sigma": 0.0,
+        "epsilon": 0.0
+      }
+    ],
+    "bonds": [
+      {
+        "i": 0,
+        "j": 1,
+        "k": 200000.0,
+        "r0": 0.095
+      },
+      {
+        "i": 1,
+        "j": 2,
+        "k": 200000.0,
+        "r0": 0.148
+      },
+      {
+        "i": 2,
+        "j": 3,
+        "k": 200000.0,
+        "r0": 0.095
+      }
+    ],
+    "angles": [
+      {
+        "i": 0,
+        "j": 1,
+        "k": 2,
+        "k_theta": 400.0,
+        "theta0": 1.745329251994
+      },
+      {
+        "i": 1,
+        "j": 2,
+        "k": 3,
+        "k_theta": 400.0,
+        "theta0": 1.745329251994
+      }
+    ],
+    "dihedrals": [
+      {
+        "i": 0,
+        "j": 1,
+        "k": 2,
+        "l": 3,
+        "k_phi": 8.0,
+        "n": 2,
+        "delta": 3.14159265359
+      }
+    ],
+    "impropers": []
+  },
+  "nonbonded": {
+    "lj": false,
+    "coulomb": false,
+    "cutoff": null,
+    "rlist": null,
+    "neighbor_rebuild": 1,
+    "use_neighbor_list": false
+  },
+  "run": {
+    "dt": 0.0005,
+    "steps": 4000,
+    "seed": 42,
+    "ensemble": "NVE",
+    "initial_temperature": null,
+    "sample_stride": 25,
+    "frame_stride": 100
+  },
+  "parameters": [
+    {
+      "key": "dihedral_k",
+      "path": "system.dihedrals.0.k_phi",
+      "label": "扭转力常数 k_φ",
+      "unit": "kJ/mol",
+      "value": 8.0,
+      "min": 0.0,
+      "max": 30.0,
+      "step": 1.0,
+      "description": "周期扭转势 U = k[1 + cos(nφ − δ)] 的幅度；势垒高度为 2k（默认 16 kJ/mol）。k 越大，绕 O–O 键扭转越快、势能向动能的转换越剧烈。"
+    }
+  ],
+  "observables": [
+    {
+      "key": "energy.terms.bond",
+      "label": "键伸缩势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#0f766e"
+    },
+    {
+      "key": "energy.terms.angle",
+      "label": "键角弯曲势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#d97706"
+    },
+    {
+      "key": "energy.terms.dihedral",
+      "label": "二面角扭转势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#7c3aed"
+    },
+    {
+      "key": "energy.kinetic",
+      "label": "动能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#2563eb"
+    },
+    {
+      "key": "energy.total",
+      "label": "总能量",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#334155"
+    },
+    {
+      "key": "structure.dihedral_0_1_2_3",
+      "label": "二面角 φ (H1–O1–O2–H2)",
+      "unit": "deg",
+      "group": "structure",
+      "color": "#e11d48"
+    }
+  ],
+  "checks": [
+    {
+      "label": "H₂O₂ NVE 能量守恒",
+      "kind": "energy_drift_percent",
+      "max": 1.0
+    }
+  ]
+}

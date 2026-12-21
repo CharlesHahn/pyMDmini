@@ -1,0 +1,164 @@
+{
+  "id": "02_nonbonded",
+  "title": "非键相互作用：Lennard-Jones + Coulomb 双粒子",
+  "summary": "两个带相反电荷的粒子在 LJ 12-6 排斥-色散势与库仑吸引共同作用下相向加速，在约 0.21–1.0 nm 之间大幅往返振荡：观察 F = −dU/dr、LJ 的短程排斥墙与库仑长程吸引的竞争，以及孤立体系的总能量守恒。",
+  "category": "力学基础",
+  "concepts": [
+    "Lennard-Jones potential",
+    "Coulomb interaction",
+    "Lorentz-Berthelot mixing",
+    "nonbonded interaction",
+    "energy conservation"
+  ],
+  "tags": [
+    "NVE",
+    "LJ",
+    "Coulomb",
+    "nonbonded"
+  ],
+  "difficulty": 1,
+  "order": 20,
+  "system": {
+    "box": null,
+    "atoms": [
+      {
+        "name": "A",
+        "mass": 12.0,
+        "charge": 0.5,
+        "position": [
+          -0.5,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.3,
+        "epsilon": 0.5
+      },
+      {
+        "name": "B",
+        "mass": 12.0,
+        "charge": -0.5,
+        "position": [
+          0.5,
+          0.0,
+          0.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "sigma": 0.3,
+        "epsilon": 0.5
+      }
+    ],
+    "bonds": [],
+    "angles": [],
+    "dihedrals": [],
+    "impropers": []
+  },
+  "nonbonded": {
+    "lj": true,
+    "coulomb": true,
+    "cutoff": null,
+    "rlist": null,
+    "neighbor_rebuild": 1,
+    "use_neighbor_list": false
+  },
+  "run": {
+    "dt": 0.001,
+    "steps": 1000,
+    "seed": 42,
+    "ensemble": "NVE",
+    "initial_temperature": null,
+    "sample_stride": 10,
+    "frame_stride": 20
+  },
+  "parameters": [
+    {
+      "key": "q_A",
+      "path": "system.atoms.0.charge",
+      "label": "A 粒子电荷 q_A",
+      "unit": "e",
+      "value": 0.5,
+      "min": -1.0,
+      "max": 1.0,
+      "step": 0.1,
+      "description": "A 粒子的电荷；与 q_B 同号时库仑力排斥、异号时吸引，乘积 q_A·q_B 决定库仑势的大小与符号。"
+    },
+    {
+      "key": "q_B",
+      "path": "system.atoms.1.charge",
+      "label": "B 粒子电荷 q_B",
+      "unit": "e",
+      "value": -0.5,
+      "min": -1.0,
+      "max": 1.0,
+      "step": 0.1,
+      "description": "B 粒子的电荷；可试着把两个电荷改为同号，观察粒子由相向运动变为相互远离。"
+    },
+    {
+      "key": "sigma_A",
+      "path": "system.atoms.0.sigma",
+      "label": "A 粒子 LJ σ_A",
+      "unit": "nm",
+      "value": 0.3,
+      "min": 0.2,
+      "max": 0.5,
+      "step": 0.01,
+      "description": "LJ 势的零势能距离；两粒子混合采用 Lorentz–Berthelot 规则 σ_ij = (σ_A + σ_B)/2，因此改变 σ_A 等价于调节混合直径 σ_ij。"
+    },
+    {
+      "key": "epsilon_A",
+      "path": "system.atoms.0.epsilon",
+      "label": "A 粒子 LJ ε_A",
+      "unit": "kJ/mol",
+      "value": 0.5,
+      "min": 0.1,
+      "max": 2.0,
+      "step": 0.1,
+      "description": "LJ 势阱深度；混合规则 ε_ij = √(ε_A ε_B)，改变 ε_A 调节排斥墙的软硬与色散吸引强度。"
+    }
+  ],
+  "observables": [
+    {
+      "key": "energy.terms.lj",
+      "label": "LJ 势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#0f766e"
+    },
+    {
+      "key": "energy.terms.coulomb",
+      "label": "库仑势能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#d97706"
+    },
+    {
+      "key": "energy.kinetic",
+      "label": "动能",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#2563eb"
+    },
+    {
+      "key": "energy.total",
+      "label": "总能量",
+      "unit": "kJ/mol",
+      "group": "energy",
+      "color": "#334155"
+    }
+  ],
+  "checks": [
+    {
+      "label": "两体 NVE 能量守恒",
+      "kind": "energy_drift_percent",
+      "max": 1.0
+    }
+  ]
+}

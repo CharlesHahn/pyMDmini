@@ -1,0 +1,711 @@
+/* DuIvyEngine — shared frontend utilities (theme, sidebar, modal, toast, API, formatting). */
+
+export const SERIES_PALETTE = [
+  "#0f766e", "#c97a1a", "#3d6a9e", "#b34858", "#6b5ca8",
+  "#2f855a", "#8a5a2b", "#0e7490", "#9333ea", "#64748b",
+  "#d97706", "#1f8a63",
+];
+
+const GROUP_TITLES = {
+  energy: "能量分解",
+  thermo: "热力学状态",
+  thermodynamic: "热力学状态",
+  structure: "结构观测量",
+  kinetic: "动能",
+  dynamics: "动力学演化",
+  trajectory: "轨迹演化",
+  other: "其他观测量",
+};
+
+const ENERGY_TERM_LABELS = {
+  lj: "LJ 势能",
+  coulomb: "静电势能",
+  bond: "键势能",
+  angle: "键角势能",
+  dihedral: "二面角势能",
+  improper: "非平面势能",
+};
+
+export function groupTitle(group) {
+  const key = String(group || "").trim();
+  if (!key) return "观测量";
+  const lookup = key.toLowerCase();
+  const mapped = Object.prototype.hasOwnProperty.call(GROUP_TITLES, lookup) ? GROUP_TITLES[lookup] : key;
+  return sanitizeText(mapped, 48);
+}
+
+export function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+export function qsa(selector, root = document) {
+  return root ? Array.from(root.querySelectorAll(selector)) : [];
+}
+
+export function pathGet(obj, path) {
+  if (obj === null || obj === undefined) return undefined;
+  if (Array.isArray(path)) {
+    let cur = obj;
+    for (const key of path) {
+      if (cur === null || cur === undefined) return undefined;
+      cur = cur[key];
+    }
+    return cur;
+  }
+  if (typeof path !== "string" || !path) return undefined;
+  let cur = obj;
+  for (const part of path.split(".")) {
+    if (cur === null || cur === undefined) return undefined;
+    cur = cur[part];
+  }
+  return cur;
+}
+
+export function toFiniteNumber(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const type = typeof value;
+  if (type === "boolean" || type === "object" || type === "bigint" || type === "symbol" || type === "function") {
+    return null;
+  }
+  const num = type === "string" ? Number(value.trim()) : Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+
+export function sanitizeText(value, maxLength = 120) {
+  if (value === null || value === undefined) return "";
+  let text = String(value).replace(CONTROL_CHARS, "").replace(/\s+/g, " ").trim();
+  const limit = Number.isFinite(maxLength) && maxLength > 0 ? maxLength : 120;
+  if (text.length > limit) text = `${text.slice(0, Math.max(1, limit - 1))}…`;
+  return text;
+}
+
+/**
+ * Strict hex colour validation: only #rgb / #rrggbb are accepted, normalized to
+ * lowercase #rrggbb. Anything else returns fallback (or null when none given).
+ */
+export function safeColor(value, fallback = null) {
+  let out = null;
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(text)) {
+      out = text.toLowerCase();
+    } else if (/^#[0-9a-fA-F]{3}$/.test(text)) {
+      const h = text.slice(1).toLowerCase();
+      out = `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`;
+    }
+  }
+  if (out) return out;
+  if (fallback !== null && fallback !== undefined) return safeColor(fallback, null);
+  return null;
+}
+
+export function safeObservableKey(value) {
+  if (typeof value !== "string") return "";
+  const key = value.trim();
+  if (!key || key.length > 120) return "";
+  if (!/^[A-Za-z0-9_.\-]+$/.test(key)) return "";
+  return key;
+}
+
+function groupThousands(text) {
+  const parts = text.split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return parts.join(".");
+}
+
+function trimZeros(text) {
+  if (!text.includes(".")) return text;
+  return text.replace(/\.?0+$/, "");
+}
+
+export function formatNumber(value, options = {}) {
+  const num = toFiniteNumber(value);
+  if (num === null) return "—";
+  const opts = options || {};
+  if (Math.abs(num) < 1e-12) return "0";
+  const abs = Math.abs(num);
+  if (abs >= 1e7 || abs < 1e-4) {
+    const digits = opts.digits !== undefined ? opts.digits : 2;
+    return num.toExponential(digits).replace("e+", "e");
+  }
+  let digits;
+  if (opts.digits !== undefined) {
+    digits = opts.digits;
+  } else if (abs >= 10000) {
+    digits = 0;
+  } else if (abs >= 100) {
+    digits = 1;
+  } else if (abs >= 1) {
+    digits = 2;
+  } else if (abs >= 0.01) {
+    digits = 4;
+  } else {
+    digits = 5;
+  }
+  let out = abs.toFixed(digits);
+  if (opts.trim !== false) out = trimZeros(out);
+  out = groupThousands(out);
+  return (num < 0 ? "-" : opts.sign ? "+" : "") + out;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+export function createSvgIcon(symbolId) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", `#${symbolId}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+/* ---------------- Observables ---------------- */
+
+function structureObservableMeta(key) {
+  const match = /^(bond|angle|dihedral|improper)_([0-9_]+)$/.exec(key);
+  if (match) {
+    const kind = match[1];
+    const idx = sanitizeText(match[2].split("_").join("–"), 32);
+    if (kind === "bond") return { label: sanitizeText(`键长 ${idx}`, 60), unit: "nm" };
+    if (kind === "angle") return { label: sanitizeText(`键角 ${idx}`, 60), unit: "deg" };
+    if (kind === "dihedral") return { label: sanitizeText(`二面角 ${idx}`, 60), unit: "deg" };
+    return { label: sanitizeText(`非平面 ${idx}`, 60), unit: "deg" };
+  }
+  return { label: sanitizeText(key, 60) || "观测量", unit: "" };
+}
+
+export function deriveObservablesMeta(samples) {
+  const list = Array.isArray(samples) ? samples.filter((s) => s && typeof s === "object") : [];
+  if (!list.length) return [];
+  const probe = list.slice(0, 400);
+  const first = probe[0];
+  const meta = [];
+  const seen = new Set();
+  const add = (key, label, unit, group, color) => {
+    const safeKey = safeObservableKey(key);
+    if (!safeKey || seen.has(safeKey)) return;
+    seen.add(safeKey);
+    meta.push({
+      key: safeKey,
+      label: sanitizeText(label || safeKey, 80),
+      unit: sanitizeText(unit || "", 24),
+      group: sanitizeText(group || "other", 40) || "other",
+      color,
+    });
+  };
+  const stats = (key) => {
+    let has = false;
+    let nonZero = false;
+    for (const sample of probe) {
+      const value = toFiniteNumber(pathGet(sample, key));
+      if (value !== null) {
+        has = true;
+        if (Math.abs(value) > 1e-12) nonZero = true;
+      }
+    }
+    return { has, nonZero };
+  };
+
+  const energy0 = first.energy && typeof first.energy === "object" ? first.energy : null;
+  if (energy0) {
+    const termNames = [];
+    const termSeen = new Set();
+    for (const sample of probe) {
+      const terms = sample.energy && typeof sample.energy === "object" && sample.energy.terms && typeof sample.energy.terms === "object"
+        ? sample.energy.terms
+        : null;
+      if (!terms) continue;
+      for (const name of Object.keys(terms)) {
+        const safeTerm = String(name).trim();
+        if (!safeTerm || safeTerm.length > 60 || !/^[A-Za-z0-9_\-]+$/.test(safeTerm)) continue;
+        if (termSeen.has(safeTerm)) continue;
+        termSeen.add(safeTerm);
+        termNames.push(safeTerm);
+      }
+    }
+    if (stats("energy.total").has) add("energy.total", "总能量", "kJ/mol", "energy");
+    if (stats("energy.kinetic").has) add("energy.kinetic", "动能", "kJ/mol", "energy");
+    if (termNames.length) {
+      for (const term of termNames) {
+        const key = `energy.terms.${term}`;
+        const termLabel = Object.prototype.hasOwnProperty.call(ENERGY_TERM_LABELS, term)
+          ? ENERGY_TERM_LABELS[term]
+          : `势能项 ${sanitizeText(term, 40)}`;
+        if (stats(key).has) add(key, termLabel, "kJ/mol", "energy");
+      }
+    } else {
+      const potential = stats("energy.potential");
+      if (potential.has && potential.nonZero) add("energy.potential", "势能", "kJ/mol", "energy");
+    }
+  }
+
+  const temperature = stats("temperature");
+  if (temperature.has && temperature.nonZero) add("temperature", "温度", "K", "thermo");
+  if (stats("pressure").has) add("pressure", "压力", "bar", "thermo");
+  const virial = stats("virial");
+  if (virial.has && virial.nonZero) add("virial", "维里", "kJ/mol", "thermo");
+
+  const structureKeys = [];
+  const structureSeen = new Set();
+  for (const sample of probe) {
+    if (!sample.structure || typeof sample.structure !== "object") continue;
+    for (const key of Object.keys(sample.structure)) {
+      if (structureSeen.has(key)) continue;
+      structureSeen.add(key);
+      structureKeys.push(key);
+    }
+  }
+  for (const key of structureKeys) {
+    if (!stats(`structure.${key}`).has) continue;
+    const sm = structureObservableMeta(key);
+    add(`structure.${key}`, sm.label, sm.unit, "structure");
+  }
+
+  // Unknown top-level sample keys are intentionally ignored so internal
+  // engine fields can never surface as raw developer labels in charts.
+  return meta.map((item, index) => ({
+    ...item,
+    color: safeColor(item.color) || SERIES_PALETTE[index % SERIES_PALETTE.length],
+  }));
+}
+
+export function normalizeObservablesMeta(metaList, samples) {
+  const list = Array.isArray(metaList) ? metaList : [];
+  if (!list.length) return deriveObservablesMeta(samples || []);
+  const fallback = new Map(
+    deriveObservablesMeta(samples || []).map((item) => [item.key, item])
+  );
+  const out = [];
+  const seen = new Set();
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const key = safeObservableKey(raw.key || raw.path || raw.field);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const fb = fallback.get(key) || {};
+    const group = sanitizeText(raw.group || fb.group || inferGroupFromKey(key), 40) || "other";
+    const index = out.length;
+    out.push({
+      key,
+      label: sanitizeText(raw.label || fb.label || key, 80),
+      unit: sanitizeText(raw.unit !== undefined && raw.unit !== null ? raw.unit : fb.unit || "", 24),
+      group,
+      color: safeColor(raw.color) || safeColor(fb.color) || SERIES_PALETTE[index % SERIES_PALETTE.length],
+    });
+  }
+  return out;
+}
+
+function inferGroupFromKey(key) {
+  if (key.startsWith("energy.")) return "energy";
+  if (key === "temperature" || key === "pressure" || key === "virial") return "thermo";
+  if (key.startsWith("structure.")) return "structure";
+  return "other";
+}
+
+export function observableValue(sample, key) {
+  return toFiniteNumber(pathGet(sample, key));
+}
+
+export function xValueOfSample(sample) {
+  const time = toFiniteNumber(sample && sample.time);
+  if (time !== null) return time;
+  const step = toFiniteNumber(sample && sample.step);
+  return step !== null ? step : 0;
+}
+
+export function xLabelForSamples(samples) {
+  if (Array.isArray(samples) && samples.length && samples[0] && samples[0].time !== undefined) {
+    return "时间 (ps)";
+  }
+  return "步数 (step)";
+}
+
+/* ---------------- Theme ---------------- */
+
+export function getTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  const btn = document.getElementById("themeToggle");
+  if (btn) {
+    btn.setAttribute("aria-label", next === "dark" ? "切换到浅色主题" : "切换到深色主题");
+    btn.setAttribute("title", next === "dark" ? "切换到浅色主题" : "切换到深色主题");
+  }
+  try {
+    localStorage.setItem("die-theme", next);
+  } catch (err) {
+    /* storage may be unavailable; theme still applies for this page */
+  }
+  window.dispatchEvent(new CustomEvent("die:themechange", { detail: { theme: next } }));
+}
+
+function initThemeToggle() {
+  const btn = document.getElementById("themeToggle");
+  applyTheme(getTheme());
+  if (!btn || btn.dataset.bound === "1") return;
+  btn.dataset.bound = "1";
+  btn.addEventListener("click", () => {
+    applyTheme(getTheme() === "dark" ? "light" : "dark");
+  });
+}
+
+/* ---------------- Toast ---------------- */
+
+const TOAST_ICONS = Object.assign(Object.create(null), {
+  info: "i-info",
+  success: "i-check-circle",
+  warning: "i-alert",
+  error: "i-alert",
+});
+
+export function showToast(message, options = {}) {
+  const region = document.getElementById("toastRegion");
+  if (!region) return;
+  const opts = typeof options === "string" ? { type: options } : options || {};
+  const type = opts.type || "info";
+  const duration = opts.duration !== undefined ? opts.duration : 4200;
+  const el = document.createElement("div");
+  el.className = `toast toast-${type}`;
+  el.setAttribute("role", type === "error" ? "alert" : "status");
+  const iconWrap = document.createElement("span");
+  iconWrap.className = "toast-icon";
+  iconWrap.appendChild(createSvgIcon(TOAST_ICONS[type] || TOAST_ICONS.info));
+  const text = document.createElement("span");
+  text.className = "toast-message";
+  text.textContent = message || "";
+  const close = document.createElement("button");
+  close.className = "toast-close";
+  close.type = "button";
+  close.setAttribute("aria-label", "关闭通知");
+  close.appendChild(createSvgIcon("i-x"));
+  el.append(iconWrap, text, close);
+  region.appendChild(el);
+  while (region.children.length > 4) region.removeChild(region.firstChild);
+  let timer = null;
+  const dismiss = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (!el.isConnected || el.classList.contains("is-leaving")) return;
+    el.classList.add("is-leaving");
+    setTimeout(() => el.remove(), 260);
+  };
+  close.addEventListener("click", dismiss);
+  if (duration > 0) timer = setTimeout(dismiss, duration);
+}
+
+/* ---------------- API ---------------- */
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status || 0;
+  }
+}
+
+async function parseErrorDetail(response) {
+  let detail = "";
+  try {
+    const text = await response.text();
+    if (text) {
+      try {
+        const data = JSON.parse(text);
+        if (data && typeof data.detail === "string") detail = data.detail;
+        else if (data && data.detail !== undefined) detail = JSON.stringify(data.detail);
+        else if (data && typeof data.message === "string") detail = data.message;
+        else detail = text.slice(0, 300);
+      } catch (err) {
+        detail = text.slice(0, 300);
+      }
+    }
+  } catch (err) {
+    detail = "";
+  }
+  return detail || `HTTP ${response.status}`;
+}
+
+export async function apiFetchJson(url, options = {}) {
+  const init = { ...options };
+  init.headers = { Accept: "application/json", ...(options.headers || {}) };
+  let response;
+  try {
+    response = await fetch(url, init);
+  } catch (err) {
+    throw new ApiError("网络请求失败，请确认本地服务仍在运行。", 0);
+  }
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response);
+    throw new ApiError(detail, response.status);
+  }
+  try {
+    return await response.json();
+  } catch (err) {
+    throw new ApiError("服务器返回的数据不是有效的 JSON。", response.status);
+  }
+}
+
+export async function apiFetchText(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, { ...options, headers: { Accept: "text/plain", ...(options.headers || {}) } });
+  } catch (err) {
+    throw new ApiError("网络请求失败，请确认本地服务仍在运行。", 0);
+  }
+  if (!response.ok) {
+    const detail = await parseErrorDetail(response);
+    throw new ApiError(detail, response.status);
+  }
+  return response.text();
+}
+
+export async function apiPostJson(url, body) {
+  return apiFetchJson(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+/* ---------------- Modal ---------------- */
+
+let modalLastFocus = null;
+let modalKeyHandler = null;
+let modalInertEls = [];
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function setBackgroundInert(active) {
+  if (active) {
+    modalInertEls = [".topbar", "#appShell", ".skip-link", ".site-footer"]
+      .map((selector) => document.querySelector(selector))
+      .filter((el) => el && !el.inert);
+    for (const el of modalInertEls) {
+      el.inert = true;
+      el.setAttribute("aria-hidden", "true");
+    }
+  } else {
+    for (const el of modalInertEls) {
+      el.inert = false;
+      el.removeAttribute("aria-hidden");
+    }
+    modalInertEls = [];
+  }
+}
+
+export function openModal(modal) {
+  if (!modal) return;
+  modalLastFocus = document.activeElement;
+  modal.hidden = false;
+  modal.removeAttribute("aria-hidden");
+  document.body.classList.add("modal-open");
+  setBackgroundInert(true);
+  const focusTarget =
+    modal.querySelector("[data-autofocus]") ||
+    modal.querySelector("input:not([disabled])") ||
+    modal.querySelector(FOCUSABLE_SELECTOR);
+  if (focusTarget) {
+    setTimeout(() => {
+      if (modal.hidden) return;
+      try {
+        focusTarget.focus({ preventScroll: true });
+      } catch (err) {
+        focusTarget.focus();
+      }
+      if (focusTarget.tagName === "INPUT") focusTarget.select();
+    }, 30);
+  }
+  if (modalKeyHandler) document.removeEventListener("keydown", modalKeyHandler);
+  modalKeyHandler = (event) => {
+    if (modal.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeModal(modal);
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = Array.from(modal.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (el) => !el.hidden && el.getClientRects().length > 0
+    );
+    if (!items.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || !modal.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  document.addEventListener("keydown", modalKeyHandler);
+}
+
+export function closeModal(modal) {
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  modal.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("modal-open");
+  if (modalKeyHandler) {
+    document.removeEventListener("keydown", modalKeyHandler);
+    modalKeyHandler = null;
+  }
+  setBackgroundInert(false);
+  if (modalLastFocus && typeof modalLastFocus.focus === "function" && modalLastFocus.isConnected) {
+    const target = modalLastFocus;
+    modalLastFocus = null;
+    try {
+      target.focus({ preventScroll: true });
+    } catch (err) {
+      /* ignore focus restoration failures */
+    }
+  } else {
+    modalLastFocus = null;
+  }
+}
+
+function initModalHelpers() {
+  const loadModal = document.getElementById("loadModal");
+  if (!loadModal) return;
+  const openLoadModal = () => {
+    if (document.body.classList.contains("sidebar-open")) closeSidebar();
+    const errorBox = document.getElementById("loadModalError");
+    if (errorBox) {
+      errorBox.hidden = true;
+      errorBox.textContent = "";
+    }
+    openModal(loadModal);
+  };
+  qsa("[data-open-load]").forEach((btn) => {
+    if (btn.dataset.loadBound === "1") return;
+    btn.dataset.loadBound = "1";
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      openLoadModal();
+    });
+  });
+  loadModal.addEventListener("click", (event) => {
+    if (event.target && event.target.closest("[data-modal-close]")) {
+      closeModal(loadModal);
+    }
+  });
+  const form = document.getElementById("loadModalForm");
+  const input = document.getElementById("loadPathInput");
+  const submit = document.getElementById("loadModalSubmit");
+  const errorBox = document.getElementById("loadModalError");
+  if (!form || !input || !submit) return;
+  input.addEventListener("input", () => {
+    if (errorBox) {
+      errorBox.hidden = true;
+      errorBox.textContent = "";
+    }
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const rawPath = input.value.trim();
+    if (!rawPath) {
+      if (errorBox) {
+        errorBox.textContent = "请输入包含 run.json 的运行目录路径。";
+        errorBox.hidden = false;
+      }
+      input.focus();
+      return;
+    }
+    submit.disabled = true;
+    submit.classList.add("is-loading");
+    if (errorBox) errorBox.hidden = true;
+    try {
+      const result = await apiPostJson("/api/runs/load", { path: rawPath });
+      const runId = result && result.run_id;
+      if (!runId) throw new ApiError("服务器未返回 run_id。", 500);
+      window.location.assign(`/results/${encodeURIComponent(runId)}`);
+    } catch (err) {
+      const message = err && err.message ? err.message : "加载失败";
+      if (errorBox) {
+        errorBox.textContent = message;
+        errorBox.hidden = false;
+      }
+      showToast(`加载结果失败：${message}`, { type: "error" });
+      submit.disabled = false;
+      submit.classList.remove("is-loading");
+    }
+  });
+}
+
+/* ---------------- Sidebar ---------------- */
+
+function closeSidebar() {
+  document.body.classList.remove("sidebar-open");
+  const btn = document.getElementById("menuToggle");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+  if (backdrop) backdrop.hidden = true;
+}
+
+function initSidebar() {
+  const btn = document.getElementById("menuToggle");
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  if (!btn || !sidebar) return;
+  if (btn.dataset.bound === "1") return;
+  btn.dataset.bound = "1";
+  const open = () => {
+    document.body.classList.add("sidebar-open");
+    btn.setAttribute("aria-expanded", "true");
+    if (backdrop) backdrop.hidden = false;
+  };
+  btn.addEventListener("click", () => {
+    if (document.body.classList.contains("sidebar-open")) closeSidebar();
+    else open();
+  });
+  if (backdrop) {
+    backdrop.addEventListener("click", (event) => {
+      event.preventDefault();
+      closeSidebar();
+    });
+  }
+  sidebar.addEventListener("click", (event) => {
+    const link = event.target && event.target.closest ? event.target.closest("a") : null;
+    if (link && window.matchMedia("(max-width: 960px)").matches) closeSidebar();
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 960 && document.body.classList.contains("sidebar-open")) closeSidebar();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const loadModal = document.getElementById("loadModal");
+    if (loadModal && !loadModal.hidden) {
+      closeModal(loadModal);
+      return;
+    }
+    if (document.body.classList.contains("sidebar-open")) closeSidebar();
+  });
+}
+
+/* ---------------- Boot ---------------- */
+
+function boot() {
+  initThemeToggle();
+  initSidebar();
+  initModalHelpers();
+  document.documentElement.classList.add("js-ready");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", boot, { once: true });
+} else {
+  boot();
+}

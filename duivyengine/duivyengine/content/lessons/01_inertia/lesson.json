@@ -1,0 +1,44 @@
+{
+  "id": "01_inertia",
+  "title": "惯性：不受力的自由粒子",
+  "subtitle": "从牛顿第一定律到 Velocity Verlet 的第一步",
+  "category": "力学基础",
+  "order": 10,
+  "summary": "单个自由粒子以初速度 v_x 做匀速直线运动：F = 0 → a = 0，动能 E_k = ½mv² 恒定不变，演示牛顿第一定律与 Velocity Verlet 在无力情形下的精确性。",
+  "concepts": [
+    "inertia",
+    "Newton's first law",
+    "velocity Verlet",
+    "kinetic energy"
+  ],
+  "tags": [
+    "NVE",
+    "free particle",
+    "inertia",
+    "energy conservation"
+  ],
+  "sections": [
+    {
+      "heading": "为什么从自由粒子开始",
+      "html": "<p>分子动力学（MD）的全部复杂性都建立在一条朴素方程上：<strong>F = m a</strong>。为了让这条方程在代码里“看得见”，我们从最简单的体系出发——一个<em>不受任何相互作用</em>的自由粒子。没有键、没有键角、没有非键对，也就没有势能：<span class=\"formula\">U = 0，F = −∇U = 0</span>。于是牛顿第一定律给出：<span class=\"formula\">a = 0，v(t) = v₀，r(t) = r₀ + v₀ t</span>。粒子以恒定速度做匀速直线运动，这正是“惯性”最纯粹的含义。</p><p>本场景中粒子 X 的质量为 <code>m = 1.0 g/mol</code>，初始位置在原点，初速度 <code>v₀ = (1.0, 0, 0) nm/ps</code>。能量只有动能：<span class=\"formula\">E_kin = ½ m v₀² = ½ × 1.0 × 1.0² = 0.5 kJ/mol</span>。这里用到了 MD 常用单位的便利换算：<span class=\"formula\">1 g/mol × (1 nm/ps)² = 1 kJ/mol</span>——因为 <code>1 g/mol = 10⁻³ kg/mol</code>，而 <code>(1 nm/ps)² = 10⁶ m²/s²</code>，两者相乘恰好是 <code>10³ J/mol = 1 kJ/mol</code>。</p><p>需要强调的是：<strong>没有力并不意味着没有运动</strong>。静止（<code>v₀ = 0</code>）只是惯性运动的一个特例；速度是体系的状态量，由初始条件决定，并在无外力时保持不变。这正是后续所有 MD 积分的基石：力只负责<em>改变</em>速度，而不是决定速度本身。</p>"
+    },
+    {
+      "heading": "场景配置与可调参数",
+      "html": "<p>本场景的 <code>scenario.json</code> 极其精简：单个原子、没有拓扑项、所有非键开关关闭（<code>lj = false</code>、<code>coulomb = false</code>），因此每一步的势能恒为 0。运行设置为 <code>dt = 0.01 ps</code>、<code>steps = 200</code>，总时长 <code>2.0 ps</code>；每 10 步采样一次观测量，每 20 步输出一帧 PDB 轨迹。</p><p>为了把“因果”变成可操作的实验，场景开放了两个参数：</p><ul><li><code>vx</code> → <code>system.atoms.0.velocity.0</code>：初速度分量，范围 −2.0 到 2.0 nm/ps。改变它会同时改变轨迹斜率与动能（按 v² 变化）；设为负值时粒子沿 −x 方向运动。</li><li><code>mass</code> → <code>system.atoms.0.mass</code>：粒子质量，范围 0.5 到 10.0 g/mol。在相同初速度下，动能与质量成正比，但匀速直线运动的几何轨迹<em>不变</em>——这直接体现了运动学与动力学的区别。</li></ul><p>与旧版把粒子放在原点静止的演示不同，本场景默认给粒子 <code>vx = 1.0 nm/ps</code>，让“匀速直线运动”与恒定动能直接可见；把 <code>vx</code> 调到 0 就回到静止特例，动能与总能量都变为 0。</p><p>在本场景中，Velocity Verlet 积分器在无力时简化为：<span class=\"formula\">v(t + Δt/2) = v(t)，r(t + Δt) = r(t) + v Δt，v(t + Δt) = v(t)</span>。没有任何近似误差，能量在浮点精度内严格守恒。</p>"
+    },
+    {
+      "heading": "你应该看到什么",
+      "html": "<p>图表中只会出现两条曲线：动能 <code>energy.kinetic</code>（暖琥珀色）与总能量 <code>energy.total</code>（石板灰）。它们应当<strong>完全重合</strong>，恒定在 <code>0.5 kJ/mol</code> 的水平线上。与此同时：</p><ul><li>势能恒为 0，因此总能量就是动能；</li><li>2.0 ps 后粒子从 <code>x = 0</code> 匀速移动到 <code>x = 2.0 nm</code>，可在 3D 视图中看到原子沿 x 轴匀速漂移；</li><li>由于只有一个粒子，去除了 3 个整体平动自由度后没有内部自由度，温度按约定返回 0；又因为没有模拟盒子，压力为 <code>null</code>；</li><li>由于没有任何拓扑，结构观测量为空对象。</li></ul><p>把 <code>vx</code> 调到 2.0 nm/ps 再运行一次，动能会变成 <code>2.0 kJ/mol</code>（变为 4 倍），2.0 ps 后位移变为 4.0 nm；而把 <code>mass</code> 调到 4.0 g/mol、保持 <code>vx = 1.0</code>，动能变成 <code>2.0 kJ/mol</code>，位移仍是 2.0 nm。这种“改一个量、看一个因果”的对照，是后续复杂体系调试直觉的起点。</p>"
+    },
+    {
+      "heading": "常见误区与边界",
+      "html": "<p>第一，<strong>不要把“无力”与“速度为 0”混为一谈</strong>。惯性是速度保持不变的倾向；在 MD 中我们很少真的模拟“完全没有力”的体系，但从这里可以理解：如果算出的力是 0（例如对称位置或恰好平衡），粒子会保持当前速度继续运动，而不是自动停下。</p><p>第二，<strong>温度与压力是统计量</strong>。单粒子没有热力学温度，也没有压强；本场景的 <code>temperature = 0</code>、<code>pressure = null</code> 是引擎的约定，而不是“温度真的等于绝对零度”。同样，NVE 能量守恒检查在单粒子上虽然也成立，但它检验的是“无外力时速度不变”这一平凡事实。</p><p>第三，<strong>真实积分器存在离散误差</strong>。Velocity Verlet 对自由粒子是精确的，但只要加入哪怕一个软谐振势，就会出现 O(Δt²) 的相位误差；对于高频化学键振动，Δt 必须远小于振动周期（见后续“键伸缩”课程）。能量漂移检查在这里的阈值设为 0.01%，这并非严格必要，而是为了建立“NVE 能量应当守恒”的自检习惯。</p><p>第四，<strong>参考系与质心</strong>。自由粒子的动能依赖参考系；在真实多粒子 MD 中，通常先移除整体质心速度，使总动量为零，避免整个体系“无意义地漂移”。本场景只有 1 个粒子，质心去平动会把它变成静止，因此配置中保留了初始速度用于演示惯性——这是单粒子教学场景的特殊处理。</p>"
+    }
+  ],
+  "questions": [
+    "若把初速度 vx 改为 2 nm/ps，200 步后粒子的位置与动能分别是多少？为什么？",
+    "若把粒子质量改为 4 g/mol 而保持 vx = 1 nm/ps，动能如何变化？运动轨迹又是否改变？",
+    "为什么单粒子体系的温度返回 0？这与“温度是大量粒子统计量”的物理含义有什么关系？",
+    "Velocity Verlet 在无外力时为什么能精确保持能量？当存在非常软的势能时，误差可能来自哪里？"
+  ]
+}
