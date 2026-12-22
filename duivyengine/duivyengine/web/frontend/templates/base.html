@@ -24,12 +24,19 @@
       } catch (e) {
         /* ignore storage failures */
       }
+      try {
+        if (localStorage.getItem("die-config-collapsed") === "1") {
+          document.documentElement.classList.add("config-collapsed");
+        }
+      } catch (e) {
+        /* ignore storage failures */
+      }
     })();
   </script>
-  <link rel="stylesheet" href="/static/app.css?v=2">
+  <link rel="stylesheet" href="/static/app.css?v=3">
   {% block styles %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#content">跳到主要内容</a>
 
   <svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
@@ -301,7 +308,7 @@
 
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
 
-  <script type="module" src="/static/app.js?v=2"></script>
+  <script type="module" src="/static/app.js?v=3"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

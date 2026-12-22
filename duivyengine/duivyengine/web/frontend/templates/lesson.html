@@ -17,9 +17,10 @@
 {% set demo_fps = demo_fps if demo_fps <= 30 else 30 %}
 
 {% block title %}{{ lesson_data.title | default(scenario_data.title | default('课程')) }} · DuIvyEngine{% endblock %}
+{% block body_class %}lesson-page{% endblock %}
 
 {% block styles %}
-<link rel="stylesheet" href="/static/vendor/molstar.css?v=2">
+<link rel="stylesheet" href="/static/vendor/molstar.css?v=3">
 {% endblock %}
 
 {% block main %}
@@ -129,7 +130,7 @@
     <div>
       <p class="section-kicker">交互实验台</p>
       <h2 class="section-title">运行、观察、对照</h2>
-      <p class="workspace-desc">调整参数后点击「开始」即可重建会话并运行；所有曲线与 3D 帧都会实时跟随。</p>
+      <p class="workspace-desc">调整参数后点击「开始」即可重建会话并运行；3D 帧、实时曲线与引擎步数同步更新。</p>
     </div>
     <div class="status-wrap">
       <span class="status-pill status-ready" id="statusPill"><i class="status-dot" aria-hidden="true"></i><span id="statusText" aria-live="polite">准备中</span></span>
@@ -137,16 +138,66 @@
     </div>
   </div>
 
-  <div class="progress-panel">
-    <div class="progress-top">
-      <div class="progress-labels">
-        <span class="progress-label" id="frameProgressLabel">帧 1 / {{ quick_total_frames }}</span>
+  <div class="transport-bar" id="transportBar" aria-label="运行控制条">
+    <div class="transport-row">
+      <div class="transport-progress">
+        <div class="transport-progress-head">
+          <span class="progress-label" id="frameProgressLabel">帧 1 / {{ quick_total_frames }}</span>
+          <span class="progress-percent" id="progressPercent">0%</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
         <span class="progress-sub" id="stepLabel">引擎第 0 / {{ run_cfg.steps | default(0) }} 步 · 每帧 {{ frame_stride }} 步</span>
       </div>
-      <span class="progress-percent" id="progressPercent">0%</span>
+
+      <div class="transport-controls" role="group" aria-label="运行控制">
+        <button class="btn btn-primary ctrl-btn" type="button" id="btnStart" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+          <span class="btn-label">开始</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnPause" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg>
+          <span class="btn-label">暂停</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnResume" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-resume"></use></svg>
+          <span class="btn-label">继续</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnStep" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
+          <span class="btn-label">单步</span>
+        </button>
+        <button class="btn btn-secondary ctrl-btn" type="button" id="btnReset" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+          <span class="btn-label">重置</span>
+        </button>
+        <button class="btn btn-danger-ghost ctrl-btn" type="button" id="btnStop" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-stop"></use></svg>
+          <span class="btn-label">停止</span>
+        </button>
+      </div>
+
+      <div class="transport-fps">
+        <label class="transport-fps-label" for="optDemoFpsNum">
+          <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+          <span>演示帧率</span>
+          <span class="field-sub">fps</span>
+        </label>
+        <div class="transport-fps-controls">
+          <input class="param-slider fps-slider" type="range" id="optDemoFps" min="1" max="30" step="1" value="{{ demo_fps }}" aria-label="演示帧率（每秒帧数）">
+          <input class="text-input fps-number" type="number" id="optDemoFpsNum" min="1" max="30" step="1" value="{{ demo_fps }}" inputmode="numeric" aria-label="演示帧率数值（fps）">
+        </div>
+      </div>
+
+      <button class="btn btn-secondary config-toggle" type="button" id="configToggle" aria-controls="configPanel" aria-expanded="true" aria-label="收起实验配置" title="收起实验配置">
+        <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+        <span class="btn-label">实验配置</span>
+      </button>
     </div>
-    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
-      <div class="progress-fill" id="progressFill"></div>
+    <div class="transport-foot">
+      <p class="control-tip transport-tip" id="controlTip">正在创建初始会话…</p>
+      <p class="field-hint fps-hint" id="fpsHint">每秒播放/推进的帧数；每帧 = {{ frame_stride }} 步（3D 与曲线同步更新）。</p>
     </div>
   </div>
 
@@ -191,176 +242,150 @@
     </div>
   </div>
 
-  <div class="workspace-grid">
-    <aside class="control-card card" aria-label="模拟控制与参数">
-      <header class="card-head">
+  <div class="lab-shell" id="labShell">
+    <div class="lab-main">
+      <div class="lab-3d-col">
+        <section class="viewer-card card" id="viewerCard" aria-label="3D 分子结构">
+          <header class="card-head viewer-head">
+            <div class="card-head-title">
+              <span class="card-head-icon tint-teal"><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg></span>
+              <div>
+                <h3>3D 分子结构</h3>
+                <p class="card-head-sub" id="viewerSubtitle">Mol* 实时渲染 · 原子 / 键 / 周期盒子</p>
+              </div>
+            </div>
+            <div class="viewer-tools">
+              <span class="viewer-atoms" id="viewerBadge">等待初始帧</span>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnResetView" title="重置相机视角">
+                <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+                重置视角
+              </button>
+            </div>
+          </header>
+          <div class="viewer-stage" id="viewerStage">
+            <div class="molstar-host" id="molstarHost"></div>
+            <div class="viewer-overlay viewer-empty" id="viewerEmpty" role="status" aria-hidden="false">
+              <span class="spinner spinner-lg" aria-hidden="true"></span>
+              <p id="viewerEmptyText">正在加载分子结构…</p>
+              <span class="viewer-empty-sub">Mol* 引擎与初始帧正在准备</span>
+              <button class="btn btn-sm btn-secondary viewer-retry" type="button" id="viewerRetry" hidden>重试 3D 视图</button>
+            </div>
+            <div class="viewer-overlay viewer-loading" id="viewerLoading" aria-hidden="true" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>正在更新帧…</span>
+            </div>
+            <div class="viewer-stage-glow" aria-hidden="true"></div>
+          </div>
+          <footer class="viewer-foot">
+            <span class="viewer-frame-info" id="frameInfo">帧 — / —</span>
+            <span class="viewer-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 拖拽旋转 · 滚轮缩放 · 右键平移</span>
+          </footer>
+        </section>
+
+        <section class="stage-card card" id="stageCard" aria-label="白盒阶段透视">
+          <header class="card-head">
+            <div class="card-head-title">
+              <span class="card-head-icon tint-amber"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+              <div>
+                <h3>白盒阶段透视</h3>
+                <p class="card-head-sub">单步执行管线 · 邻居表 → 力 → 半步 → 控温控压</p>
+              </div>
+            </div>
+            <span class="stage-step-chip" id="stageStep">尚未运行</span>
+          </header>
+          <div class="stage-trace" id="stageTrace" aria-live="off"></div>
+          <p class="stage-note" id="stageNote">运行开始后，这里会展示当前步骤的完整白盒事件。</p>
+        </section>
+      </div>
+
+      <section class="lab-charts-col card" aria-label="实时观测量图表">
+        <header class="lab-charts-head">
+          <div class="card-head-title">
+            <span class="card-head-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+            <div>
+              <p class="section-kicker">实时观测量</p>
+              <p class="lab-charts-sub">随演示帧同步更新 · 曲线与 3D 帧一一对应</p>
+            </div>
+          </div>
+          <span class="charts-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 点击图例开关 · 悬停读数</span>
+        </header>
+        <div class="lab-charts-body">
+          <div class="lab-charts-scroll">
+            <div class="charts-grid" id="chartsArea">
+              <div class="charts-placeholder" id="chartsPlaceholder">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>正在准备观测量图表…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="config-panel card" id="configPanel" aria-label="实验配置">
+      <header class="config-panel-head">
         <div class="card-head-title">
           <span class="card-head-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
           <div>
-            <h3>模拟控制</h3>
-            <p class="card-head-sub">Velocity Verlet 积分器</p>
+            <h3>实验配置</h3>
+            <p class="card-head-sub">可调参数 · 运行设置 · 运行日志</p>
           </div>
         </div>
+        <button class="icon-btn config-close" type="button" id="configClose" aria-label="收起实验配置" title="收起实验配置">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
       </header>
-
-      <div class="control-grid" role="group" aria-label="运行控制">
-        <button class="btn btn-primary ctrl-btn" type="button" id="btnStart" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-          <span class="btn-label">开始</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnPause" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg>
-          <span class="btn-label">暂停</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnResume" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-resume"></use></svg>
-          <span class="btn-label">继续</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnStep" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
-          <span class="btn-label">单步</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnReset" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
-          <span class="btn-label">重置</span>
-        </button>
-        <button class="btn btn-danger-ghost ctrl-btn" type="button" id="btnStop" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-stop"></use></svg>
-          <span class="btn-label">停止</span>
-        </button>
-      </div>
-      <p class="control-tip" id="controlTip">正在创建初始会话…</p>
-
-      <div class="card-divider"></div>
-
-      <section class="control-section">
-        <div class="control-section-head">
-          <h4><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg> 可调参数</h4>
-          <button class="link-btn" type="button" id="btnParamReset" title="恢复为课程默认参数">
-            <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg> 恢复默认
-          </button>
-        </div>
-        <div class="param-form" id="paramForm">
-          <p class="param-empty">此场景没有可调参数。</p>
-        </div>
-      </section>
-
-      <div class="card-divider"></div>
-
-      <section class="control-section">
-        <div class="control-section-head">
-          <h4><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> 运行设置</h4>
-          <span class="pill pill-ensemble pill-sm">{{ ensemble }}</span>
-        </div>
-        <div class="run-settings" id="runSettings">
-          <div class="field">
-            <label class="field-label" for="optSteps">总步数 <span class="field-sub">steps</span></label>
-            <input class="text-input" type="number" id="optSteps" min="1" max="100000" step="1" value="{{ run_cfg.steps | default(1000) }}" inputmode="numeric">
-            <span class="field-hint" id="stepsFrameHint">每帧 {{ frame_stride }} 步 · 共 {{ quick_total_frames }} 帧</span>
-          </div>
-          <div class="field">
-            <label class="field-label" for="optSeed">随机种子 <span class="field-sub">seed</span></label>
-            <input class="text-input" type="number" id="optSeed" min="0" max="4294967295" step="1" value="{{ run_cfg.seed | default(42) }}" inputmode="numeric">
-          </div>
-          <div class="field run-settings-wide">
-            <label class="field-label" for="optDt">时间步长 <span class="field-sub">dt · ps</span></label>
-            <input class="text-input" type="number" id="optDt" min="0.000001" max="1" step="0.0001" value="{{ run_cfg.dt | default(0.001) }}" inputmode="decimal">
-          </div>
-          <div class="field run-settings-wide">
-            <label class="field-label" for="optDemoFpsNum">
-              <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-              演示帧率 <span class="field-sub">fps</span>
-            </label>
-            <div class="fps-control">
-              <input class="param-slider fps-slider" type="range" id="optDemoFps" min="1" max="30" step="1" value="{{ demo_fps }}" aria-label="演示帧率（每秒帧数）">
-              <input class="text-input fps-number" type="number" id="optDemoFpsNum" min="1" max="30" step="1" value="{{ demo_fps }}" inputmode="numeric" aria-label="演示帧率数值（fps）">
-            </div>
-            <p class="field-hint" id="fpsHint">每秒播放/推进的帧数；每帧 = {{ frame_stride }} 步（3D 与曲线同步更新）。</p>
-          </div>
-        </div>
-      </section>
-
-      <div class="card-divider"></div>
-
-      <details class="log-details" id="logDetails">
-        <summary class="log-summary">
-          <span class="log-summary-title"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> 运行日志</span>
-          <span class="log-summary-right"><span class="log-count" id="logCount">0</span><svg class="icon log-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></span>
-        </summary>
-        <div class="log-list" id="logList" aria-live="off"></div>
-      </details>
-    </aside>
-
-    <div class="workspace-side">
-      <section class="viewer-card card" id="viewerCard" aria-label="3D 分子结构">
-        <header class="card-head viewer-head">
-          <div class="card-head-title">
-            <span class="card-head-icon tint-teal"><svg class="icon" aria-hidden="true"><use href="#i-cube"></use></svg></span>
-            <div>
-              <h3>3D 分子结构</h3>
-              <p class="card-head-sub" id="viewerSubtitle">Mol* 实时渲染 · 原子 / 键 / 周期盒子</p>
-            </div>
-          </div>
-          <div class="viewer-tools">
-            <span class="viewer-atoms" id="viewerBadge">等待初始帧</span>
-            <button class="btn btn-ghost btn-sm" type="button" id="btnResetView" title="重置相机视角">
-              <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
-              重置视角
+      <div class="config-panel-body">
+        <section class="control-section">
+          <div class="control-section-head">
+            <h4><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg> 可调参数</h4>
+            <button class="link-btn" type="button" id="btnParamReset" title="恢复为课程默认参数">
+              <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg> 恢复默认
             </button>
           </div>
-        </header>
-        <div class="viewer-stage" id="viewerStage">
-          <div class="molstar-host" id="molstarHost"></div>
-          <div class="viewer-overlay viewer-empty" id="viewerEmpty" role="status" aria-hidden="false">
-            <span class="spinner spinner-lg" aria-hidden="true"></span>
-            <p id="viewerEmptyText">正在加载分子结构…</p>
-            <span class="viewer-empty-sub">Mol* 引擎与初始帧正在准备</span>
-            <button class="btn btn-sm btn-secondary viewer-retry" type="button" id="viewerRetry" hidden>重试 3D 视图</button>
+          <div class="param-form" id="paramForm">
+            <p class="param-empty">此场景没有可调参数。</p>
           </div>
-          <div class="viewer-overlay viewer-loading" id="viewerLoading" aria-hidden="true" hidden>
-            <span class="spinner" aria-hidden="true"></span>
-            <span>正在更新帧…</span>
-          </div>
-          <div class="viewer-stage-glow" aria-hidden="true"></div>
-        </div>
-        <footer class="viewer-foot">
-          <span class="viewer-frame-info" id="frameInfo">帧 — / —</span>
-          <span class="viewer-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 拖拽旋转 · 滚轮缩放 · 右键平移</span>
-        </footer>
-      </section>
+        </section>
 
-      <section class="stage-card card" aria-label="白盒阶段透视">
-        <header class="card-head">
-          <div class="card-head-title">
-            <span class="card-head-icon tint-amber"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg></span>
-            <div>
-              <h3>白盒阶段透视</h3>
-              <p class="card-head-sub">单步执行管线 · 邻居表 → 力 → 半步 → 控温控压</p>
+        <div class="card-divider"></div>
+
+        <section class="control-section">
+          <div class="control-section-head">
+            <h4><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg> 运行设置</h4>
+            <span class="pill pill-ensemble pill-sm">{{ ensemble }}</span>
+          </div>
+          <div class="run-settings" id="runSettings">
+            <div class="field">
+              <label class="field-label" for="optSteps">总步数 <span class="field-sub">steps</span></label>
+              <input class="text-input" type="number" id="optSteps" min="1" max="100000" step="1" value="{{ run_cfg.steps | default(1000) }}" inputmode="numeric">
+              <span class="field-hint" id="stepsFrameHint">每帧 {{ frame_stride }} 步 · 共 {{ quick_total_frames }} 帧</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="optSeed">随机种子 <span class="field-sub">seed</span></label>
+              <input class="text-input" type="number" id="optSeed" min="0" max="4294967295" step="1" value="{{ run_cfg.seed | default(42) }}" inputmode="numeric">
+            </div>
+            <div class="field run-settings-wide">
+              <label class="field-label" for="optDt">时间步长 <span class="field-sub">dt · ps</span></label>
+              <input class="text-input" type="number" id="optDt" min="0.000001" max="1" step="0.0001" value="{{ run_cfg.dt | default(0.001) }}" inputmode="decimal">
             </div>
           </div>
-          <span class="stage-step-chip" id="stageStep">尚未运行</span>
-        </header>
-        <div class="stage-trace" id="stageTrace" aria-live="off"></div>
-        <p class="stage-note" id="stageNote">运行开始后，这里会展示当前步骤的完整白盒事件。</p>
-      </section>
-    </div>
+        </section>
+
+        <div class="card-divider"></div>
+
+        <details class="log-details" id="logDetails">
+          <summary class="log-summary">
+            <span class="log-summary-title"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> 运行日志</span>
+            <span class="log-summary-right"><span class="log-count" id="logCount">0</span><svg class="icon log-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></span>
+          </summary>
+          <div class="log-list" id="logList" aria-live="off"></div>
+        </details>
+      </div>
+    </aside>
   </div>
 
-  <section class="charts-section" aria-label="实时观测量图表">
-    <div class="charts-head">
-      <div>
-        <p class="section-kicker">实时观测量</p>
-        <h2 class="section-title">曲线与趋势</h2>
-      </div>
-      <span class="charts-hint"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg> 点击图例可开关曲线 · 鼠标悬停查看读数</span>
-    </div>
-    <div class="charts-grid" id="chartsArea">
-      <div class="charts-placeholder" id="chartsPlaceholder">
-        <span class="spinner" aria-hidden="true"></span>
-        <span>正在准备观测量图表…</span>
-      </div>
-    </div>
-  </section>
+  <div class="config-backdrop" id="configBackdrop" aria-hidden="true"></div>
 
   <section class="result-panel card" id="resultPanel" hidden aria-label="运行结果">
     <header class="result-head">
@@ -411,6 +436,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/vendor/molstar.js?v=2"></script>
-<script type="module" src="/static/lesson.js?v=2"></script>
+<script src="/static/vendor/molstar.js?v=3"></script>
+<script type="module" src="/static/lesson.js?v=3"></script>
 {% endblock %}

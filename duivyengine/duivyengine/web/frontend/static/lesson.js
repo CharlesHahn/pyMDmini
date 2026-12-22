@@ -10,9 +10,9 @@ import {
   sanitizeText,
   toFiniteNumber,
   showToast,
-} from "./app.js?v=2";
-import { createChartBoard } from "./charts.js?v=2";
-import { StructureViewer, countPdbAtoms } from "./viewer.js?v=2";
+} from "./app.js?v=3";
+import { createChartBoard } from "./charts.js?v=3";
+import { StructureViewer, countPdbAtoms } from "./viewer.js?v=3";
 
 const POLL_PAUSED_MS = 120;
 const POLL_ERROR_MS = 900;
@@ -149,6 +149,12 @@ function byId(id) {
 
 function collectEls() {
   els = {
+    workspace: byId("workspace"),
+    viewerCard: byId("viewerCard"),
+    configPanel: byId("configPanel"),
+    configToggle: byId("configToggle"),
+    configClose: byId("configClose"),
+    configBackdrop: byId("configBackdrop"),
     statusPill: byId("statusPill"),
     statusText: byId("statusText"),
     sessionNote: byId("sessionNote"),
@@ -917,6 +923,244 @@ function ensureChartBoard(samples) {
 function initCharts() {
   const meta = Array.isArray(state.observables) ? state.observables : [];
   if (meta.length) ensureChartBoard([]);
+}
+
+/* ---------------- Lab layout: config panel + narrow viewer ---------------- */
+
+const CONFIG_STORAGE_KEY = "die-config-collapsed";
+const VIEWER_NARROW_WIDTH = 620;
+
+function focusLessonElement(node) {
+  if (!node || typeof node.focus !== "function") return;
+  try {
+    node.focus({ preventScroll: true });
+  } catch (err) {
+    try {
+      node.focus();
+    } catch (e) {
+      /* ignore focus failures */
+    }
+  }
+}
+
+function isFocusInside(node, target) {
+  if (!node || !target) return false;
+  if (typeof node.contains === "function") {
+    try {
+      return node.contains(target);
+    } catch (err) {
+      return false;
+    }
+  }
+  return target === node;
+}
+
+function refreshViewerLayout() {
+  const apply = () => {
+    if (viewer) viewer.handleResize();
+  };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(apply);
+  setTimeout(apply, 150);
+  setTimeout(apply, 340);
+}
+
+function initConfigPanel() {
+  const workspace = els.workspace || byId("workspace");
+  const panel = els.configPanel || byId("configPanel");
+  const toggle = els.configToggle || byId("configToggle");
+  const closeBtn = els.configClose || byId("configClose");
+  const backdrop = els.configBackdrop || byId("configBackdrop");
+  if (!workspace || !panel || !toggle) return;
+  const root = document.documentElement;
+  const desktopQuery =
+    typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1500px)") : null;
+  let isDesktop = desktopQuery ? desktopQuery.matches : true;
+  let drawerLastFocus = null;
+
+  const readCollapsed = () => {
+    try {
+      const stored = window.localStorage.getItem(CONFIG_STORAGE_KEY);
+      if (stored === "1") return true;
+      if (stored === "0") return false;
+    } catch (err) {
+      /* fall through to html class */
+    }
+    return root.classList.contains("config-collapsed");
+  };
+  const writeCollapsed = (collapsed) => {
+    try {
+      window.localStorage.setItem(CONFIG_STORAGE_KEY, collapsed ? "1" : "0");
+    } catch (err) {
+      /* storage unavailable: state still applies for this page */
+    }
+  };
+  const setToggleState = (expanded) => {
+    toggle.setAttribute("aria-expanded", String(expanded));
+    const label = isDesktop
+      ? expanded
+        ? "收起实验配置"
+        : "展开实验配置"
+      : expanded
+        ? "关闭实验配置"
+        : "打开实验配置";
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+    if (closeBtn) {
+      const closeLabel = isDesktop ? "收起实验配置" : "关闭实验配置";
+      closeBtn.setAttribute("aria-label", closeLabel);
+      closeBtn.title = closeLabel;
+    }
+  };
+  const applyDesktop = (collapsed) => {
+    workspace.classList.remove("config-open");
+    workspace.classList.toggle("config-collapsed", collapsed);
+    root.classList.toggle("config-collapsed", collapsed);
+    panel.inert = collapsed;
+    panel.setAttribute("aria-hidden", collapsed ? "true" : "false");
+    if (backdrop) backdrop.setAttribute("aria-hidden", "true");
+    setToggleState(!collapsed);
+    refreshViewerLayout();
+  };
+  const applyDrawer = (open, options = {}) => {
+    workspace.classList.remove("config-collapsed");
+    workspace.classList.toggle("config-open", open);
+    panel.inert = !open;
+    panel.setAttribute("aria-hidden", open ? "false" : "true");
+    if (backdrop) backdrop.setAttribute("aria-hidden", "true");
+    setToggleState(open);
+    if (open) {
+      const active = document.activeElement;
+      drawerLastFocus =
+        active && active !== document.body && typeof active.focus === "function"
+          ? active
+          : toggle;
+      focusLessonElement(closeBtn || panel);
+    } else if (options.returnFocus) {
+      const target =
+        drawerLastFocus && drawerLastFocus.isConnected !== false ? drawerLastFocus : toggle;
+      drawerLastFocus = null;
+      focusLessonElement(target);
+    }
+  };
+  const syncMode = (options = {}) => {
+    const nextDesktop = desktopQuery ? desktopQuery.matches : true;
+    if (!options.force && nextDesktop === isDesktop) return;
+    const wasDrawerOpen = workspace.classList.contains("config-open");
+    const activeInside = isFocusInside(panel, document.activeElement);
+    isDesktop = nextDesktop;
+    if (isDesktop) {
+      drawerLastFocus = null;
+      applyDesktop(readCollapsed());
+      if (wasDrawerOpen && activeInside) focusLessonElement(toggle);
+    } else {
+      applyDrawer(false);
+      if (wasDrawerOpen && activeInside) focusLessonElement(toggle);
+      root.classList.toggle("config-collapsed", readCollapsed());
+    }
+  };
+
+  isDesktop = desktopQuery ? desktopQuery.matches : true;
+  root.classList.toggle("config-collapsed", readCollapsed());
+  if (isDesktop) {
+    applyDesktop(readCollapsed());
+  } else {
+    workspace.classList.remove("config-collapsed");
+    applyDrawer(false);
+  }
+
+  toggle.addEventListener("click", () => {
+    if (isDesktop) {
+      const nextCollapsed = !workspace.classList.contains("config-collapsed");
+      applyDesktop(nextCollapsed);
+      writeCollapsed(nextCollapsed);
+      if (nextCollapsed) focusLessonElement(toggle);
+    } else {
+      const open = !workspace.classList.contains("config-open");
+      applyDrawer(open, { returnFocus: !open });
+    }
+  });
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      if (isDesktop) {
+        applyDesktop(true);
+        writeCollapsed(true);
+        focusLessonElement(toggle);
+      } else {
+        applyDrawer(false, { returnFocus: true });
+      }
+    });
+  }
+  if (backdrop) {
+    backdrop.addEventListener("click", () => {
+      if (!isDesktop && workspace.classList.contains("config-open")) {
+        applyDrawer(false, { returnFocus: true });
+      }
+    });
+  }
+  const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  document.addEventListener("keydown", (event) => {
+    if (isDesktop || !workspace.classList.contains("config-open")) return;
+    if (event.key === "Escape") {
+      const loadModal = document.getElementById("loadModal");
+      if (loadModal && !loadModal.hidden) return;
+      applyDrawer(false, { returnFocus: true });
+      return;
+    }
+    if (event.key !== "Tab") return;
+    if (typeof panel.querySelectorAll !== "function") return;
+    const items = Array.from(panel.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (item) => !item.hidden && (typeof item.getClientRects !== "function" || item.getClientRects().length > 0)
+    );
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || !isFocusInside(panel, active)) {
+        event.preventDefault();
+        focusLessonElement(last);
+      }
+    } else if (active === last || !isFocusInside(panel, active)) {
+      event.preventDefault();
+      focusLessonElement(first);
+    }
+  });
+  if (desktopQuery) {
+    if (typeof desktopQuery.addEventListener === "function") {
+      desktopQuery.addEventListener("change", () => syncMode());
+    } else if (typeof desktopQuery.addListener === "function") {
+      desktopQuery.addListener(() => syncMode());
+    }
+  }
+  window.addEventListener("resize", () => {
+    const nextDesktop = desktopQuery ? desktopQuery.matches : true;
+    if (nextDesktop !== isDesktop) syncMode();
+  });
+}
+
+function initViewerLayoutObserver() {
+  const card = els.viewerCard || byId("viewerCard");
+  if (!card) return;
+  const update = () => {
+    if (typeof card.getBoundingClientRect !== "function") return;
+    const width = card.getBoundingClientRect().width;
+    if (!(width > 0)) return;
+    const narrow = width < VIEWER_NARROW_WIDTH;
+    if (card.classList.contains("is-narrow-viewer") === narrow) return;
+    card.classList.toggle("is-narrow-viewer", narrow);
+    refreshViewerLayout();
+  };
+  if (typeof ResizeObserver !== "undefined") {
+    try {
+      const observer = new ResizeObserver(update);
+      observer.observe(card);
+    } catch (err) {
+      /* resize listener remains as fallback */
+    }
+  }
+  window.addEventListener("resize", update);
+  update();
 }
 
 /* ---------------- Viewer ---------------- */
@@ -2158,7 +2402,9 @@ async function boot() {
     initStats();
     initParamForm();
     initRunSettings();
+    initConfigPanel();
     initViewer();
+    initViewerLayoutObserver();
     initCharts();
     bindEvents();
     renderStagePlaceholders();
