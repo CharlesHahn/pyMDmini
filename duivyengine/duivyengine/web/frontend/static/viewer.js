@@ -2,7 +2,9 @@
 
 const VIEWER_OPTIONS = {
   layoutIsExpanded: false,
-  layoutShowControls: true,
+  // Start with the native Controls panel closed (same as clicking Toggle Controls Panel once);
+  // the viewport button still expands the full native panels (Structure Tools, Sequence, left strip).
+  layoutShowControls: false,
   layoutShowLeftPanel: true,
   collapseLeftPanel: true,
   collapseRightPanel: false,
@@ -23,7 +25,7 @@ const VIEWER_OPTIONS = {
 };
 
 const ROOT_REF = "-=root=-";
-const STAGE_BACKGROUND = "#0b1d19";
+const STAGE_BACKGROUND = "#ffffff";
 const VIEWER_INIT_ERROR =
   "3D 视图初始化失败：Mol* 无法初始化 WebGL 画布；请检查浏览器 WebGL/硬件加速（edge://gpu）";
 
