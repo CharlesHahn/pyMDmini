@@ -55,6 +55,7 @@ die web                          # 启动 Web 实验台（默认 127.0.0.1:8888�
 - 页面：课程总览 `/`、课程实验台 `/lesson/<id>`、结果回放 `/results/<run_id>`、错误页。
 - 视觉：DuIvy 品牌（常春藤绿/暖象牙/墨蓝），浅/深主题切换并持久化，响应式布局，细腻卡片/过渡/微交互。
 - 3D：Mol* 单实例加载 PDB，显示原子/键与周期盒子（有 `CRYSTAL1`/box 时），帧更新保持相机，支持重置视角；无 WebGL 或加载失败有友好提示与重试。
+- **WebGL/核心显卡兼容**：初始化默认传入 `allowMajorPerformanceCaveat: true` 与 `powerPreference: "default"`，并准备"低功耗/关闭抗锯齿 → WebGL1 → 最小配置"的自动回退链；若浏览器彻底无法创建 WebGL 上下文，会显示中文诊断（含 WebGL2/WebGL 可用性、渲染器与 Mol* 真实报错）并保留「重试 3D 视图」。排查可打开 `edge://gpu` / `chrome://gpu` 查看 Graphics Feature Status。
 - 图表：自研 Canvas2D 多序列图，按 `group+unit` 分卡，支持图例开关、悬停读数、实时追加、结果页回放光标。
 - 交互：参数滑块/数值联动；开始/暂停/继续/单步/重置/停止；运行中重置安全；暂停后改参数禁用“继续”并提示重新开始；完成后可查看结果页、下载归档。
 - 安全与健壮性：JSON + 同源校验降低 CSRF 风险；token/Host/root 约束；外部 `run.json` 颜色/文本严格校验并使用 DOM `textContent` 渲染；畸形归档不会导致 500；关闭/刷新页面释放会话；会话上限 64、TTL 回收。

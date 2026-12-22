@@ -2814,7 +2814,9 @@ body { overflow-x: hidden; overflow-x: clip; }
 .chart-tooltip-label { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 
 .viewer-empty { padding: 16px; }
-.viewer-empty p { overflow-wrap: anywhere; }
+.viewer-empty p { overflow-wrap: anywhere; white-space: pre-line; line-height: 1.55; }
+#molstarHost .msp-no-webgl,
+#viewerStage .msp-no-webgl { display: none !important; }
 
 @media (max-width: 760px) {
   .topbar { gap: 8px; padding: 0 12px; }

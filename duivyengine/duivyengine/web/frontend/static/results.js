@@ -292,7 +292,7 @@ function showViewerEmpty(text, isError, showRetry = true) {
   if (els.viewerEmptyText) els.viewerEmptyText.textContent = text || "";
   const sub = overlay.querySelector(".viewer-empty-sub");
   if (sub) {
-    sub.textContent = isError ? "可尝试重试；若持续失败请检查浏览器 WebGL 与归档文件" : "首次加载 Mol* 引擎可能需要一点时间";
+    sub.textContent = isError ? "已自动尝试兼容模式 · 可点击下方按钮重试或检查浏览器 WebGL 设置" : "首次加载 Mol* 引擎可能需要一点时间";
   }
   if (els.viewerRetry) els.viewerRetry.hidden = !(isError && showRetry);
 }
@@ -347,8 +347,10 @@ function startViewerInit() {
       return true;
     })
     .catch((err) => {
-      state.viewerError = err && err.message ? err.message : String(err);
-      showViewerEmpty(`3D 视图不可用：${state.viewerError}`, true, true);
+      const message = err && err.message ? err.message : String(err);
+      state.viewerError = message || "3D 视图初始化失败";
+      const text = /^3D 视图|^Mol\*/.test(state.viewerError) ? state.viewerError : `3D 视图不可用：${state.viewerError}`;
+      showViewerEmpty(text, true, true);
       return false;
     })
     .finally(() => {
