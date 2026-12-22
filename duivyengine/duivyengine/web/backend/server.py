@@ -684,6 +684,11 @@ def create_app(
         )
         return {"run_id": run_id}
 
+    @app.get("/api/runs/browse")
+    def api_browse_runs(request: Request, path: str = "") -> dict[str, Any]:
+        client_host = request.client.host if request.client else ""
+        return manager.browse_runs(path, loopback=_is_loopback_client(client_host))
+
     @app.get("/api/runs/{run_id}/data")
     def api_run_data(run_id: str) -> dict[str, Any]:
         data = manager.run_data(run_id)

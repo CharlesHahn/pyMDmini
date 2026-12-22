@@ -308,6 +308,7 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
   - `POST /api/sessions/{id}/control` body `{"action":"start|pause|resume|step|reset|stop"}` 或 `{"action":"set_fps","fps": number}` → `{"ok":true}` 或 400；`reset` 重置到初始状态（samples/frames 重置初始一项、logs 清空、step=0、status=ready）；`step` 在 paused/ready 下推进 1 帧（`frame_stride` 个引擎步或剩余步数）后保持 paused；`resume` 立即发出下一帧后再按帧率节奏推进；`set_fps` 运行中实时调速且不改变已保存归档；`stop` → cancelled。
   - `GET /api/sessions/{id}/frame/{index}` → `text/plain; charset=utf-8` PDB；越界 404。
   - `POST /api/runs/load` body `{"path":"..."}` → `{"run_id": "..."}`；验证 run.json 存在；路径在 `root` 约束外则 403（loopback 且 root 为空时允许任意可读路径）。
+  - `GET /api/runs/browse?path=` → 服务器目录浏览：`{"path","parent","root","restricted","has_run","dirs":[{"name","path","has_run"}],"truncated"}`；默认起点为允许的 `runs_dir`（否则 root/cwd/home）；`path` 为 `run.json` 时取父目录；其他文件/不存在 400；受 `root` 约束（越界/符号链接逃逸 403，parent 到 root 截止），root 为空仅 loopback 可浏览；仅列直接子目录，跳过隐藏项与符号链接，最多 500 项，按名称 casefold 排序；`has_run` 要求非符号链接的 `run.json` 普通文件。
   - `GET /api/runs/{run_id}/data` → `{"run": {...}, "observables": [...], "n_frames": N}`。
   - `GET /api/runs/{run_id}/frame/{index}` → PDB text。
   - `GET /api/runs/{run_id}/download/{name}`：仅允许 `run.json|observables.json|trajectory.pdb|run.log`，返回文件下载。
@@ -331,7 +332,7 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
 - 静态：`static/app.css`、`static/app.js`、`static/lesson.js`、`static/results.js`、`static/viewer.js`（Mol* 封装）、`static/charts.js`（自定义 Canvas 实时图表）、`static/vendor/molstar.js`、`molstar.css`、`MOLSTAR_LICENSE.txt`（从 DII vendor 复制，MIT）。
 - 视觉要求：**必须精致漂亮**——DuIvy 品牌气质（常春藤绿/深海蓝/暖米白，清晰层级、优雅排版、细腻阴影/圆角/过渡、响应式、浅/深主题切换）；不能只是默认控件堆砌；课堂大屏 & 笔记本都好看。
 - 功能：
-  - 首页：课程卡片（分类/难度/步数/dt/系综/标签）、最近运行、Load Results 模态框（输入路径调用 `/api/runs/load` 跳转结果页）。
+  - 首页：课程卡片（分类/难度/步数/dt/系综/标签）、最近运行、Load Results 模态框（输入路径调用 `/api/runs/load` 跳转结果页；路径输入右侧文件夹按钮切换到弹窗内服务器目录浏览器：上一级/路径跳转/子目录列表与 `含 run.json` 徽标/仅含 `run.json` 时可选中回填路径且不自动提交；无效输入路径打开浏览时自动回退默认位置；同时复用原弹窗焦点陷阱与关闭复位）。
   - 课页：展示 lesson 叙事 sections/questions；参数表单由 `scenario.parameters` 自动生成（滑块+数值联动，min/max/step 可选）；运行设置含 steps/seed/dt 与演示帧率滑块+数值（1–30 fps，默认取 `scenario.demo_fps`，实时修改不弄脏参数）；快速配置显示每帧步数/总帧数/演示帧率；控制按钮 Start/Pause/Resume/Step/Reset/Stop，`step` 推进 1 帧并保持暂停；状态 pill + 主进度“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”；实时 stats 卡；Mol* 3D 卡（原生控件恢复，DII 风格；随时间轴 frame_index 更新，模型标签用 `frame-k`，保持相机，显示原子/键/盒子）；图表区按 `observables` 的 `group` 分组渲染多序列实时曲线，副标题“随演示帧更新 · 每帧 1 点 · 帧 x/N”，图例可点击开关，自动跟随新 samples、重置清空；白盒阶段透视卡显示 `stage_trace`；日志可选；finished 后显示总结/checks/下载/查看结果链接；reset 清空客户端数据；错误友好提示。课页启动先初始化 Mol* 再创建图表。
   - 结果页：先等待原生 Mol* 初始化完成再创建图表；加载 run 数据，Mol* + 帧滑块/播放/暂停，全部观测曲线，checks/summary，下载链接，返回课程链接；`n_frames` 与观测点数一致，帧滑块/标签对齐，显示“共 N 帧”。
   - 动态轮询，避免重叠请求；fetch 错误友好提示。
@@ -359,4 +360,4 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
 - **Web/CLI 安全与上限**：`/api/` 不安全方法校验 Origin 与 Sec-Fetch-Site；JSON POST 要求 `Content-Type: application/json`；步数 ≤ 100000、`dt` ≤ 1.0 ps、samples ≤ 50000、frames ≤ 10000、会话 ≤ 64、TTL/空闲回收；新增 `POST /api/sessions/{id}/close`（及 DELETE 别名）；`state` 增加 `epoch`；归档文件/符号链接校验；严格 JSON（`allow_nan=False`）；畸形外部 `run.json` 清洗容错。
 - **前端**：Jinja 模板 + 静态 ES Modules；自研 Canvas 图表；Mol* 单实例、白色舞台（`viewportBackgroundColor: #ffffff`）、原生 `Viewer.create` 控件恢复（DII 风格：`layoutShowControls: false` 初始收起，`layoutShowLeftPanel/Sequence: true`、`collapseLeftPanel: true`、`collapseRightPanel: false`；viewport controls/settings/reset/screenshot/expand/fullscreen 启用；初始仅显示画布与视口按钮列，点击 Toggle Controls Panel 展开右 Controls/Structure Tools、左条、顶部 Sequence；Settings/Controls Info 浮层可用；native animation/trajectory 开关禁用，因帧以单帧 PDB 更新）；移除 `backdrop-filter`/大滤镜；保留 `webgl-check.html`/`webgl-check-styled.html` 诊断页；恢复 `model-unitcell-3d` 以显示周期盒子；课页先初始化 Mol* 再建图表、结果页先等待原生 Mol* 初始化再建图表；颜色/文本白名单与 DOM `textContent` 渲染；结果帧缓存 LRU 与最新帧合并队列；bfcache 恢复；模态焦点陷阱；对比度与 aria-live 调整。
 - **内容调整**：`05b_nh3_improper` 初速度改为零总动量并更新全部数值；`06/07/08` 使用归一化漂移/自适应温度与盒长检查，`08` 收紧 `beta≤0.001`、`tau_P≥0.5`；`09_water_vacuum` 改名"真空水团簇初探"、网格间距 0.6 nm、软化模型说明与全局结构范围；`05a` 摘要/真实 H₂O₂ 势垒说明修正；其余课程按科学审计修正数值与措辞。演示时间轴统一后，内置内容设置 `frame_stride = sample_stride`，各课课件补充每帧步数、总帧数与 `demo_fps` 说明（默认演示约 7–11 s）。
-- **测试规模**：engine 97 + content 24 + web_cli 61 = 182 项。
+- **测试规模**：engine 97 + content 24 + web_cli 65 = 186 项（含目录浏览/root 约束测试）。

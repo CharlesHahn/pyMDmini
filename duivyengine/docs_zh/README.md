@@ -59,6 +59,7 @@ die web                          # 启动 Web 实验台（默认 127.0.0.1:8888�
 - **WebGL/核心显卡**：Mol* 使用原生 `Viewer.create` 初始化，且课页先初始化 Mol* 再创建 Canvas2D 图表（结果页也先等待原生 Mol* 初始化完成再创建图表）；页面已移除 `backdrop-filter`、大模糊滤镜和循环漂移动画等重度 GPU 合成效果，避免旧核显驱动被拖垮导致 WebGL 上下文创建失败。若仍失败，会显示简明中文错误并保留「重试 3D 视图」。保留 `http://<地址>/static/webgl-check.html`（纯原生、无 app.css）和 `/static/webgl-check-styled.html`（带页面样式）诊断页；并查看 `edge://gpu` 的 Graphics Feature Status。
 - 图表：自研 Canvas2D 多序列图，按 `group+unit` 分卡，支持图例开关、悬停读数、实时追加、结果页回放光标；副标题显示“随演示帧更新 · 每帧 1 点 · 帧 x/N”，结果页显示“共 N 帧”，帧滑块/标签与数据对齐（`n_frames` = 观测点数）。
 - 交互：快速配置显示“每帧步数 / 总帧数 / 演示帧率”（取代分离的采样间隔/轨迹帧间隔）；参数滑块/数值联动，运行设置含演示帧率（1–30 fps，默认取场景值），运行中调整即时生效且不弄脏参数；开始/暂停/继续/单步/重置/停止，其中 `step` 推进 1 帧并保持暂停；主进度显示“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”；运行中重置安全；暂停后改参数禁用“继续”并提示重新开始；完成后可查看结果页、下载归档。
+- 加载已有结果：路径输入框右侧有文件夹按钮，点击在弹窗内打开**服务器目录浏览器**（参考 DII server browse）：上一级、可编辑路径与「转到」、子目录列表、`含 run.json` 徽标与当前目录状态；仅当当前目录含 `run.json` 时可点「选择此目录」回填路径（不自动提交）。浏览受 `--root` 限制（root 为空仅本机回环可浏览）；跳过隐藏目录与符号链接；接口 `GET /api/runs/browse?path=` 返回 `path/parent/root/restricted/has_run/dirs/truncated`。
 - 安全与健壮性：JSON + 同源校验降低 CSRF 风险；token/Host/root 约束；外部 `run.json` 颜色/文本严格校验并使用 DOM `textContent` 渲染；畸形归档不会导致 500；关闭/刷新页面释放会话；会话上限 64、TTL 回收。
 
 ## 5. 测试与结构
@@ -68,7 +69,7 @@ cd duivyengine
 pytest -q
 ```
 
-测试套件共 182 项（engine 97 + content 24 + web_cli 61）覆盖：势能有限差分/维里/二面角梯度、退化几何与参数校验、NVE/NVT/NPT 动力学与 NPT 即时评估、邻居位移安全、盒长下限、自适应检查与有限性、10 课程完整运行与科学数值断言、统一帧/采样时间轴与 `demo_fps` 节奏、CLI/API/安全/会话生命周期/归档容错。
+测试套件共 186 项（engine 97 + content 24 + web_cli 65）覆盖：势能有限差分/维里/二面角梯度、退化几何与参数校验、NVE/NVT/NPT 动力学与 NPT 即时评估、邻居位移安全、盒长下限、自适应检查与有限性、10 课程完整运行与科学数值断言、统一帧/采样时间轴与 `demo_fps` 节奏、目录浏览与 root 约束、CLI/API/安全/会话生命周期/归档容错。
 
 ```text
 duivyengine/

@@ -478,6 +478,11 @@ export async function apiPostJson(url, body) {
 let modalLastFocus = null;
 let modalKeyHandler = null;
 let modalInertEls = [];
+const modalCloseHandlers = new WeakMap();
+
+function registerModalCloseHandler(modal, handler) {
+  if (modal && typeof handler === "function") modalCloseHandlers.set(modal, handler);
+}
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -564,6 +569,14 @@ export function closeModal(modal) {
     modalKeyHandler = null;
   }
   setBackgroundInert(false);
+  const closeHandler = modalCloseHandlers.get(modal);
+  if (typeof closeHandler === "function") {
+    try {
+      closeHandler(modal);
+    } catch (err) {
+      /* ignore cleanup handler failures */
+    }
+  }
   if (modalLastFocus && typeof modalLastFocus.focus === "function" && modalLastFocus.isConnected) {
     const target = modalLastFocus;
     modalLastFocus = null;
@@ -580,13 +593,319 @@ export function closeModal(modal) {
 function initModalHelpers() {
   const loadModal = document.getElementById("loadModal");
   if (!loadModal) return;
-  const openLoadModal = () => {
-    if (document.body.classList.contains("sidebar-open")) closeSidebar();
-    const errorBox = document.getElementById("loadModalError");
-    if (errorBox) {
+  const form = document.getElementById("loadModalForm");
+  const input = document.getElementById("loadPathInput");
+  const submit = document.getElementById("loadModalSubmit");
+  const errorBox = document.getElementById("loadModalError");
+  const browseBtn = document.getElementById("loadPathBrowse");
+  const folderBrowser = document.getElementById("folderBrowser");
+  const titleEl = document.getElementById("loadModalTitle");
+  const subtitleEl = loadModal.querySelector(".modal-subtitle");
+  const originalTitle = titleEl ? titleEl.textContent : "";
+  const originalSubtitle = subtitleEl ? subtitleEl.textContent : "";
+
+  const folderUp = document.getElementById("folderUp");
+  const folderPathInput = document.getElementById("folderPathInput");
+  const folderGo = document.getElementById("folderGo");
+  const folderScope = document.getElementById("folderScope");
+  const folderTruncated = document.getElementById("folderTruncated");
+  const folderError = document.getElementById("folderError");
+  const folderNotice = document.getElementById("folderNotice");
+  const folderList = document.getElementById("folderList");
+  const folderStatus = document.getElementById("folderStatus");
+  const folderBack = document.getElementById("folderBack");
+  const folderUse = document.getElementById("folderUse");
+
+  let folderSeq = 0;
+  let folderData = null;
+  let folderLoading = false;
+
+  function clearNode(node) {
+    if (!node) return;
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function focusElement(node) {
+    if (!node || typeof node.focus !== "function") return;
+    try {
+      node.focus({ preventScroll: true });
+    } catch (err) {
+      try {
+        node.focus();
+      } catch (e) {
+        /* ignore focus failures */
+      }
+    }
+  }
+
+  function updateFolderControls() {
+    const loading = folderLoading;
+    const data = folderData;
+    if (folderUp) {
+      folderUp.disabled = loading || !data || !data.parent;
+      folderUp.title = data && data.parent ? `上一级：${data.parent}` : "已到达可浏览的顶层目录";
+    }
+    if (folderGo) folderGo.disabled = loading;
+    if (folderUse) {
+      folderUse.disabled = loading || !data || !data.has_run;
+      folderUse.title = data && data.has_run ? "选择当前目录并返回加载表单" : "当前目录没有 run.json，请进入具体运行目录";
+    }
+    if (folderList) folderList.setAttribute("aria-busy", loading ? "true" : "false");
+  }
+
+  function showLoadFormView(options = {}) {
+    folderSeq += 1;
+    folderLoading = false;
+    folderData = null;
+    if (form) form.hidden = false;
+    if (folderBrowser) folderBrowser.hidden = true;
+    if (titleEl) titleEl.textContent = originalTitle;
+    if (subtitleEl) subtitleEl.textContent = originalSubtitle;
+    if (folderError) {
+      folderError.hidden = true;
+      folderError.textContent = "";
+    }
+    if (folderNotice) {
+      folderNotice.hidden = true;
+      folderNotice.textContent = "";
+    }
+    if (folderTruncated) {
+      folderTruncated.hidden = true;
+      folderTruncated.textContent = "";
+    }
+    if (folderList) {
+      folderList.setAttribute("aria-busy", "false");
+      clearNode(folderList);
+    }
+    if (folderPathInput) folderPathInput.value = "";
+    if (folderStatus) {
+      folderStatus.textContent = "";
+      folderStatus.classList.remove("is-ready");
+    }
+    if (options.clearModalError && errorBox) {
       errorBox.hidden = true;
       errorBox.textContent = "";
     }
+    updateFolderControls();
+    if (options.focusTarget) focusElement(options.focusTarget);
+  }
+
+  function browseUrl(path) {
+    const params = new URLSearchParams();
+    const value = typeof path === "string" ? path.trim() : "";
+    if (value) params.set("path", value);
+    const query = params.toString();
+    return query ? `/api/runs/browse?${query}` : "/api/runs/browse";
+  }
+
+  function folderErrorMessage(err) {
+    const status = err && typeof err.status === "number" ? err.status : 0;
+    if (status === 403) return "无权访问该目录（可能超出允许的根目录）。";
+    const detail = err && typeof err.message === "string" ? err.message.trim() : "";
+    return detail || "无法读取该目录。";
+  }
+
+  function normalizeBrowseData(raw, fallbackPath) {
+    const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const path = typeof obj.path === "string" && obj.path ? obj.path : (typeof fallbackPath === "string" ? fallbackPath : "");
+    const parent = typeof obj.parent === "string" && obj.parent ? obj.parent : null;
+    const root = typeof obj.root === "string" ? obj.root : "";
+    const restricted = !!obj.restricted;
+    const hasRun = !!obj.has_run;
+    let truncated = !!obj.truncated;
+    const rawDirs = Array.isArray(obj.dirs) ? obj.dirs : [];
+    const dirs = [];
+    for (const item of rawDirs) {
+      if (!item || typeof item !== "object") continue;
+      const dirPath = typeof item.path === "string" && item.path ? item.path : "";
+      if (!dirPath) continue;
+      const name = typeof item.name === "string" && item.name ? item.name : dirPath;
+      dirs.push({ name, path: dirPath, has_run: !!item.has_run });
+      if (dirs.length >= 500) {
+        truncated = true;
+        break;
+      }
+    }
+    return { path, parent, root, restricted, has_run: hasRun, dirs, truncated };
+  }
+
+  function showFolderLoading(requestedPath) {
+    if (folderError) {
+      folderError.hidden = true;
+      folderError.textContent = "";
+    }
+    if (folderNotice) {
+      folderNotice.hidden = true;
+      folderNotice.textContent = "";
+    }
+    if (folderTruncated) {
+      folderTruncated.hidden = true;
+      folderTruncated.textContent = "";
+    }
+    if (folderScope) folderScope.textContent = "正在读取目录…";
+    if (folderPathInput) folderPathInput.value = typeof requestedPath === "string" ? requestedPath : "";
+    if (folderStatus) {
+      folderStatus.textContent = "";
+      folderStatus.classList.remove("is-ready");
+    }
+    clearNode(folderList);
+    const loadingEl = document.createElement("p");
+    loadingEl.className = "folder-empty";
+    loadingEl.textContent = "正在读取目录…";
+    folderList.appendChild(loadingEl);
+    folderList.setAttribute("aria-busy", "true");
+  }
+
+  function showFolderError(err) {
+    folderData = null;
+    if (folderError) {
+      folderError.textContent = folderErrorMessage(err);
+      folderError.hidden = false;
+    }
+    if (folderNotice) {
+      folderNotice.hidden = true;
+      folderNotice.textContent = "";
+    }
+    if (folderTruncated) {
+      folderTruncated.hidden = true;
+      folderTruncated.textContent = "";
+    }
+    if (folderScope) folderScope.textContent = "服务器目录浏览";
+    clearNode(folderList);
+    const failEl = document.createElement("p");
+    failEl.className = "folder-empty";
+    failEl.textContent = "无法读取该目录。";
+    folderList.appendChild(failEl);
+    folderList.setAttribute("aria-busy", "false");
+    if (folderStatus) {
+      folderStatus.textContent = "请修改路径后点击「转到」，或点击「返回」。";
+      folderStatus.classList.remove("is-ready");
+    }
+    updateFolderControls();
+  }
+
+  function renderFolderData(raw, noticeText, requestedPath) {
+    if (folderError) {
+      folderError.hidden = true;
+      folderError.textContent = "";
+    }
+    const data = normalizeBrowseData(raw, requestedPath);
+    folderData = data;
+    if (folderPathInput) folderPathInput.value = data.path;
+    if (folderScope) {
+      folderScope.textContent = data.restricted
+        ? `浏览范围：${data.root || "受限根目录"}`
+        : "本机回环访问 · 可浏览服务器目录";
+    }
+    if (folderTruncated) {
+      folderTruncated.textContent = data.truncated ? "子目录较多，仅显示部分条目。" : "";
+      folderTruncated.hidden = !data.truncated;
+    }
+    if (folderNotice) {
+      folderNotice.textContent = noticeText || "";
+      folderNotice.hidden = !noticeText;
+    }
+    clearNode(folderList);
+    if (!data.dirs.length) {
+      const emptyEl = document.createElement("p");
+      emptyEl.className = "folder-empty";
+      emptyEl.textContent = "此目录下没有子文件夹";
+      folderList.appendChild(emptyEl);
+    } else {
+      for (const dir of data.dirs) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "folder-row";
+        row.title = dir.path;
+        const iconWrap = document.createElement("span");
+        iconWrap.className = "folder-row-icon";
+        iconWrap.appendChild(createSvgIcon("i-folder"));
+        const nameEl = document.createElement("span");
+        nameEl.className = "folder-row-name";
+        nameEl.textContent = dir.name;
+        row.append(iconWrap, nameEl);
+        if (dir.has_run) {
+          const badge = document.createElement("span");
+          badge.className = "folder-badge";
+          badge.textContent = "含 run.json";
+          row.appendChild(badge);
+        }
+        const chevron = document.createElement("span");
+        chevron.className = "folder-row-chevron";
+        chevron.appendChild(createSvgIcon("i-chevron-right"));
+        row.appendChild(chevron);
+        row.addEventListener("click", () => {
+          if (folderLoading) return;
+          loadFolder(dir.path);
+        });
+        folderList.appendChild(row);
+      }
+    }
+    if (folderStatus) {
+      folderStatus.textContent = data.has_run
+        ? "当前目录包含 run.json，可选择"
+        : "当前目录没有 run.json，请进入具体运行目录";
+      folderStatus.classList.toggle("is-ready", data.has_run);
+    }
+    updateFolderControls();
+  }
+
+  async function loadFolder(targetPath, options = {}) {
+    if (folderLoading) return;
+    const typed = typeof targetPath === "string" ? targetPath.trim() : "";
+    const allowFallback = !!options.fallbackDefault;
+    const seq = ++folderSeq;
+    folderLoading = true;
+    folderData = null;
+    showFolderLoading(typed);
+    updateFolderControls();
+    let data = null;
+    let noticeText = "";
+    let lastError = null;
+    try {
+      try {
+        data = await apiFetchJson(browseUrl(typed));
+      } catch (err) {
+        if (seq !== folderSeq) return;
+        if (allowFallback && typed && err && (err.status === 400 || err.status === 403)) {
+          try {
+            data = await apiFetchJson("/api/runs/browse");
+            noticeText = "输入路径不可用，已从默认位置开始浏览。";
+          } catch (fallbackErr) {
+            if (seq !== folderSeq) return;
+            lastError = fallbackErr;
+          }
+        } else {
+          lastError = err;
+        }
+      }
+      if (seq !== folderSeq) return;
+      folderLoading = false;
+      if (lastError || !data) {
+        showFolderError(lastError || new ApiError("无法读取该目录。", 500));
+        return;
+      }
+      renderFolderData(data, noticeText, typed);
+    } catch (unexpected) {
+      if (seq !== folderSeq) return;
+      folderLoading = false;
+      showFolderError(unexpected);
+    }
+  }
+
+  function goToTypedFolder() {
+    if (folderLoading) return;
+    const target = folderPathInput ? folderPathInput.value.trim() : "";
+    loadFolder(target);
+  }
+
+  registerModalCloseHandler(loadModal, () => {
+    showLoadFormView();
+  });
+
+  const openLoadModal = () => {
+    if (document.body.classList.contains("sidebar-open")) closeSidebar();
+    showLoadFormView({ clearModalError: true });
     openModal(loadModal);
   };
   qsa("[data-open-load]").forEach((btn) => {
@@ -602,10 +921,46 @@ function initModalHelpers() {
       closeModal(loadModal);
     }
   });
-  const form = document.getElementById("loadModalForm");
-  const input = document.getElementById("loadPathInput");
-  const submit = document.getElementById("loadModalSubmit");
-  const errorBox = document.getElementById("loadModalError");
+
+  if (browseBtn && folderBrowser && folderList && folderPathInput && folderUse && folderBack) {
+    browseBtn.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (folderLoading) return;
+      if (form) form.hidden = true;
+      folderBrowser.hidden = false;
+      if (titleEl) titleEl.textContent = "浏览服务器目录";
+      if (subtitleEl) subtitleEl.textContent = "在服务器上选择包含 run.json 的运行目录。";
+      const typed = input ? input.value.trim() : "";
+      loadFolder(typed, { fallbackDefault: true });
+      focusElement(folderPathInput);
+    });
+    if (folderUp) {
+      folderUp.addEventListener("click", () => {
+        if (folderLoading || !folderData || !folderData.parent) return;
+        loadFolder(folderData.parent);
+      });
+    }
+    if (folderGo) folderGo.addEventListener("click", goToTypedFolder);
+    folderPathInput.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      goToTypedFolder();
+    });
+    folderBack.addEventListener("click", () => {
+      showLoadFormView({ focusTarget: browseBtn });
+    });
+    folderUse.addEventListener("click", () => {
+      if (folderLoading || !folderData || !folderData.has_run) return;
+      if (input) input.value = folderData.path;
+      if (errorBox) {
+        errorBox.hidden = true;
+        errorBox.textContent = "";
+      }
+      showLoadFormView({ focusTarget: submit });
+    });
+  }
+
+  showLoadFormView();
   if (!form || !input || !submit) return;
   input.addEventListener("input", () => {
     if (errorBox) {

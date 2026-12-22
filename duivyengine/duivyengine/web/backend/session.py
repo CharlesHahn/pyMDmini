@@ -33,6 +33,8 @@ from .limits import (
 from .worker import SimulationError, SimulationWorker
 
 RUN_DOWNLOAD_FILES = ("run.json", "observables.json", "trajectory.pdb", "run.log")
+MAX_BROWSE_ENTRIES = 500
+MAX_BROWSE_PATH_LEN = 4096
 _SUMMARY_NUMERIC_FIELDS = (
     "energy_initial",
     "energy_final",
@@ -152,6 +154,17 @@ def _is_within(path: Path, root: Path) -> bool:
         path.relative_to(root)
         return True
     except ValueError:
+        return False
+
+
+def _dir_has_run(directory: Path) -> bool:
+    """True only for a regular, non-symlink ``run.json`` inside *directory*."""
+    try:
+        run_json = directory / "run.json"
+        if run_json.is_symlink():
+            return False
+        return run_json.is_file()
+    except (OSError, ValueError, RuntimeError):
         return False
 
 
@@ -841,6 +854,139 @@ class SessionManager:
         if not isinstance(data, dict):
             raise InvalidRequest("invalid run.json")
         return self.register_run(run_dir)
+
+    def _default_browse_dir(self) -> Path:
+        candidates: list[Path] = []
+        if self.root is None:
+            candidates.append(self.runs_dir)
+            try:
+                candidates.append(Path.cwd())
+            except (OSError, ValueError, RuntimeError):
+                pass
+            try:
+                candidates.append(Path.home())
+            except (OSError, ValueError, RuntimeError):
+                pass
+        else:
+            if _is_within(self.runs_dir, self.root):
+                candidates.append(self.runs_dir)
+            candidates.append(self.root)
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve()
+            except (OSError, ValueError, RuntimeError):
+                continue
+            if self.root is not None and not _is_within(resolved, self.root):
+                continue
+            try:
+                if resolved.is_dir():
+                    return resolved
+            except (OSError, ValueError, RuntimeError):
+                continue
+        raise InvalidRequest("no browsable directory found")
+
+    def browse_runs(self, raw_path: Any = None, *, loopback: bool = True) -> dict[str, Any]:
+        """Browse directories for the run-path picker with load_run confinement."""
+        if self.root is None and not loopback:
+            raise PathForbidden("server browsing requires --root on non-loopback")
+        if raw_path is None:
+            raw = ""
+        elif isinstance(raw_path, (str, Path)):
+            raw = str(raw_path).strip()
+            if len(raw) > MAX_BROWSE_PATH_LEN:
+                raise InvalidRequest("path is too long")
+        else:
+            raise InvalidRequest("path must be a string")
+
+        if not raw:
+            current = self._default_browse_dir()
+        else:
+            try:
+                resolved = Path(raw).expanduser().resolve()
+            except (OSError, ValueError, RuntimeError):
+                raise InvalidRequest("invalid path") from None
+            if self.root is not None and not _is_within(resolved, self.root):
+                raise PathForbidden("path is outside the allowed root directory")
+            try:
+                if resolved.is_file():
+                    if resolved.name != "run.json":
+                        raise InvalidRequest("path must point to a directory or run.json")
+                    current = resolved.parent
+                elif resolved.is_dir():
+                    current = resolved
+                else:
+                    raise InvalidRequest("directory not found")
+            except InvalidRequest:
+                raise
+            except (OSError, ValueError, RuntimeError):
+                raise InvalidRequest("invalid path") from None
+            if self.root is not None:
+                try:
+                    current = current.resolve()
+                except (OSError, ValueError, RuntimeError):
+                    raise InvalidRequest("invalid path") from None
+                if not _is_within(current, self.root):
+                    raise PathForbidden("path is outside the allowed root directory")
+            try:
+                if not current.is_dir():
+                    raise InvalidRequest("directory not found")
+            except InvalidRequest:
+                raise
+            except (OSError, ValueError, RuntimeError):
+                raise InvalidRequest("invalid path") from None
+
+        if self.root is not None:
+            if current == self.root:
+                parent: Path | None = None
+            else:
+                parent = current.parent
+                if not _is_within(parent, self.root):
+                    parent = self.root
+        else:
+            candidate_parent = current.parent
+            parent = None if candidate_parent == current else candidate_parent
+
+        try:
+            children = list(current.iterdir())
+        except (OSError, ValueError, RuntimeError):
+            raise InvalidRequest("directory cannot be read") from None
+
+        entries: list[dict[str, Any]] = []
+        for child in children:
+            try:
+                name = child.name
+                if not name or name.startswith("."):
+                    continue
+                if child.is_symlink():
+                    continue
+                if not child.is_dir():
+                    continue
+                child_resolved = child.resolve()
+                if self.root is not None and not _is_within(child_resolved, self.root):
+                    continue
+                entries.append(
+                    {
+                        "name": name,
+                        "path": str(child_resolved),
+                        "has_run": _dir_has_run(child_resolved),
+                    }
+                )
+            except (OSError, ValueError, RuntimeError):
+                continue
+        entries.sort(key=lambda item: (item["name"].casefold(), item["name"]))
+        limit = int(MAX_BROWSE_ENTRIES)
+        truncated = len(entries) > limit
+        if truncated:
+            entries = entries[: max(0, limit)]
+        return {
+            "path": str(current),
+            "parent": str(parent) if parent is not None else None,
+            "root": str(self.root) if self.root is not None else "",
+            "restricted": self.root is not None,
+            "has_run": _dir_has_run(current),
+            "dirs": entries,
+            "truncated": truncated,
+        }
 
     def resolve_run(self, run_id: str) -> Path:
         if (

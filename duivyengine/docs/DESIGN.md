@@ -251,7 +251,7 @@ x: time
 | 实时图表 | 自研 Canvas2D 图表 | 无第三方图表库/CDN；高 DPI、多序列、悬停读数、图例开关、实时追加与回放光标 |
 | 内容渲染 | JSON 课程/场景 + HTML 叙事片段 | `content/lessons/<id>/{scenario,lesson}.json`；lesson 的 sections 为受信 HTML 片段（外部内容需自行保证可信） |
 | 内容工具链 | Python 包内 registry + `die validate` | 内置/外部内容校验、场景发现与元数据输出由包内提供 |
-| 测试 | pytest + Edge 无头实机验收 | 引擎数值/安全/内容/API/CLI 测试 182 项（engine 97 + content 24 + web_cli 61）；Mol*/交互/主题/响应式用 Windows Edge 实机验证 |
+| 测试 | pytest + Edge 无头实机验收 | 引擎数值/安全/内容/API/CLI/目录浏览测试 186 项（engine 97 + content 24 + web_cli 65）；Mol*/交互/主题/响应式用 Windows Edge 实机验证 |
 | 工程工具 | `ruff`、GitHub Actions | 纯 Python 打包/环境（uv 或 pip）；无 Node 构建链；离线课堂需全部静态资源本地打包 |
 
 ### 6.2 Engine 技术架构
@@ -474,7 +474,7 @@ my_MD_engine/                      # 仓库根
 - **Web**：课程总览、课程实验台、结果回放、错误页；Mol* 3D（白色舞台 `#ffffff`；原生 `Viewer.create` 控件恢复：`layoutShowControls: false` 初始收起，仅显示画布与 viewport controls/settings/reset/screenshot/expand/fullscreen 按钮列；点击 Toggle Controls Panel 展开 DII 风格右侧 Controls/Structure Tools、左侧条与顶部 Sequence；Settings/Info 浮层可用；native animation/trajectory 开关禁用；原子/键/周期盒子、帧更新保持相机、重置视角、WebGL 失败重试）；自研 Canvas 实时曲线（能量/热力学/结构多组、图例开关、悬停读数、回放光标、随演示帧更新副标题）；参数滑块、运行控制、白盒阶段透视、日志、下载；浅/深主题与响应式。**统一演示时间轴**：快速配置显示每帧步数/总帧数/演示帧率，主进度显示“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”，`step` 推进 1 帧并保持暂停；进度/3D 角标/图表副标题/Mol* 模型标签统一 1-based 帧号 `k/N`；课页先初始化 Mol* 再建图表，结果页先等待原生 Mol* 初始化再建图表，结果 `n_frames` = 观测点数。**演示帧率**：课页运行设置含演示帧率滑块+数值（1–30 fps，默认取 `scenario.demo_fps`），实时修改不弄脏参数；后台 worker 用 Condition 按每帧 `1/demo_fps` 秒节奏推进（0 不限速快速路径，默认取场景，回退 8 fps）；`POST /api/sessions` 可选 `demo_fps`（0–60）并返回 `total_frames/frame_stride/demo_fps`，`state` 同字段，`control` 支持 `set_fps`，`resume` 先立即发出下一帧再按节奏推进；归档 observables/trajectory/`run.json` 计数均等于 `total_frames`。
 - **内容**：10 个内置课程覆盖旧 pymdmini 的 1–8 与真空水场景，并配套 20 份 JSON、schema 与完整中文叙事/思考题；`09_water_vacuum` 按早期团聚与表面效应如实命名与说明。内置内容统一令 `frame_stride = sample_stride`（帧数：01→21、02→101、03→201、04→151、05a→161、05b→201、06/07/08→101、09→41），`run.demo_fps` 分别为 3/12/20/15/16/20/10/10/10/4（默认演示约 7–11 s）。
 - **安全与健壮性**：token/cookie 鉴权、Host 严格解析、Origin/Sec-Fetch-Site + JSON Content-Type CSRF 防护、`--root` 目录约束与符号链接拒绝、run_id/下载白名单、畸形外部归档清洗、会话上限/TTL/关闭端点、步数/时间步/帧数上限、严格 JSON 与有限性检查、外部数据 XSS 防护。
-- **测试**：`pytest` 182 项（engine 97 / content 24 / web_cli 61）；Windows Edge 实机验收首页/10 课程页/结果页/主题/回放/手机窄屏/Mol* 3D 与周期盒子。
+- **测试**：`pytest` 186 项（engine 97 / content 24 / web_cli 65）；Windows Edge 实机验收首页/10 课程页/结果页/主题/回放/手机窄屏/Mol* 3D 与周期盒子/服务器目录浏览与加载结果。
 
 ### 13.2 与设计草案的有意差异
 

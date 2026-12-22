@@ -63,6 +63,7 @@
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V5h5v2M7 7l1 12.5h8L17 7"/></symbol>
       <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.8 7.2A2.2 2.2 0 0 1 6 5h3.1l2 2.1H18a2.2 2.2 0 0 1 2.2 2.2v7.5A2.2 2.2 0 0 1 18 19H6a2.2 2.2 0 0 1-2.2-2.2z"/></symbol>
     </defs>
   </svg>
 
@@ -215,9 +216,12 @@
       </div>
       <form class="modal-body" id="loadModalForm" novalidate>
         <label class="field-label" for="loadPathInput">运行目录路径</label>
-        <div class="input-with-icon">
+        <div class="input-with-icon input-with-action">
           <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
           <input class="text-input" type="text" id="loadPathInput" name="path" placeholder="/path/to/die_runs/20260101-120000-bond_vibration" autocomplete="off" spellcheck="false" data-autofocus required>
+          <button class="input-action-btn" type="button" id="loadPathBrowse" title="浏览服务器目录" aria-label="浏览服务器目录">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+          </button>
         </div>
         <p class="field-hint">目录中需要包含 <code>run.json</code>；路径在允许的根目录内（或本机回环访问）时即可加载。</p>
         <div class="form-error" id="loadModalError" role="alert" hidden></div>
@@ -253,6 +257,35 @@
           </button>
         </div>
       </form>
+      <div class="folder-browser" id="folderBrowser" hidden>
+        <div class="folder-toolbar">
+          <button class="btn btn-secondary btn-sm folder-up" type="button" id="folderUp" title="上一级目录" aria-label="上一级目录" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+            <span>上一级</span>
+          </button>
+          <div class="folder-path-wrap">
+            <input class="text-input folder-path-input" type="text" id="folderPathInput" placeholder="输入服务器目录路径" autocomplete="off" spellcheck="false" aria-label="服务器目录路径">
+          </div>
+          <button class="btn btn-secondary btn-sm folder-go" type="button" id="folderGo">转到</button>
+        </div>
+        <div class="folder-meta">
+          <span class="folder-scope" id="folderScope">正在读取目录…</span>
+          <span class="folder-truncated" id="folderTruncated" hidden>子目录较多，仅显示部分条目。</span>
+        </div>
+        <div class="form-error" id="folderError" role="alert" hidden></div>
+        <p class="folder-notice" id="folderNotice" role="status" hidden></p>
+        <div class="folder-list" id="folderList" aria-label="子文件夹列表">
+          <p class="folder-empty">正在读取目录…</p>
+        </div>
+        <div class="folder-actions modal-actions">
+          <p class="folder-status" id="folderStatus" role="status"></p>
+          <button class="btn btn-ghost" type="button" id="folderBack">返回</button>
+          <button class="btn btn-primary" type="button" id="folderUse" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+            <span>选择此目录</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

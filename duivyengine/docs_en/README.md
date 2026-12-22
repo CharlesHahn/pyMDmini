@@ -61,6 +61,7 @@ die web --port 9000 --runs-dir ./class_runs --no-browser
 - Lesson UI and timeline: quick config shows per-frame steps / total frames / demo FPS (replacing separate sample and trajectory-frame intervals); the main progress shows frame `x/N` plus engine step `s/S · N steps/frame`; chart subtitles indicate synchronized-frame updates with one point per frame and frame index `x/N` (results show N frames total); `step` advances one frame and stays paused. Lesson boot initializes Mol* before charts; the results page awaits native viewer initialization before creating charts. Results `n_frames` matches the observable length, with aligned frame slider/label.
 - Charts: custom Canvas2D multi-series charts grouped by `group+unit`, clickable legends, hover tooltip, live appends, results playback cursor.
 - Controls: auto-generated parameter sliders/number inputs; run settings include steps/seed/dt and demo FPS (1–30 fps, default from `scenario.demo_fps`, live changes do not dirty parameters); start/pause/resume/step (one frame, stays paused)/reset/stop; safe reset while running; changing parameters while paused disables resume and prompts a rebuild; completed runs link to the results page and downloadable archive.
+- Load existing results: the path input has a folder button on its right that opens an in-modal **server directory browser** (DII-style server browse): Up, editable path + Go, subdirectory list with `含 run.json` badges, current-directory status, and a "选择此目录" button enabled only when the current directory contains `run.json` (it fills the path without auto-submitting). Browsing respects `--root` (only loopback can browse freely when root is empty), skips hidden dirs/symlinks, and is served by `GET /api/runs/browse?path=` returning `path/parent/root/restricted/has_run/dirs/truncated`.
 - Security/robustness: Origin/Sec-Fetch-Site + JSON Content-Type CSRF guards; token/Host/`--root` confinement; external `run.json` colors/labels validated and rendered with DOM `textContent`; malformed archives never cause 500; sessions are released on close/navigation, with max-session limits and TTL cleanup.
 
 ## Tests
@@ -70,7 +71,7 @@ cd duivyengine
 pytest -q
 ```
 
-The suite contains 182 tests (engine 97 + content 24 + web_cli 61) covering finite-difference forces, virial, dihedral gradients, degenerate-geometry and parameter validation, NVE/NVT/NPT dynamics, instantaneous NPT force/energy consistency, neighbor displacement safety, box floor, adaptive/finite checks, full runs and numerical claims for all ten lessons, unified frame/sample timeline and `demo_fps` pacing, plus CLI/API security/session-lifecycle/archive-robustness tests.
+The suite contains 186 tests (engine 97 + content 24 + web_cli 65) covering finite-difference forces, virial, dihedral gradients, degenerate-geometry and parameter validation, NVE/NVT/NPT dynamics, instantaneous NPT force/energy consistency, neighbor displacement safety, box floor, adaptive/finite checks, full runs and numerical claims for all ten lessons, unified frame/sample timeline and `demo_fps` pacing, plus directory browsing/root confinement and CLI/API security/session-lifecycle/archive-robustness tests.
 
 ## Layout
 

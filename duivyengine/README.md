@@ -70,7 +70,7 @@ die web --host 0.0.0.0 --port 8888 --root ./class_runs
 
 ### 页面与交互
 
-- **课程总览 `/`**：课程卡片（分类、难度、标签、步数、时间步、系综、参数数）、最近运行、加载已有结果（输入运行目录路径）。
+- **课程总览 `/`**：课程卡片（分类、难度、标签、步数、时间步、系综、参数数）、最近运行、加载已有结果（输入运行目录路径，或点击输入框右侧文件夹按钮打开服务器目录浏览器：上下级导航、路径输入跳转、`含 run.json` 徽标、仅含 `run.json` 的目录可选中回填路径）。
 - **课程实验页 `/lesson/<id>`**：课程叙事与思考题 + 交互实验台：
   - 参数表单由 `scenario.parameters` 自动生成（滑块与数值联动）；可调总步数、种子、时间步；快速配置显示“每帧步数 / 总帧数 / 演示帧率”（取代分离的采样间隔与轨迹帧间隔），运行设置含演示帧率滑块+数值（1–30 fps，默认来自 `scenario.demo_fps`），实时调整不触发参数变更或重建；
   - 控制：开始 / 暂停 / 继续 / 单步（推进 1 帧并保持暂停）/ 重置 / 停止；状态 pill、进度条（主进度显示“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”）、实时统计卡；
@@ -92,6 +92,7 @@ die web --host 0.0.0.0 --port 8888 --root ./class_runs
 | `POST /api/sessions/{id}/control` | `start / pause / resume / step / reset / stop`，以及实时调速 `{"action":"set_fps","fps": number}`；`step` 推进 1 帧（`frame_stride` 步或剩余）并保持暂停，`resume` 立即发出下一帧后再按帧率节奏推进 |
 | `GET /api/sessions/{id}/frame/{index}` | 获取单帧 PDB |
 | `POST /api/sessions/{id}/close`（或 `DELETE /api/sessions/{id}`） | 立即释放会话 |
+| `GET /api/runs/browse?path=` | 列出服务器目录（仅直接子目录、跳过隐藏项与符号链接；返回 `path`、`parent`、`root`、`restricted`、`has_run`、`dirs`、`truncated`）；受 `--root` 限制，`root` 为空时仅本机回环可用 |
 | `POST /api/runs/load` | 按目录加载已有 run |
 | `GET /api/runs/{run_id}/data`、`/frame/{index}`、`/download/{name}` | 结果数据、帧与白名单文件下载 |
 | `GET /api/scenarios` | 场景元数据 |
@@ -142,7 +143,7 @@ cd duivyengine
 pytest -q
 ```
 
-测试套件共 182 项（engine 97 + content 24 + web_cli 61）。覆盖：势能力有限差分/维里/二面角梯度、NVE/NVT/NPT 动力学与安全护栏（盒长下限、邻表位移检查、恒压后即时力/能量）、自适应检查/有限性、10 个课程完整运行与科学数值断言、统一帧/采样时间轴与 `demo_fps` 节奏、CLI/API/会话生命周期/CSRF/token/Host/root 符号链接/下载白名单/畸形归档容错。
+测试套件共 186 项（engine 97 + content 24 + web_cli 65）。覆盖：势能力有限差分/维里/二面角梯度、NVE/NVT/NPT 动力学与安全护栏（盒长下限、邻表位移检查、恒压后即时力/能量）、自适应检查/有限性、10 个课程完整运行与科学数值断言、统一帧/采样时间轴与 `demo_fps` 节奏、CLI/API/会话生命周期/目录浏览与 root 约束/CSRF/token/Host/符号链接/下载白名单/畸形归档容错。
 
 详细设计见 [`docs/DESIGN.md`](docs/DESIGN.md) 与 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md)；中文使用文档见 [`docs_zh/README.md`](docs_zh/README.md)，English docs see [`docs_en/README.md`](docs_en/README.md)。
 

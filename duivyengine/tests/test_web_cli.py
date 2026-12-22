@@ -2633,3 +2633,319 @@ def test_external_content_sample_stride_override_and_demo_fps(tmp_path: Path):
         assert len(observables) == 5
         assert pdb_text.count("ENDMDL") == 5
         assert run_json["n_samples"] == run_json["n_frames"] == 5
+
+
+# ---------------------------------------------------------------------------
+# Run path browser (GET /api/runs/browse)
+# ---------------------------------------------------------------------------
+def test_browse_runs_default_navigation_and_listing(tmp_path: Path):
+    runs_dir = tmp_path / "runs_browse"
+    runs_dir.mkdir()
+    alpha = runs_dir / "alpha"
+    beta = runs_dir / "Beta"
+    gamma = runs_dir / "gamma"
+    mixed = runs_dir / "mixed_case"
+    hidden = runs_dir / ".hidden_run"
+    for directory in (alpha, beta, gamma, mixed, hidden):
+        directory.mkdir()
+    (beta / "run.json").write_text("{}", encoding="utf-8")
+    (mixed / "Run.json").write_text("{}", encoding="utf-8")
+    (hidden / "run.json").write_text("{}", encoding="utf-8")
+    (runs_dir / "notes.txt").write_text("x", encoding="utf-8")
+    (beta / "data.txt").write_text("not a dir", encoding="utf-8")
+
+    app = create_app(runs_dir=runs_dir, root="")
+    with TestClient(app) as client:
+        response = client.get("/api/runs/browse")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["path"] == str(runs_dir.resolve())
+        assert data["parent"] == str(runs_dir.resolve().parent)
+        assert data["root"] == ""
+        assert data["restricted"] is False
+        assert data["has_run"] is False
+        assert data["truncated"] is False
+        names = [item["name"] for item in data["dirs"]]
+        assert names == ["alpha", "Beta", "gamma", "mixed_case"]
+        by_name = {item["name"]: item for item in data["dirs"]}
+        assert by_name["Beta"]["has_run"] is True
+        assert by_name["Beta"]["path"] == str(beta.resolve())
+        assert by_name["alpha"]["has_run"] is False
+        assert by_name["mixed_case"]["has_run"] is False
+        assert ".hidden_run" not in names
+        assert "notes.txt" not in names
+        assert all(Path(item["path"]).is_absolute() for item in data["dirs"])
+
+        beta_response = client.get("/api/runs/browse", params={"path": str(beta)})
+        assert beta_response.status_code == 200
+        beta_data = beta_response.json()
+        assert beta_data["path"] == str(beta.resolve())
+        assert beta_data["parent"] == str(runs_dir.resolve())
+        assert beta_data["has_run"] is True
+        assert beta_data["dirs"] == []
+
+        file_response = client.get(
+            "/api/runs/browse", params={"path": str(beta / "run.json")}
+        )
+        assert file_response.status_code == 200
+        assert file_response.json()["path"] == str(beta.resolve())
+        assert file_response.json()["has_run"] is True
+
+        alpha_data = client.get("/api/runs/browse", params={"path": str(alpha)}).json()
+        assert alpha_data["has_run"] is False
+        assert (
+            client.get("/api/runs/browse", params={"path": ""}).json()["path"]
+            == str(runs_dir.resolve())
+        )
+        bad_file = client.get("/api/runs/browse", params={"path": str(beta / "data.txt")})
+        assert bad_file.status_code == 400 and "detail" in bad_file.json()
+        assert (
+            client.get("/api/runs/browse", params={"path": str(mixed)}).json()["has_run"]
+            is False
+        )
+        missing = client.get(
+            "/api/runs/browse", params={"path": str(tmp_path / "does_not_exist")}
+        )
+        assert missing.status_code == 400 and "detail" in missing.json()
+
+        delta = runs_dir / "delta"
+        delta.mkdir()
+        (delta / "run.json").write_text("{}", encoding="utf-8")
+        updated = client.get("/api/runs/browse").json()
+        assert [item["name"] for item in updated["dirs"]] == [
+            "alpha",
+            "Beta",
+            "delta",
+            "gamma",
+            "mixed_case",
+        ]
+        assert next(item for item in updated["dirs"] if item["name"] == "delta")["has_run"] is True
+
+
+def test_browse_runs_root_confinement_and_symlinks(tmp_path: Path):
+    root = tmp_path / "browse_root"
+    root.mkdir()
+    runs = root / "runs"
+    runs.mkdir()
+    child_run = runs / "child_run"
+    child_run.mkdir()
+    (child_run / "run.json").write_text("{}", encoding="utf-8")
+    good = root / "good_run"
+    good.mkdir()
+    (good / "run.json").write_text("{}", encoding="utf-8")
+    hidden = root / ".hidden"
+    hidden.mkdir()
+    (hidden / "run.json").write_text("{}", encoding="utf-8")
+    symrun = root / "symrun"
+    symrun.mkdir()
+    outside = tmp_path / "browse_outside"
+    outside.mkdir()
+    (outside / "run.json").write_text("{}", encoding="utf-8")
+    (symrun / "run.json").symlink_to(outside / "run.json")
+    (root / "escape").symlink_to(outside, target_is_directory=True)
+    (root / "internal_link").symlink_to(good, target_is_directory=True)
+    loopdir = root / "loop"
+    loopdir.symlink_to(loopdir)
+
+    app = create_app(runs_dir=runs, root=str(root))
+    with TestClient(app, raise_server_exceptions=False) as client:
+        default = client.get("/api/runs/browse")
+        assert default.status_code == 200
+        data = default.json()
+        assert data["path"] == str(runs.resolve())
+        assert data["root"] == str(root.resolve())
+        assert data["restricted"] is True
+        assert data["parent"] == str(root.resolve())
+        assert data["has_run"] is False
+        assert [item["name"] for item in data["dirs"]] == ["child_run"]
+        assert data["dirs"][0]["has_run"] is True
+
+        root_response = client.get("/api/runs/browse", params={"path": str(root)})
+        assert root_response.status_code == 200
+        root_data = root_response.json()
+        names = [item["name"] for item in root_data["dirs"]]
+        assert names == ["good_run", "runs", "symrun"]
+        assert "escape" not in names
+        assert "internal_link" not in names
+        assert ".hidden" not in names
+        assert "loop" not in names
+        by_name = {item["name"]: item for item in root_data["dirs"]}
+        assert by_name["good_run"]["has_run"] is True
+        assert by_name["runs"]["has_run"] is False
+        assert by_name["symrun"]["has_run"] is False
+        assert root_data["parent"] is None
+        assert root_data["has_run"] is False
+        symrun_data = client.get("/api/runs/browse", params={"path": str(symrun)}).json()
+        assert symrun_data["has_run"] is False
+
+        (root / "run.json").write_text("{}", encoding="utf-8")
+        assert client.get("/api/runs/browse", params={"path": str(root)}).json()["has_run"] is True
+
+        for target in (
+            outside,
+            tmp_path,
+            root / ".." / "browse_outside",
+            root / "escape",
+            root / "escape" / "run.json",
+        ):
+            response = client.get("/api/runs/browse", params={"path": str(target)})
+            assert response.status_code == 403, (target, response.status_code, response.text)
+            assert str(outside) not in response.text
+        assert (
+            client.get(
+                "/api/runs/browse",
+                params={"path": str(tmp_path / "browse_root_outside_missing")},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.get("/api/runs/browse", params={"path": str(root / "missing")}).status_code
+            == 400
+        )
+        (root / "plain.txt").write_text("x", encoding="utf-8")
+        assert (
+            client.get(
+                "/api/runs/browse", params={"path": str(root / "plain.txt")}
+            ).status_code
+            == 400
+        )
+        run_json_response = client.get(
+            "/api/runs/browse", params={"path": str(root / "run.json")}
+        )
+        assert run_json_response.status_code == 200
+        assert run_json_response.json()["path"] == str(root.resolve())
+        assert run_json_response.json()["parent"] is None
+        assert (
+            client.get(
+                "/api/runs/browse", params={"path": str(symrun / "run.json")}
+            ).status_code
+            == 403
+        )
+        assert client.get("/api/runs/browse", params={"path": str(loopdir)}).status_code == 400
+
+        child_data = client.get("/api/runs/browse", params={"path": str(good)}).json()
+        assert child_data["path"] == str(good.resolve())
+        assert child_data["parent"] == str(root.resolve())
+        assert child_data["has_run"] is True
+
+    outside_runs = tmp_path / "browse_outside_runs"
+    outside_runs.mkdir()
+    (outside_runs / "x").mkdir()
+    app_outside_runs = create_app(runs_dir=outside_runs, root=str(root))
+    with TestClient(app_outside_runs) as client:
+        fallback = client.get("/api/runs/browse").json()
+        assert fallback["path"] == str(root.resolve())
+        assert fallback["parent"] is None
+        assert fallback["restricted"] is True
+        assert "x" not in [item["name"] for item in fallback["dirs"]]
+
+    missing_runs = create_app(runs_dir=root / "no_such_runs", root=str(root))
+    with TestClient(missing_runs) as client:
+        assert client.get("/api/runs/browse").json()["path"] == str(root.resolve())
+
+
+def test_browse_runs_loopback_and_remote_policy(tmp_path: Path):
+    runs_dir = tmp_path / "browse_loop_runs"
+    runs_dir.mkdir()
+    (runs_dir / "child").mkdir()
+    root = tmp_path / "browse_remote_root"
+    root.mkdir()
+    (root / "inside").mkdir()
+
+    open_app = create_app(runs_dir=runs_dir, root="")
+    with TestClient(open_app) as client:
+        response = client.get("/api/runs/browse")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["path"] == str(runs_dir.resolve())
+        assert data["root"] == ""
+        assert data["restricted"] is False
+        unrestricted = client.get("/api/runs/browse", params={"path": str(tmp_path)})
+        assert unrestricted.status_code == 200
+        assert unrestricted.json()["path"] == str(tmp_path.resolve())
+        assert unrestricted.json()["parent"] == str(tmp_path.resolve().parent)
+        filesystem_root = client.get("/api/runs/browse", params={"path": "/"})
+        assert filesystem_root.status_code == 200
+        assert filesystem_root.json()["parent"] is None
+        assert filesystem_root.json()["restricted"] is False
+
+    missing_runs = create_app(runs_dir=tmp_path / "browse_missing_runs", root="")
+    with TestClient(missing_runs) as client:
+        response = client.get("/api/runs/browse")
+        assert response.status_code == 200
+        assert Path(response.json()["path"]).is_dir()
+        assert response.json()["restricted"] is False
+
+    with TestClient(open_app, client=("203.0.113.5", 12345)) as remote:
+        denied = remote.get("/api/runs/browse")
+        assert denied.status_code == 403
+        detail = denied.json()["detail"]
+        assert "root" in detail.lower() and "loopback" in detail.lower()
+        assert (
+            remote.get("/api/runs/browse", params={"path": str(tmp_path)}).status_code
+            == 403
+        )
+
+    root_app = create_app(runs_dir=runs_dir, root=str(root))
+    with TestClient(root_app, client=("203.0.113.5", 12345)) as remote:
+        allowed = remote.get("/api/runs/browse")
+        assert allowed.status_code == 200
+        data = allowed.json()
+        assert data["path"] == str(root.resolve())
+        assert data["root"] == str(root.resolve())
+        assert data["restricted"] is True
+        assert data["parent"] is None
+        assert [item["name"] for item in data["dirs"]] == ["inside"]
+        assert (
+            remote.get("/api/runs/browse", params={"path": str(tmp_path)}).status_code
+            == 403
+        )
+        assert (
+            remote.get(
+                "/api/runs/browse", params={"path": str(root / "inside")}
+            ).status_code
+            == 200
+        )
+
+
+def test_browse_runs_sorting_truncation_and_invalid_paths(
+    tmp_path: Path, monkeypatch
+):
+    from duivyengine.web.backend import session as session_module
+
+    many = tmp_path / "browse_many"
+    many.mkdir()
+    for name in ("zeta", "Alpha", "beta", "Delta", "epsilon", "gamma"):
+        (many / name).mkdir()
+    app = create_app(runs_dir=many, root="")
+    with TestClient(app) as client:
+        full = client.get("/api/runs/browse").json()
+        assert [item["name"] for item in full["dirs"]] == [
+            "Alpha",
+            "beta",
+            "Delta",
+            "epsilon",
+            "gamma",
+            "zeta",
+        ]
+        assert full["truncated"] is False
+
+        monkeypatch.setattr(session_module, "MAX_BROWSE_ENTRIES", 3)
+        cut = client.get("/api/runs/browse").json()
+        assert cut["truncated"] is True
+        assert [item["name"] for item in cut["dirs"]] == ["Alpha", "beta", "Delta"]
+
+        monkeypatch.setattr(session_module, "MAX_BROWSE_ENTRIES", 6)
+        exact = client.get("/api/runs/browse").json()
+        assert exact["truncated"] is False
+        assert len(exact["dirs"]) == 6
+
+    root = tmp_path / "browse_invalid_root"
+    root.mkdir()
+    strict = create_app(runs_dir=root, root=str(root))
+    with TestClient(strict, raise_server_exceptions=False) as client:
+        for raw in ("abc\x00def", "~no_such_user_for_browse_xyz", "a" * 5000):
+            response = client.get("/api/runs/browse", params={"path": raw})
+            assert response.status_code == 400, (raw[:20], response.status_code, response.text)
+            assert "detail" in response.json()
+            assert str(root) not in response.text
