@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import copy
 import math
+import numbers
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -262,6 +263,7 @@ class Simulation:
         steps: int | None = None,
         dt: float | None = None,
         seed: int | None = None,
+        sample_stride: int | None = None,
     ) -> None:
         from .scenario import Scenario, ScenarioError  # local import avoids cycle
 
@@ -288,7 +290,23 @@ class Simulation:
         self.seed = int(run_config["seed"])
         self.ensemble = str(run_config["ensemble"])
         self.total_steps = int(run_config["steps"])
-        self.sample_stride = int(run_config["sample_stride"])
+        if sample_stride is None:
+            effective_sample_stride = int(run_config["sample_stride"])
+        else:
+            if isinstance(sample_stride, bool) or not isinstance(
+                sample_stride, numbers.Integral
+            ):
+                raise ScenarioError(
+                    f"sample_stride must be a positive integer, got {sample_stride!r}"
+                )
+            effective_sample_stride = int(sample_stride)
+            if effective_sample_stride < 1:
+                raise ScenarioError(
+                    f"sample_stride must be a positive integer, got {sample_stride!r}"
+                )
+        self.sample_stride = effective_sample_stride
+        # Keep the effective runtime config consistent with the override.
+        run_config["sample_stride"] = effective_sample_stride
         self.frame_stride = int(run_config["frame_stride"])
         self.use_neighbor_list = bool(nonbonded_config["use_neighbor_list"])
         self.cutoff = (

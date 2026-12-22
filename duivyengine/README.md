@@ -13,8 +13,10 @@ DuIvyEngine 从第一性原理出发，把"势能项 → 力/维里 → 积分�
 - **内容与代码解耦**：场景/课程完全由 `content/lessons/<id>/{scenario,lesson}.json` 声明；`schema/` 给出契约；新增课程无需修改引擎或 Web 代码。
 - **命令行 `die`**：`list / info / run / validate / web`；`die run` 输出可复现归档（`run.json`、`trajectory.pdb`、`observables.json`、`run.log`）。
 - **默认安装即带 Web**：`pip install duivyengine` 后一条 `die web` 启动；FastAPI + Jinja2 服务器 + 原生 ES Modules 静态前端，**无 Node 构建链**；Mol* 与全部资源随包离线分发。
-- **实时实验台**：Mol* 3D 结构/周期盒子/逐帧轨迹、实时 Canvas 曲线（能量分项、温度、压力、盒长、结构量）、白盒阶段透视、参数滑块、可点击图例、浅/深双主题、结果回放与下载。
-- **原生 Mol***：使用 `molstar.Viewer.create` 原生初始化（与 DII 相同方式），先于 Canvas2D 图表创建 WebGL 画布；页面不使用 `backdrop-filter`/大模糊滤镜等重度 GPU 合成效果，降低核心显卡驱动压力；提供 `/static/webgl-check.html` 与 `/static/webgl-check-styled.html` 两个自检页用于对比纯原生 Mol* 与带样式页面的 WebGL 状态。
+- **实时实验台**：Mol* 3D 结构/周期盒子/逐帧轨迹（原生控件已恢复）、实时 Canvas 曲线（能量分项、温度、压力、盒长、结构量）、白盒阶段透视、参数滑块与演示帧率控制、可点击图例、浅/深双主题、结果回放与下载。
+- **原生 Mol* 与原生控件**：使用 `molstar.Viewer.create` 原生初始化（与 DII 相同方式），先于 Canvas2D 图表创建 WebGL 画布；恢复 DII 风格原生控件（`layoutShowControls/LeftPanel/Sequence: true`、`collapseLeftPanel: true`、`collapseRightPanel: false`；viewport 的 controls/settings/reset/screenshot/expand/fullscreen 按钮启用；右侧 Controls/Structure Tools 面板、左侧条、顶部 Sequence 与原生 Settings/Controls Info 浮层可见）；原生 animation/trajectory 开关禁用，因为帧由统一时间轴以单帧 PDB 更新推送。页面不使用 `backdrop-filter`/大模糊滤镜等重度 GPU 合成效果，降低核心显卡驱动压力；保留 `/static/webgl-check.html` 与 `/static/webgl-check-styled.html` 两个自检页用于对比纯原生 Mol* 与带样式页面的 WebGL 状态。
+- **统一演示时间轴**：内置内容统一令 `run.frame_stride == run.sample_stride`（采样步长值不变，科学数值与自检不变）；每帧 = `frame_stride` 个引擎步，并同时追加 1 个观测采样与 1 帧 PDB（帧数 = 采样数）；Web 后端通过 `ScenarioRunner`/`Simulation` 的 `sample_stride` override 强制 `sample_stride = frame_stride`。进度、3D 角标、图表副标题与 Mol* 模型标签都显示同一 1-based 帧号 `k/N`；`step` 精确推进 1 帧（`frame_stride` 步或剩余步数）并保持暂停。内置帧数：`01→21`、`02→101`、`03→201`、`04→151`、`05a→161`、`05b→201`、`06/07/08→101`、`09→41`。
+- **演示帧率与节奏**：场景 `run.demo_fps` 为可选整数（1–60），内置默认 `01=3`、`02=12`、`03=20`、`04=15`、`05a=16`、`05b=20`、`06/07/08=10`、`09=4`（默认演示约 7–11 s）。课页“运行设置”提供演示帧率滑块+数值（UI 1–30 fps，默认取场景值），运行中修改即时生效且不会弄脏参数；后台 worker 通过 Condition 等待按每帧 `1/demo_fps` 秒推进（`0` 为不限速快速路径，默认取场景值、缺省回退 8 fps），`resume` 先立即发出下一帧再继续按帧率节奏推进。
 - **安全默认**：非回环绑定自动生成 token；Host/Origin/Content-Type 校验；`--root` 目录约束与符号链接防护；会话上限/TTL；输入与 JSON 有限性校验。
 
 ## 安装
@@ -70,13 +72,13 @@ die web --host 0.0.0.0 --port 8888 --root ./class_runs
 
 - **课程总览 `/`**：课程卡片（分类、难度、标签、步数、时间步、系综、参数数）、最近运行、加载已有结果（输入运行目录路径）。
 - **课程实验页 `/lesson/<id>`**：课程叙事与思考题 + 交互实验台：
-  - 参数表单由 `scenario.parameters` 自动生成（滑块与数值联动）；可调总步数、种子、时间步；
-  - 控制：开始 / 暂停 / 继续 / 单步 / 重置 / 停止；状态 pill、进度条、实时统计卡；
-  - Mol* 3D：原子/键/周期盒子（有 `box` 的场景显示晶胞框），逐帧更新并保持相机视角，可一键重置视角；
-  - 实时曲线：按观测量分组（能量分解、热力学状态、结构观测量）多序列绘制，点击图例开关曲线，悬停读数；
+  - 参数表单由 `scenario.parameters` 自动生成（滑块与数值联动）；可调总步数、种子、时间步；快速配置显示“每帧步数 / 总帧数 / 演示帧率”（取代分离的采样间隔与轨迹帧间隔），运行设置含演示帧率滑块+数值（1–30 fps，默认来自 `scenario.demo_fps`），实时调整不触发参数变更或重建；
+  - 控制：开始 / 暂停 / 继续 / 单步（推进 1 帧并保持暂停）/ 重置 / 停止；状态 pill、进度条（主进度显示“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”）、实时统计卡；
+  - Mol* 3D：原生控件已恢复（右侧 Controls/Structure Tools、左侧条、顶部 Sequence、viewport 按钮与 Settings/Controls Info 浮层；native animation/trajectory 开关禁用）；原子/键/周期盒子（有 `box` 的场景显示晶胞框），逐帧更新并保持相机视角，可一键重置视角；模型标签使用实际时间轴帧号 `frame-k`；
+  - 实时曲线：按观测量分组（能量分解、热力学状态、结构观测量）多序列绘制，点击图例开关曲线，悬停读数；副标题显示“随演示帧更新 · 每帧 1 点 · 帧 x/N”；
   - 白盒阶段透视：展示最近一步的完整阶段事件（邻表、半踢、漂移、势能/力、半踢、恒温、恒压）；
-  - 完成后展示汇总、自检、结果页链接与下载。
-- **结果页 `/results/<run_id>`**：轨迹回放（播放/暂停/逐帧/滑块）、全部观测曲线、汇总与自检、下载 `run.json` / `observables.json` / `trajectory.pdb` / `run.log`。
+  - 课页启动先初始化 Mol* 再创建图表；完成后展示汇总、自检、结果页链接与下载；归档的 observables / trajectory / `run.json` 帧计数与 `total_frames` 一致。
+- **结果页 `/results/<run_id>`**：先等待原生 Mol* 初始化完成再创建图表；轨迹回放（播放/暂停/逐帧/滑块）、全部观测曲线、汇总与自检、下载 `run.json` / `observables.json` / `trajectory.pdb` / `run.log`；结果 `n_frames` 与观测点数一致，帧滑块与标签对齐。
 
 > 运行中刷新/关闭页面会释放会话；单用户默认最多保留 64 个活跃会话，空闲 15 分钟 / 最长 1 小时自动回收。
 
@@ -85,9 +87,9 @@ die web --host 0.0.0.0 --port 8888 --root ./class_runs
 | 端点 | 说明 |
 |---|---|
 | `GET /api/health` | `{"status":"ok","version":...}` |
-| `POST /api/sessions` | 创建会话（`scenario_id`、`parameters`、`steps`、`seed`、`dt`；要求 JSON + 同源） |
-| `GET /api/sessions/{id}/state?since_sample=&since_log=` | 增量拉取 samples/logs、状态、进度、`stage_trace`、`epoch`、结果链接 |
-| `POST /api/sessions/{id}/control` | `start / pause / resume / step / reset / stop` |
+| `POST /api/sessions` | 创建会话（`scenario_id`、`parameters`、`steps`、`seed`、`dt`、可选 `demo_fps` 0–60；要求 JSON + 同源）；返回 `session_id`、`total_steps`、`total_frames`、`frame_stride`、`demo_fps`；后端强制 `sample_stride = frame_stride` |
+| `GET /api/sessions/{id}/state?since_sample=&since_log=` | 增量拉取 samples/logs、状态、进度、`frame_stride`、`total_frames`、`demo_fps`、`frame_index`、`frame_count`、`stage_trace`、`epoch`、结果链接 |
+| `POST /api/sessions/{id}/control` | `start / pause / resume / step / reset / stop`，以及实时调速 `{"action":"set_fps","fps": number}`；`step` 推进 1 帧（`frame_stride` 步或剩余）并保持暂停，`resume` 立即发出下一帧后再按帧率节奏推进 |
 | `GET /api/sessions/{id}/frame/{index}` | 获取单帧 PDB |
 | `POST /api/sessions/{id}/close`（或 `DELETE /api/sessions/{id}`） | 立即释放会话 |
 | `POST /api/runs/load` | 按目录加载已有 run |
@@ -140,7 +142,7 @@ cd duivyengine
 pytest -q
 ```
 
-测试覆盖：势能力有限差分/维里/二面角梯度、NVE/NVT/NPT 动力学与安全护栏（盒长下限、邻表位移检查、恒压后即时力/能量）、自适应检查/有限性、10 个课程完整运行与科学数值断言、CLI/API/会话生命周期/CSRF/token/Host/root 符号链接/下载白名单/畸形归档容错。
+测试套件共 182 项（engine 97 + content 24 + web_cli 61）。覆盖：势能力有限差分/维里/二面角梯度、NVE/NVT/NPT 动力学与安全护栏（盒长下限、邻表位移检查、恒压后即时力/能量）、自适应检查/有限性、10 个课程完整运行与科学数值断言、统一帧/采样时间轴与 `demo_fps` 节奏、CLI/API/会话生命周期/CSRF/token/Host/root 符号链接/下载白名单/畸形归档容错。
 
 详细设计见 [`docs/DESIGN.md`](docs/DESIGN.md) 与 [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md)；中文使用文档见 [`docs_zh/README.md`](docs_zh/README.md)，English docs see [`docs_en/README.md`](docs_en/README.md)。
 

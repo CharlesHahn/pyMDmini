@@ -47,6 +47,7 @@ die web                          # 启动 Web 实验台（默认 127.0.0.1:8888�
 - **白盒执行管线**：每步按「邻居列表 → 半踢 1 → 位置漂移 → 势能/力/维里 → 半踢 2 → 恒温 → 恒压」执行，并输出结构化阶段事件；Web「白盒阶段透视」实时展示这些阶段及关键数值（邻表对数、各势能项、维里、恒温 λ、恒压 μ/盒长）。
 - **10 个内置课程**：`01_inertia`、`02_nonbonded`、`03_bond`、`04_angle`、`05a_h2o2_dihedral`、`05b_nh3_improper`、`06_lj_nve`、`07_lj_nvt`、`08_lj_npt`、`09_water_vacuum`；每个课程含叙事、公式、参数、应观察现象、常见误区与思考题。
 - **自适应自检**：NVE 能量漂移按 `energy_scale = max(|E₀|, E_kin₀, Σ|势能项₀|, 1)` 归一化，避免总能量近零时百分比失真；NVT/NPT 温度检查支持 `reference_path`（目标温度）、`tolerance` 与 `tail_fraction`（尾段采样），修改目标温度后仍能正确判断。
+- **统一演示时间轴与演示帧率**：内置内容统一令 `run.frame_stride == run.sample_stride`（采样步长不变，科学数值与自检不变），Web 后端通过 `ScenarioRunner`/`Simulation` 的 `sample_stride` override 强制 `sample_stride = frame_stride`；每帧 = `frame_stride` 个引擎步，并同时追加 1 个观测采样与 1 帧 PDB，因此帧数 = 采样数（内置：01→21、02→101、03→201、04→151、05a→161、05b→201、06/07/08→101、09→41）。进度、3D 角标、图表副标题与 Mol* 模型标签统一显示 1-based 帧号 `k/N`；`step` 精确推进 1 帧（`frame_stride` 步或剩余步数）并保持暂停。`run.demo_fps` 为可选整数 1–60（内置 01=3、02=12、03=20、04=15、05a=16、05b=20、06/07/08=10、09=4，默认演示约 7–11 s）；课页运行设置提供演示帧率滑块+数值（UI 1–30 fps，默认取场景值），运行中调整即时生效且不会弄脏参数。后台 worker 用 Condition 按每帧 `1/demo_fps` 秒节奏推进（`0` 为不限速快速路径，默认取场景值、缺省回退 8 fps）；`resume` 立即发出下一帧后再按节奏推进；`POST /api/sessions` 接受可选 `demo_fps`（0–60）并返回 `total_frames/frame_stride/demo_fps`，`state` 同字段，`control` 支持 `set_fps`；完成后的 observables / trajectory / `run.json` 帧计数均等于 `total_frames`。
 - **安全护栏**：NPT 盒长存在基于 `rlist` 的安全下限（例如 08 场景为 2.245 nm），触底时限制恒压缩放并记录事件；邻居列表按固定步数 + 原子位移（skin/2）+ 盒缩放检查重建；恒压缩放后立即重算力/能量/维里，保证观测与控制一致。
 - **教学取舍**：LJ/Coulomb 沿用未平移/未切换截断以保留旧课件一致的能量账本；截断不连续性对 NVE 漂移的影响在课程与代码文档中明确说明。真空水场景使用软化力常数与较小初温，仅用于演示早期团聚，不代表真实水模型。
 
@@ -54,10 +55,10 @@ die web                          # 启动 Web 实验台（默认 127.0.0.1:8888�
 
 - 页面：课程总览 `/`、课程实验台 `/lesson/<id>`、结果回放 `/results/<run_id>`、错误页。
 - 视觉：DuIvy 品牌（常春藤绿/暖象牙/墨蓝），浅/深主题切换并持久化，响应式布局，细腻卡片/过渡/微交互。
-- 3D：Mol* 单实例加载 PDB，显示原子/键与周期盒子（有 `CRYSTAL1`/box 时），帧更新保持相机，支持重置视角；无 WebGL 或加载失败有友好提示与重试。
-- **WebGL/核心显卡**：Mol* 使用原生 `Viewer.create` 初始化，且先于 Canvas2D 图表创建 WebGL 画布；页面已移除 `backdrop-filter`、大模糊滤镜和循环漂移动画等重度 GPU 合成效果，避免旧核显驱动被拖垮导致 WebGL 上下文创建失败。若仍失败，会显示简明中文错误并保留「重试 3D 视图」。可用 `http://<地址>/static/webgl-check.html`（纯原生、无 app.css）和 `/static/webgl-check-styled.html`（带页面样式）对比诊断；并查看 `edge://gpu` 的 Graphics Feature Status。
-- 图表：自研 Canvas2D 多序列图，按 `group+unit` 分卡，支持图例开关、悬停读数、实时追加、结果页回放光标。
-- 交互：参数滑块/数值联动；开始/暂停/继续/单步/重置/停止；运行中重置安全；暂停后改参数禁用“继续”并提示重新开始；完成后可查看结果页、下载归档。
+- 3D：Mol* 单实例加载 PDB，显示原子/键与周期盒子（有 `CRYSTAL1`/box 时），帧更新保持相机，支持重置视角；无 WebGL 或加载失败有友好提示与重试。**原生控件已恢复**（DII 风格）：`Viewer.create` 使用 `layoutShowControls/LeftPanel/Sequence: true`、`collapseLeftPanel: true`、`collapseRightPanel: false`；viewport 的 controls/settings/reset/screenshot/expand/fullscreen 按钮启用，右侧 Controls/Structure Tools、左侧条、顶部 Sequence 与原生 Settings/Controls Info 浮层可见；原生 animation/trajectory 开关禁用，因为帧由统一时间轴以单帧 PDB 更新。模型标签使用实际时间轴帧号 `frame-k`。
+- **WebGL/核心显卡**：Mol* 使用原生 `Viewer.create` 初始化，且课页先初始化 Mol* 再创建 Canvas2D 图表（结果页也先等待原生 Mol* 初始化完成再创建图表）；页面已移除 `backdrop-filter`、大模糊滤镜和循环漂移动画等重度 GPU 合成效果，避免旧核显驱动被拖垮导致 WebGL 上下文创建失败。若仍失败，会显示简明中文错误并保留「重试 3D 视图」。保留 `http://<地址>/static/webgl-check.html`（纯原生、无 app.css）和 `/static/webgl-check-styled.html`（带页面样式）诊断页；并查看 `edge://gpu` 的 Graphics Feature Status。
+- 图表：自研 Canvas2D 多序列图，按 `group+unit` 分卡，支持图例开关、悬停读数、实时追加、结果页回放光标；副标题显示“随演示帧更新 · 每帧 1 点 · 帧 x/N”，结果页显示“共 N 帧”，帧滑块/标签与数据对齐（`n_frames` = 观测点数）。
+- 交互：快速配置显示“每帧步数 / 总帧数 / 演示帧率”（取代分离的采样间隔/轨迹帧间隔）；参数滑块/数值联动，运行设置含演示帧率（1–30 fps，默认取场景值），运行中调整即时生效且不弄脏参数；开始/暂停/继续/单步/重置/停止，其中 `step` 推进 1 帧并保持暂停；主进度显示“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”；运行中重置安全；暂停后改参数禁用“继续”并提示重新开始；完成后可查看结果页、下载归档。
 - 安全与健壮性：JSON + 同源校验降低 CSRF 风险；token/Host/root 约束；外部 `run.json` 颜色/文本严格校验并使用 DOM `textContent` 渲染；畸形归档不会导致 500；关闭/刷新页面释放会话；会话上限 64、TTL 回收。
 
 ## 5. 测试与结构
@@ -67,7 +68,7 @@ cd duivyengine
 pytest -q
 ```
 
-测试套件（157+ 项）覆盖：势能有限差分/维里/二面角梯度、退化几何与参数校验、NVE/NVT/NPT 动力学与 NPT 即时评估、邻居位移安全、盒长下限、自适应检查与有限性、10 课程完整运行与科学数值断言、CLI/API/安全/会话生命周期/归档容错。
+测试套件共 182 项（engine 97 + content 24 + web_cli 61）覆盖：势能有限差分/维里/二面角梯度、退化几何与参数校验、NVE/NVT/NPT 动力学与 NPT 即时评估、邻居位移安全、盒长下限、自适应检查与有限性、10 课程完整运行与科学数值断言、统一帧/采样时间轴与 `demo_fps` 节奏、CLI/API/安全/会话生命周期/归档容错。
 
 ```text
 duivyengine/

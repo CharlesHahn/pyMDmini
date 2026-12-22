@@ -2,20 +2,22 @@
 
 const VIEWER_OPTIONS = {
   layoutIsExpanded: false,
-  layoutShowControls: false,
-  layoutShowRemoteState: false,
-  layoutShowSequence: false,
-  layoutShowLog: false,
-  layoutShowLeftPanel: false,
+  layoutShowControls: true,
+  layoutShowLeftPanel: true,
   collapseLeftPanel: true,
-  collapseRightPanel: true,
-  viewportShowControls: false,
-  viewportShowReset: false,
-  viewportShowScreenshotControls: false,
-  viewportShowExpand: false,
-  viewportShowToggleFullscreen: false,
-  viewportShowSettings: false,
+  collapseRightPanel: false,
+  layoutShowSequence: true,
+  layoutShowLog: false,
+  layoutShowRemoteState: false,
+  viewportShowControls: true,
+  viewportShowReset: true,
+  viewportShowScreenshotControls: true,
+  viewportShowExpand: true,
+  viewportShowToggleFullscreen: true,
+  viewportShowSettings: true,
   viewportShowSelectionMode: false,
+  // Frames are pushed as single-frame PDB updates from our unified timeline;
+  // Mol*'s internal animation/trajectory controls would show 1/1 and conflict.
   viewportShowAnimation: false,
   viewportShowTrajectoryControls: false,
 };
@@ -45,6 +47,7 @@ export class StructureViewer {
     this._hasLoaded = false;
     this._lastPdb = "";
     this._loadSeq = 0;
+    this._lastFrameIndex = null;
     this._disposed = false;
     this._interacting = false;
     this._interactTimer = 0;
@@ -214,6 +217,7 @@ export class StructureViewer {
     if (!plugin) throw new Error("Mol* 插件未就绪");
     const opts = options || {};
     const force = !!opts.force;
+    const frameIndex = Number.isInteger(opts.frameIndex) && opts.frameIndex >= 0 ? opts.frameIndex : null;
     const preserve = opts.preserveCamera !== false && this._hasLoaded;
     if (!force && preserve && text === this._lastPdb) return false;
 
@@ -242,7 +246,7 @@ export class StructureViewer {
       this._lastPdb = "";
       const raw = await plugin.builders.data.rawData({
         data: text,
-        label: `frame-${this._loadSeq + 1}`,
+        label: `frame-${frameIndex !== null ? frameIndex + 1 : this._loadSeq + 1}`,
       });
       const trajectory = await plugin.builders.structure.parseTrajectory(raw, "pdb");
       await plugin.builders.structure.hierarchy.applyPreset(trajectory, "default", {
@@ -254,6 +258,7 @@ export class StructureViewer {
       this._loadSeq += 1;
       this._hasLoaded = true;
       this._lastPdb = text;
+      if (frameIndex !== null) this._lastFrameIndex = frameIndex;
       if (snapshot) this._restoreCamera(snapshot, this._loadSeq);
       this.handleResize();
       if (this.options.onLoadingChange) {
@@ -274,6 +279,7 @@ export class StructureViewer {
     } catch (err) {
       this._hasLoaded = false;
       this._lastPdb = "";
+      this._lastFrameIndex = null;
       if (this.options.onLoadingChange) {
         try {
           this.options.onLoadingChange(false);
@@ -352,7 +358,9 @@ export class StructureViewer {
 
   resetView() {
     if (!this._lastPdb) return Promise.resolve(false);
-    return this.loadPdb(this._lastPdb, { preserveCamera: false, force: true }).catch(() => false);
+    const options = { preserveCamera: false, force: true };
+    if (this._lastFrameIndex !== null) options.frameIndex = this._lastFrameIndex;
+    return this.loadPdb(this._lastPdb, options).catch(() => false);
   }
 
   dispose() {
@@ -382,6 +390,7 @@ export class StructureViewer {
     this._clearHost();
     this._hasLoaded = false;
     this._lastPdb = "";
+    this._lastFrameIndex = null;
     this._initPromise = null;
   }
 }

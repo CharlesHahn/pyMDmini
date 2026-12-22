@@ -19,10 +19,15 @@ from .content_loader import normalize_content_dirs
 from .limits import (
     DEFAULT_IDLE_TTL,
     DEFAULT_SESSION_TTL,
+    MAX_FRAMES,
     MAX_DT,
     MAX_SEED,
     MAX_SESSIONS,
     MAX_STEPS,
+    coerce_frame_stride,
+    compute_total_frames,
+    parse_demo_fps,
+    resolve_demo_fps,
     validate_run_size,
 )
 from .worker import SimulationError, SimulationWorker
@@ -329,6 +334,8 @@ class WebSession:
         steps: int | None = None,
         dt: float | None = None,
         seed: int | None = None,
+        demo_fps: Any = None,
+        frame_stride: int | None = None,
         runs_dir: Path | None = None,
         run_id_factory: Any = None,
         on_finished: Any = None,
@@ -345,6 +352,8 @@ class WebSession:
             steps=steps,
             dt=dt,
             seed=seed,
+            demo_fps=demo_fps,
+            frame_stride=frame_stride,
             runs_dir=runs_dir,
             run_id_factory=run_id_factory,
             on_finished=on_finished,
@@ -530,6 +539,7 @@ class SessionManager:
         steps: Any = None,
         seed: Any = None,
         dt: Any = None,
+        demo_fps: Any = None,
     ) -> WebSession:
         if not isinstance(scenario_id, str) or not scenario_id.strip():
             raise InvalidRequest("scenario_id must be a non-empty string")
@@ -545,12 +555,31 @@ class SessionManager:
                 run_defaults = scenario.to_public_dict().get("run", {})
             except Exception:
                 run_defaults = {}
+        if not isinstance(run_defaults, dict):
+            run_defaults = {}
+        try:
+            demo_fps_value = resolve_demo_fps(demo_fps, run_defaults)
+        except ValueError as exc:
+            raise InvalidRequest(str(exc)) from None
+        frame_stride = coerce_frame_stride(run_defaults.get("frame_stride"), 1)
         total_steps = steps_value if steps_value is not None else run_defaults.get("steps", 1)
         try:
+            total_steps_int = int(total_steps)
+        except (TypeError, ValueError):
+            raise InvalidRequest("scenario steps must be a positive integer") from None
+        if total_steps_int < 1:
+            raise InvalidRequest("scenario steps must be a positive integer")
+        total_frames = compute_total_frames(total_steps_int, frame_stride)
+        if total_frames > MAX_FRAMES:
+            raise InvalidRequest(
+                f"steps={total_steps_int} would generate {total_frames} frames "
+                f"(limit {MAX_FRAMES:,}); increase frame_stride or reduce steps"
+            )
+        try:
             validate_run_size(
-                int(total_steps),
-                run_defaults.get("sample_stride", 1),
-                run_defaults.get("frame_stride", 1),
+                total_steps_int,
+                frame_stride,
+                frame_stride,
             )
         except ValueError as exc:
             raise InvalidRequest(str(exc)) from None
@@ -563,6 +592,8 @@ class SessionManager:
                 steps=steps_value,
                 dt=dt_value,
                 seed=seed_value,
+                demo_fps=demo_fps_value,
+                frame_stride=frame_stride,
                 runs_dir=self.runs_dir,
                 run_id_factory=self._allocate_run_id,
                 on_finished=self._on_finished,
@@ -670,13 +701,25 @@ class SessionManager:
         self._touch(session)
         return session.state(since_sample=since_sample, since_log=since_log)
 
-    def control(self, session_id: str, action: Any) -> None:
+    def control(self, session_id: str, action: Any, *, fps: Any = None) -> None:
         self.cleanup_expired()
         session = self.get(session_id)
         self._touch(session)
         if not isinstance(action, str) or not action.strip():
             raise InvalidRequest("action must be a non-empty string")
         action = action.strip()
+        if action == "set_fps":
+            try:
+                parsed_fps = parse_demo_fps(fps)
+            except ValueError as exc:
+                raise InvalidRequest(str(exc)) from None
+            try:
+                session.worker.set_fps(parsed_fps)
+            except SimulationError as exc:
+                raise InvalidRequest(str(exc)) from None
+            except Exception as exc:
+                raise InvalidRequest(f"action 'set_fps' failed: {exc}") from None
+            return
         handlers = {
             "start": session.worker.start,
             "pause": session.worker.pause,
@@ -688,7 +731,8 @@ class SessionManager:
         handler = handlers.get(action)
         if handler is None:
             raise InvalidRequest(
-                f"unknown action: {action} (expected start, pause, resume, step, reset, or stop)"
+                f"unknown action: {action} "
+                "(expected start, pause, resume, step, reset, stop, or set_fps)"
             )
         try:
             handler()

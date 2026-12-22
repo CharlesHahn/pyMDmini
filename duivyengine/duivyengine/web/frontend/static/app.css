@@ -1668,7 +1668,9 @@ small { font-size: 0.78em; }
   margin-bottom: 14px;
 }
 .progress-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
-.progress-label { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); }
+.progress-labels { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.progress-label { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--text); }
+.progress-sub { font-family: var(--font-mono); font-size: 11px; color: var(--muted); line-height: 1.45; }
 .progress-percent { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--brand); }
 .progress-track {
   height: 8px;
@@ -1861,6 +1863,20 @@ small { font-size: 0.78em; }
 .run-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .run-settings .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .run-settings .field:last-child { grid-column: 1 / -1; }
+.run-settings .field.run-settings-wide { grid-column: 1 / -1; }
+.run-settings .field-hint { font-size: 11px; line-height: 1.45; }
+.run-settings .field-label .icon { font-size: 13px; color: var(--brand); }
+.fps-control { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fps-slider { min-width: 0; }
+.fps-number {
+  width: 66px;
+  flex: none;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12.3px;
+  padding: 7px 8px;
+  border-radius: 10px;
+}
 .run-settings .text-input { padding: 7px 10px; font-family: var(--font-mono); font-size: 12.3px; border-radius: 10px; }
 
 .log-details { margin: 12px 18px 10px; border-radius: 13px; border: 1px solid var(--border); background: var(--surface-2); overflow: hidden; }
@@ -1921,7 +1937,8 @@ small { font-size: 0.78em; }
 }
 .viewer-stage {
   position: relative;
-  height: clamp(340px, 42vh, 460px);
+  --viewer-stage-h: clamp(420px, 50vh, 580px);
+  height: var(--viewer-stage-h);
   margin: 0 12px;
   border-radius: var(--radius);
   overflow: hidden;
@@ -1938,11 +1955,10 @@ small { font-size: 0.78em; }
   pointer-events: none;
   border-radius: inherit;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  z-index: 3;
+  z-index: 0;
 }
 .molstar-host { position: absolute; inset: 0; z-index: 1; }
 .molstar-host > div { width: 100%; height: 100%; }
-.molstar-host .msp-plugin { background: transparent !important; }
 .viewer-overlay {
   position: absolute;
   z-index: 5;
@@ -1973,8 +1989,10 @@ small { font-size: 0.78em; }
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  right: 12px;
-  top: 12px;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
   padding: 6px 11px;
   background: rgba(8, 26, 22, 0.78);
   border: 1px solid rgba(180, 230, 210, 0.16);
@@ -2499,7 +2517,7 @@ small { font-size: 0.78em; }
    Responsive
    ========================================================================== */
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   .stat-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .feature-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .results-layout { grid-template-columns: minmax(0, 1fr); }
@@ -2507,7 +2525,7 @@ small { font-size: 0.78em; }
   .results-side .info-card { grid-column: 1 / -1; }
 }
 
-@media (max-width: 1060px) {
+@media (max-width: 1280px) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr); }
   .control-card { order: 2; }
   .workspace-side { order: 1; }
@@ -2564,7 +2582,11 @@ small { font-size: 0.78em; }
   .status-wrap { align-items: flex-start; }
   .session-note { text-align: left; max-width: none; }
   .stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .viewer-stage { height: 300px; margin: 0 8px; }
+  .viewer-stage {
+    --viewer-stage-h: clamp(440px, 112vw, 520px);
+    height: var(--viewer-stage-h);
+    margin: 0 8px;
+  }
   .viewer-foot { padding: 10px 14px 12px; }
   .stage-trace { padding: 2px 14px 8px; }
   .stage-item { flex: 1 1 calc(50% - 8px); min-width: 0; }
@@ -2689,20 +2711,104 @@ body { overflow-x: hidden; overflow-x: clip; }
 .nav-link { width: 100%; }
 .modal-recent-title, .modal-recent-id { min-width: 0; }
 
-/* Mol* native viewport chrome: keep only the 3D canvas + our own controls */
-#viewerStage .msp-viewport-controls,
-#molstarHost .msp-viewport-controls,
-#viewerStage .msp-viewport-controls-buttons,
-#molstarHost .msp-viewport-controls-buttons,
-#viewerStage .msp-viewport-controls-panel,
-#molstarHost .msp-viewport-controls-panel,
-#viewerStage .msp-logo,
-#molstarHost .msp-logo,
-#viewerStage .msp-highlight-toast-wrapper,
-#molstarHost .msp-highlight-toast-wrapper,
-#viewerStage .msp-snapshot-description-wrapper,
-#molstarHost .msp-snapshot-description-wrapper {
-  display: none !important;
+/* Mol* native controls/layout sized for our embedded stage (desktop side layout).
+   ID specificity keeps these rules ahead of molstar.css and its viewport media queries. */
+#viewerStage .msp-plugin .msp-layout-standard-reactive { position: absolute; inset: 0; }
+#viewerStage .msp-layout-standard { border: 0; }
+#viewerStage .msp-viewport { background: var(--stage-bg); }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-main {
+  position: absolute;
+  inset: 100px clamp(200px, 34%, 230px) 0 32px;
+}
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-top {
+  position: absolute;
+  top: 0;
+  left: 32px;
+  right: clamp(200px, 34%, 230px);
+  height: 100px;
+  width: auto;
+}
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 32px;
+  z-index: 30;
+}
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  width: clamp(200px, 34%, 230px);
+  z-index: 20;
+}
+/* Expanding the native left panel overlays the canvas instead of crushing it. */
+#viewerStage .msp-layout-standard-reactive > div:not(.msp-layout-collapse-left):not(.msp-layout-hide-left) .msp-layout-left {
+  width: min(300px, 78%);
+  box-shadow: 12px 0 32px rgba(4, 18, 14, 0.32);
+}
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-right .msp-layout-right { display: none; }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-right .msp-layout-main,
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-right .msp-layout-top { right: 0; }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-left { display: none; }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-main,
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-top { left: 0; }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-top .msp-layout-top { display: none; }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-top .msp-layout-main { top: 0; }
+#viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-bottom .msp-layout-bottom { display: none; }
+/* Keep native viewport settings popover inside the stage. */
+#viewerStage .msp-viewport-controls-panel { width: 240px; }
+#viewerStage .msp-viewport-controls-panel .msp-viewport-controls-panel-controls {
+  max-height: calc(var(--viewer-stage-h, 460px) - 160px);
+}
+
+@media (max-width: 760px) {
+  /* Phones: native sequence bar on top, canvas in the middle, native tools panel
+     as a scrollable bottom sheet so the 3D canvas keeps usable width. */
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-main {
+    inset: 100px 0 160px 30px;
+  }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-top {
+    left: 30px;
+    right: 0;
+    top: 0;
+    height: 100px;
+  }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-left {
+    width: 30px;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 40;
+  }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-right {
+    top: auto;
+    left: 30px;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 160px;
+    border-left: 0;
+    border-top: 1px solid #cec8ba;
+    z-index: 20;
+  }
+  #viewerStage .msp-layout-standard-reactive > div:not(.msp-layout-collapse-left):not(.msp-layout-hide-left) .msp-layout-left {
+    width: min(260px, 84%);
+  }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-right .msp-layout-right { display: none; }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-right .msp-layout-main,
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-right .msp-layout-top { right: 0; bottom: 0; }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-left { display: none; }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-main,
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-top { left: 0; }
+  #viewerStage .msp-plugin .msp-layout-standard-reactive .msp-layout-hide-left .msp-layout-right { left: 0; }
+  #viewerStage .msp-viewport-controls-panel { width: min(240px, 62vw); }
+  #viewerStage .msp-viewport-controls-panel .msp-viewport-controls-panel-controls {
+    max-height: max(120px, calc(var(--viewer-stage-h, 460px) - 330px));
+  }
 }
 
 .viewer-retry {
@@ -2779,7 +2885,11 @@ body { overflow-x: hidden; overflow-x: clip; }
   .hero-metric-val { font-size: 12px; }
   .hero-stats { gap: 12px 22px; }
   .lesson-quick-card { padding: 16px; }
-  .viewer-stage { height: clamp(240px, 62vw, 320px); margin: 0 6px; }
+  .viewer-stage {
+    --viewer-stage-h: clamp(440px, 112vw, 520px);
+    height: var(--viewer-stage-h);
+    margin: 0 6px;
+  }
   .viewer-head { padding: 14px 14px 10px; }
   .viewer-tools { width: 100%; justify-content: space-between; }
   .viewer-foot { padding: 10px 12px 12px; }

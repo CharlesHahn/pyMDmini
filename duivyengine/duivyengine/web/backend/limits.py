@@ -18,6 +18,8 @@ MAX_SESSIONS = 64
 DEFAULT_SESSION_TTL = 3600.0
 DEFAULT_IDLE_TTL = 900.0
 MAX_BODY_BYTES = 2 * 1024 * 1024
+DEFAULT_DEMO_FPS = 8
+MAX_DEMO_FPS = 60
 
 _ABS_PATH_TOKEN_RE = re.compile(
     r"(?<![\w.~:/-])/(?:[^\s:'\",;()\[\]{}<>]+/)*([^\s:'\",;()\[\]{}<>/]+)"
@@ -31,6 +33,55 @@ def sanitize_text_paths(text: Any) -> str:
         return match.group(1) or "..."
 
     return _ABS_PATH_TOKEN_RE.sub(_replace, str(text))
+
+
+def parse_demo_fps(value: Any) -> int | float:
+    """Validate a demo playback FPS value (0..60, finite number, not bool)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(
+            f"demo_fps must be a finite number between 0 and {MAX_DEMO_FPS}"
+        )
+    numeric = float(value)
+    if not math.isfinite(numeric) or numeric < 0 or numeric > MAX_DEMO_FPS:
+        raise ValueError(
+            f"demo_fps must be a finite number between 0 and {MAX_DEMO_FPS}"
+        )
+    return int(numeric) if numeric.is_integer() else numeric
+
+
+def resolve_demo_fps(request_value: Any, scenario_run: Any) -> int | float:
+    """Resolve demo_fps from a request override or scenario default (fallback 8)."""
+    if request_value is not None:
+        return parse_demo_fps(request_value)
+    raw = scenario_run.get("demo_fps") if isinstance(scenario_run, dict) else None
+    if raw is None:
+        return DEFAULT_DEMO_FPS
+    try:
+        return parse_demo_fps(raw)
+    except ValueError:
+        return DEFAULT_DEMO_FPS
+
+
+def coerce_frame_stride(value: Any, default: int = 1) -> int:
+    """Return a positive integer frame stride, falling back to ``default``."""
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, numbers.Integral):
+        stride = int(value)
+    elif isinstance(value, numbers.Real):
+        numeric = float(value)
+        if not math.isfinite(numeric) or not numeric.is_integer():
+            return default
+        stride = int(numeric)
+    else:
+        return default
+    return stride if stride >= 1 else default
+
+
+def compute_total_frames(total_steps: int, frame_stride: int) -> int:
+    steps = int(total_steps)
+    stride = coerce_frame_stride(frame_stride)
+    return 1 + math.ceil(steps / stride) if steps > 0 else 1
 
 
 class NonFiniteDataError(ValueError):
@@ -93,8 +144,8 @@ def validate_run_size(total_steps: int, sample_stride: Any = 1, frame_stride: An
         f_stride = 1
     s_stride = max(1, s_stride)
     f_stride = max(1, f_stride)
-    n_samples = total // s_stride + 1
-    n_frames = total // f_stride + 1
+    n_samples = 1 + math.ceil(total / s_stride)
+    n_frames = 1 + math.ceil(total / f_stride)
     if n_samples > MAX_SAMPLES:
         raise ValueError(
             f"steps={total} would generate {n_samples} samples (limit {MAX_SAMPLES}); "

@@ -615,9 +615,17 @@ def create_app(
                 steps=body.get("steps"),
                 seed=body.get("seed"),
                 dt=body.get("dt"),
+                demo_fps=body.get("demo_fps"),
             )
         )
-        return {"session_id": session.session_id, "total_steps": session.worker.total_steps}
+        worker = session.worker
+        return {
+            "session_id": session.session_id,
+            "total_steps": worker.total_steps,
+            "total_frames": worker.total_frames,
+            "frame_stride": worker.frame_stride,
+            "demo_fps": worker.demo_fps,
+        }
 
     @app.get("/api/sessions/{session_id}/state")
     def api_session_state(
@@ -632,7 +640,15 @@ def create_app(
     @app.post("/api/sessions/{session_id}/control")
     async def api_session_control(session_id: str, request: Request) -> dict[str, Any]:
         body = await _read_json_object(request)
-        await run_in_threadpool(manager.control, session_id, body.get("action"))
+        if "fps" in body:
+            fps_value = body.get("fps")
+        elif "value" in body:
+            fps_value = body.get("value")
+        else:
+            fps_value = None
+        await run_in_threadpool(
+            partial(manager.control, session_id, body.get("action"), fps=fps_value)
+        )
         return {"ok": True}
 
     @app.post("/api/sessions/{session_id}/close")

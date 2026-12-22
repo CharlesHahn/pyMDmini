@@ -561,12 +561,16 @@ def test_session_lifecycle_finish_persist_results_and_cursors(client, app, runs_
 
     response = client.post(
         "/api/sessions",
-        json={"scenario_id": "03_bond", "steps": steps, "seed": 3},
+        json={"scenario_id": "03_bond", "steps": steps, "seed": 3, "demo_fps": 0},
     )
     assert response.status_code == 200
     payload = response.json()
     session_id = payload["session_id"]
     assert payload["total_steps"] == steps
+    assert payload["frame_stride"] == frame_stride
+    expected_total_frames = 1 + math.ceil(steps / frame_stride)
+    assert payload["total_frames"] == expected_total_frames
+    assert payload["demo_fps"] == 0
 
     state = client.get(f"/api/sessions/{session_id}/state").json()
     assert state["session_id"] == session_id
@@ -574,6 +578,9 @@ def test_session_lifecycle_finish_persist_results_and_cursors(client, app, runs_
     assert state["step"] == 0 and state["total_steps"] == steps
     assert len(state["samples"]) == 1
     assert state["frame_index"] == 0 and state["frame_count"] == 1
+    assert state["total_frames"] == expected_total_frames
+    assert state["frame_stride"] == frame_stride
+    assert state["demo_fps"] == 0
     assert state["summary"] is None and state["run_id"] is None and state["error"] is None
     assert isinstance(state["logs"], list) and isinstance(state["stage_trace"], list)
 
@@ -597,9 +604,10 @@ def test_session_lifecycle_finish_persist_results_and_cursors(client, app, runs_
     assert "checks" in final_state["summary"]
     run_id = final_state["run_id"]
     assert run_id
-    assert final_state["frame_count"] >= 2
+    assert final_state["frame_count"] == expected_total_frames
+    assert final_state["total_frames"] == expected_total_frames
     assert final_state["frame_index"] == final_state["frame_count"] - 1
-    assert len(final_state["samples"]) >= 2
+    assert len(final_state["samples"]) == final_state["frame_count"]
 
     # samples cursor
     full_samples = len(final_state["samples"])
@@ -634,6 +642,13 @@ def test_session_lifecycle_finish_persist_results_and_cursors(client, app, runs_
     assert run_json["scenario_id"] == "03_bond"
     assert run_json["status"] == "finished"
     assert run_json["steps"] == steps
+    assert run_json["n_frames"] == expected_total_frames
+    assert run_json["n_samples"] == expected_total_frames
+    observables_data = _strict_json_loads(
+        (run_dir / "observables.json").read_text(encoding="utf-8")
+    )
+    assert len(observables_data) == expected_total_frames
+    assert (run_dir / "trajectory.pdb").read_text(encoding="utf-8").count("ENDMDL") == expected_total_frames
 
     recent_ids = [item["run_id"] for item in app.state.manager.list_recent_runs()]
     assert run_id in recent_ids
@@ -648,8 +663,9 @@ def test_session_lifecycle_finish_persist_results_and_cursors(client, app, runs_
     data = data_response.json()
     assert data["run"]["run_id"] == run_id
     assert data["run"]["scenario_id"] == "03_bond"
-    assert isinstance(data["observables"], list) and len(data["observables"]) >= 2
-    assert data["n_frames"] == final_state["frame_count"]
+    assert isinstance(data["observables"], list)
+    assert len(data["observables"]) == expected_total_frames
+    assert data["n_frames"] == final_state["frame_count"] == expected_total_frames
 
     run_frame = client.get(f"/api/runs/{run_id}/frame/0")
     assert run_frame.status_code == 200
@@ -671,22 +687,39 @@ def test_session_lifecycle_finish_persist_results_and_cursors(client, app, runs_
 
 
 def test_session_control_step_reset_stop(client):
-    session_id = client.post(
-        "/api/sessions",
-        json={"scenario_id": "01_inertia", "steps": 5, "seed": 1},
-    ).json()["session_id"]
+    scenario = _scenario_public("01_inertia")
+    stride = int(scenario["run"]["frame_stride"])
+    steps = stride * 2 + 5
+    expected_frames = 1 + math.ceil(steps / stride)
+    assert expected_frames == 4
 
+    created = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": steps, "seed": 1, "demo_fps": 0},
+    )
+    assert created.status_code == 200
+    payload = created.json()
+    session_id = payload["session_id"]
+    assert payload["total_frames"] == expected_frames
+    assert payload["frame_stride"] == stride
+    assert payload["demo_fps"] == 0
+
+    # One `step` action advances exactly one display frame.
     response = client.post(f"/api/sessions/{session_id}/control", json={"action": "step"})
     assert response.status_code == 200 and response.json() == {"ok": True}
     state = client.get(f"/api/sessions/{session_id}/state").json()
-    assert state["status"] == "paused" and state["step"] == 1
+    assert state["status"] == "paused" and state["step"] == stride
+    assert state["frame_index"] == 1 and state["frame_count"] == 2
+    assert len(state["samples"]) == 2
     assert isinstance(state["stage_trace"], list) and state["stage_trace"]
     stage_names = [event.get("stage") for event in state["stage_trace"] if isinstance(event, dict)]
     assert any(name in ("neighbor_list", "force_eval", "half_kick_1", "drift", "half_kick_2") for name in stage_names)
 
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "step"}).status_code == 200
     state = client.get(f"/api/sessions/{session_id}/state").json()
-    assert state["status"] == "paused" and state["step"] == 2
+    assert state["status"] == "paused" and state["step"] == stride * 2
+    assert state["frame_index"] == 2 and state["frame_count"] == 3
+    assert len(state["samples"]) == 3
 
     sample_count = len(state["samples"])
     assert client.get(
@@ -694,10 +727,12 @@ def test_session_control_step_reset_stop(client):
     ).json()["samples"] == []
 
     # reset restores the initial ready state and clears logs
+    epoch_before = state["epoch"]
     response = client.post(f"/api/sessions/{session_id}/control", json={"action": "reset"})
     assert response.status_code == 200 and response.json() == {"ok": True}
     state = client.get(f"/api/sessions/{session_id}/state").json()
     assert state["status"] == "ready" and state["step"] == 0
+    assert state["epoch"] == epoch_before + 1
     assert len(state["samples"]) == 1 and state["samples"][0]["step"] == 0
     assert state["frame_index"] == 0 and state["frame_count"] == 1
     assert state["logs"] == []
@@ -709,39 +744,77 @@ def test_session_control_step_reset_stop(client):
     state = client.get(f"/api/sessions/{session_id}/state", params={"since_log": 0}).json()
     assert len(state["logs"]) == 1 and state["logs"][0]["seq"] == 0
 
-    # stop from ready/paused -> cancelled
+    # Reset and step through to the final partial frame: it completes and persists.
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "reset"}).status_code == 200
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "step"}).status_code == 200
+    state = client.get(f"/api/sessions/{session_id}/state").json()
+    assert state["status"] == "paused" and state["step"] == stride and state["frame_index"] == 1
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "step"}).status_code == 200
+    state = client.get(f"/api/sessions/{session_id}/state").json()
+    assert state["status"] == "paused" and state["step"] == stride * 2 and state["frame_index"] == 2
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "step"}).status_code == 200
+    state = client.get(f"/api/sessions/{session_id}/state").json()
+    assert state["status"] == "finished"
+    assert state["step"] == steps
+    assert state["frame_index"] == expected_frames - 1
+    assert state["frame_count"] == expected_frames
+    assert len(state["samples"]) == expected_frames
+    assert state["run_id"] and isinstance(state["summary"], dict)
+    assert state["error"] is None
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "stop"}).status_code == 400
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "step"}).status_code == 400
+
+    # reset after finished -> ready; stop from ready -> cancelled; terminal needs reset
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "reset"}).status_code == 200
+    assert client.get(f"/api/sessions/{session_id}/state").json()["status"] == "ready"
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "stop"}).status_code == 200
     state = client.get(f"/api/sessions/{session_id}/state").json()
     assert state["status"] == "cancelled"
-    # terminal sessions require reset before starting again
     response = client.post(f"/api/sessions/{session_id}/control", json={"action": "start"})
     assert response.status_code == 400 and "detail" in response.json()
-
-    # reset after cancel returns to ready and can start
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "reset"}).status_code == 200
     assert client.get(f"/api/sessions/{session_id}/state").json()["status"] == "ready"
 
 
 def test_session_pause_resume_stop(client):
+    scenario = _scenario_public("01_inertia")
+    stride = int(scenario["run"]["frame_stride"])
+    steps = stride * 10
     response = client.post(
         "/api/sessions",
-        json={"scenario_id": "06_lj_nve", "steps": 100000, "seed": 2},
+        json={"scenario_id": "01_inertia", "steps": steps, "seed": 2, "demo_fps": 1},
     )
     assert response.status_code == 200
     session_id = response.json()["session_id"]
+    assert response.json()["total_frames"] == 11
+    assert response.json()["demo_fps"] == 1
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "start"}).status_code == 200
     paused = client.post(f"/api/sessions/{session_id}/control", json={"action": "pause"})
     assert paused.status_code == 200, paused.text
     state = client.get(f"/api/sessions/{session_id}/state").json()
     assert state["status"] == "paused"
     paused_step = state["step"]
+    paused_frames = state["frame_count"]
     time.sleep(0.03)
     state_after_wait = client.get(f"/api/sessions/{session_id}/state").json()
     assert state_after_wait["status"] == "paused"
     assert state_after_wait["step"] == paused_step
+    assert state_after_wait["frame_count"] == paused_frames
 
+    # Resume resets the pacing deadline: the next frame appears immediately even at 1 fps.
+    resume_started = time.monotonic()
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "resume"}).status_code == 200
+    advanced = _wait_until(
+        lambda: (lambda s: s if s["step"] > paused_step else None)(
+            client.get(f"/api/sessions/{session_id}/state").json()
+        ),
+        timeout=2.0,
+    )
+    assert advanced["status"] == "running"
+    assert advanced["step"] == stride
+    assert advanced["frame_index"] == 1 and advanced["frame_count"] == 2
+    assert len(advanced["samples"]) == 2
+    assert time.monotonic() - resume_started < 0.5
     stop = client.post(f"/api/sessions/{session_id}/control", json={"action": "stop"})
     assert stop.status_code == 200
     state = client.get(f"/api/sessions/{session_id}/state").json()
@@ -1183,16 +1256,33 @@ def test_request_limits_steps_dt_seed_and_scenario_data(client):
         assert response.status_code == 400, (body, response.status_code, response.text)
         assert "detail" in response.json()
 
-    # The step cap itself is accepted for the built-in scenarios.
-    response = client.post("/api/sessions", json={"scenario_id": "06_lj_nve", "steps": MAX_STEPS})
+    # The largest allowed timeline (within step and frame caps) is accepted.
+    scenario = _scenario_public("01_inertia")
+    stride = int(scenario["run"]["frame_stride"])
+    allowed_steps = min(MAX_STEPS, (MAX_FRAMES - 1) * stride)
+    expected_frames = 1 + math.ceil(allowed_steps / stride)
+    assert expected_frames <= MAX_FRAMES
+    response = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": allowed_steps, "demo_fps": 0},
+    )
     assert response.status_code == 200
-    assert response.json()["total_steps"] == MAX_STEPS
+    assert response.json()["total_steps"] == allowed_steps
+    assert response.json()["total_frames"] == expected_frames
     assert client.post(f"/api/sessions/{response.json()['session_id']}/close").status_code == 200
+    # One more step beyond the frame cap is rejected when still within MAX_STEPS.
+    if allowed_steps + 1 <= MAX_STEPS:
+        too_many = client.post(
+            "/api/sessions",
+            json={"scenario_id": "01_inertia", "steps": allowed_steps + 1},
+        )
+        assert too_many.status_code == 400
+        assert "frames" in too_many.json()["detail"]
     # Scenario-safe data caps guard pathological stride/step combinations.
     with pytest.raises(ValueError):
-        validate_run_size(MAX_STEPS, 1, 1)
+        validate_run_size((MAX_FRAMES - 1) * stride + 1, stride, stride)
     with pytest.raises(ValueError):
-        validate_run_size(MAX_STEPS, 0, 1)
+        validate_run_size(MAX_STEPS + 1, stride, stride)
     assert MAX_SAMPLES > 0 and MAX_FRAMES > 0
 
 
@@ -1207,6 +1297,7 @@ def test_nonfinite_simulation_fails_cleanly(client, runs_dir: Path):
             "steps": 60,
             "dt": 1.0,
             "seed": 1,
+            "demo_fps": 0,
             "parameters": {"bond_k": 600000.0, "bond_r0": 0.08},
         },
     )
@@ -1229,7 +1320,7 @@ def test_nonfinite_simulation_fails_cleanly(client, runs_dir: Path):
 
 def test_worker_rejects_injected_nonfinite_sample_and_event(client, app, runs_dir: Path):
     session_id = client.post(
-        "/api/sessions", json={"scenario_id": "03_bond", "steps": 20, "seed": 1}
+        "/api/sessions", json={"scenario_id": "03_bond", "steps": 20, "seed": 1, "demo_fps": 0}
     ).json()["session_id"]
     worker = app.state.manager.get(session_id).worker
     runner = worker._runner
@@ -1265,7 +1356,7 @@ def test_worker_rejects_injected_nonfinite_sample_and_event(client, app, runs_di
     _strict_json_loads(raw.text)
 
     session2 = client.post(
-        "/api/sessions", json={"scenario_id": "03_bond", "steps": 20, "seed": 1}
+        "/api/sessions", json={"scenario_id": "03_bond", "steps": 20, "seed": 1, "demo_fps": 0}
     ).json()["session_id"]
     worker2 = app.state.manager.get(session2).worker
     runner2 = worker2._runner
@@ -1307,7 +1398,10 @@ def test_session_prune_enforces_max_and_evicts_terminal_first(tmp_path: Path):
     with TestClient(app1) as client:
         ids = []
         for _ in range(MAX_SESSIONS + 6):
-            response = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1})
+            response = client.post(
+                "/api/sessions",
+                json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0},
+            )
             assert response.status_code == 200
             ids.append(response.json()["session_id"])
         manager = app1.state.manager
@@ -1323,19 +1417,22 @@ def test_session_prune_enforces_max_and_evicts_terminal_first(tmp_path: Path):
     manager2 = app2.state.manager
     manager2.max_sessions = 2
     with TestClient(app2) as client:
-        s1 = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}).json()["session_id"]
-        s2 = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}).json()["session_id"]
+        s1 = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}).json()["session_id"]
+        s2 = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}).json()["session_id"]
         assert client.post(f"/api/sessions/{s2}/control", json={"action": "start"}).status_code == 200
         _wait_until(lambda: client.get(f"/api/sessions/{s2}/state").json()["status"] == "finished")
-        s3 = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}).json()["session_id"]
+        s3 = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}).json()["session_id"]
         assert len(manager2._sessions) == 2
         assert not manager2.has_session(s2)
         assert manager2.has_session(s1) and manager2.has_session(s3)
 
 
 def test_session_close_and_delete_endpoints(client, app):
+    scenario = _scenario_public("01_inertia")
+    stride = int(scenario["run"]["frame_stride"])
     session_id = client.post(
-        "/api/sessions", json={"scenario_id": "06_lj_nve", "steps": 100000, "seed": 1}
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": stride * 10, "seed": 1, "demo_fps": 1},
     ).json()["session_id"]
     worker = app.state.manager.get(session_id).worker
     assert client.post(f"/api/sessions/{session_id}/control", json={"action": "start"}).status_code == 200
@@ -1352,7 +1449,7 @@ def test_session_close_and_delete_endpoints(client, app):
     assert worker.status == "cancelled"
 
     session2 = client.post(
-        "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}
+        "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}
     ).json()["session_id"]
     assert (
         client.post(
@@ -1368,7 +1465,7 @@ def test_session_close_and_delete_endpoints(client, app):
     assert client.delete(f"/api/sessions/{session2}").status_code == 200
 
     session3 = client.post(
-        "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}
+        "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}
     ).json()["session_id"]
     response = client.delete(f"/api/sessions/{session3}/close")
     assert response.status_code == 200 and response.json() == {"ok": True}
@@ -1382,7 +1479,7 @@ def test_session_ttl_and_idle_cleanup(client, app):
         manager.session_ttl = 30.0
         manager.idle_ttl = 0.05
         session_id = client.post(
-            "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}
+            "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}
         ).json()["session_id"]
         time.sleep(0.12)
         assert manager.cleanup_expired() == 1
@@ -1517,8 +1614,13 @@ def test_malformed_run_metadata_sanitized(tmp_path: Path):
 # M4: reset epoch and cursor semantics
 # ---------------------------------------------------------------------------
 def test_state_epoch_and_stale_cursor_replay(client):
+    scenario = _scenario_public("03_bond")
+    stride = int(scenario["run"]["frame_stride"])
+    steps = stride * 4
+    expected_frames = 1 + math.ceil(steps / stride)
     session_id = client.post(
-        "/api/sessions", json={"scenario_id": "03_bond", "steps": 40, "seed": 2}
+        "/api/sessions",
+        json={"scenario_id": "03_bond", "steps": steps, "seed": 2, "demo_fps": 0},
     ).json()["session_id"]
     initial = client.get(f"/api/sessions/{session_id}/state").json()
     assert initial["epoch"] == 0
@@ -1531,6 +1633,9 @@ def test_state_epoch_and_stale_cursor_replay(client):
         "samples",
         "frame_index",
         "frame_count",
+        "frame_stride",
+        "total_frames",
+        "demo_fps",
         "logs",
         "stage_trace",
         "summary",
@@ -1548,7 +1653,9 @@ def test_state_epoch_and_stale_cursor_replay(client):
     assert final_state["epoch"] == 0
     n_samples = len(final_state["samples"])
     n_logs = len(final_state["logs"])
-    assert n_samples >= 2 and n_logs >= 2
+    assert final_state["frame_count"] == expected_frames
+    assert final_state["total_frames"] == expected_frames
+    assert n_samples == expected_frames and n_logs >= 2
     assert client.get(
         f"/api/sessions/{session_id}/state",
         params={"since_sample": n_samples, "since_log": n_logs},
@@ -1574,7 +1681,8 @@ def test_state_epoch_and_stale_cursor_replay(client):
         f"/api/sessions/{session_id}/state",
         params={"since_sample": n_samples, "since_log": n_logs},
     ).json()
-    assert len(stale_after_step["samples"]) == 1
+    assert len(stale_after_step["samples"]) == 2
+    assert stale_after_step["frame_index"] == 1 and stale_after_step["frame_count"] == 2
     assert len(stale_after_step["logs"]) == 1
     assert stale_after_step["logs"][0]["seq"] == 0
 
@@ -1982,7 +2090,7 @@ def test_worker_save_failure_sanitizes_paths(tmp_path: Path):
     app = create_app(runs_dir=runs_file, root=str(tmp_path))
     with TestClient(app) as client:
         session_id = client.post(
-            "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}
+            "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}
         ).json()["session_id"]
         assert client.post(f"/api/sessions/{session_id}/control", json={"action": "start"}).status_code == 200
         state = _wait_until(
@@ -2005,7 +2113,7 @@ def test_worker_save_failure_sanitizes_paths(tmp_path: Path):
     app2 = create_app(runs_dir=runs_dir, root=str(tmp_path))
     with TestClient(app2) as client:
         session_id = client.post(
-            "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1}
+            "/api/sessions", json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": 0}
         ).json()["session_id"]
         worker = app2.state.manager.get(session_id).worker
 
@@ -2212,3 +2320,316 @@ def test_local_ipv6_excludes_link_local(monkeypatch):
     addresses = cli._local_ipv6s()
     assert "2001:db8::1" in addresses
     assert "fe80::1" not in addresses
+
+
+# ---------------------------------------------------------------------------
+# Unified demo timeline / demo_fps
+# ---------------------------------------------------------------------------
+def test_demo_fps_defaults_and_validation(client):
+    from duivyengine.web.backend.limits import resolve_demo_fps
+
+    assert resolve_demo_fps(None, {}) == 8
+    assert resolve_demo_fps(None, {"demo_fps": 12}) == 12
+
+    scenario = _scenario_public("01_inertia")
+    run = scenario["run"]
+    stride = int(run["frame_stride"])
+    expected_default = run.get("demo_fps", 8)
+    created = client.post("/api/sessions", json={"scenario_id": "01_inertia", "steps": 20})
+    assert created.status_code == 200
+    payload = created.json()
+    assert payload["demo_fps"] == expected_default
+    assert payload["frame_stride"] == stride
+    assert payload["total_frames"] == 1 + math.ceil(20 / stride)
+    state = client.get(f"/api/sessions/{payload['session_id']}/state").json()
+    assert state["demo_fps"] == expected_default
+    assert state["frame_stride"] == stride
+    assert state["total_frames"] == payload["total_frames"]
+
+    for value, expected in ((0, 0), (60, 60), (12.5, 12.5)):
+        response = client.post(
+            "/api/sessions",
+            json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": value},
+        )
+        assert response.status_code == 200, (value, response.text)
+        assert response.json()["demo_fps"] == expected
+        assert (
+            client.get(f"/api/sessions/{response.json()['session_id']}/state").json()["demo_fps"]
+            == expected
+        )
+
+    for bad in (-1, 61, 60.001, 1000, "8", True, False, [8], {"fps": 8}):
+        response = client.post(
+            "/api/sessions",
+            json={"scenario_id": "01_inertia", "steps": 1, "demo_fps": bad},
+        )
+        assert response.status_code == 400, (bad, response.status_code, response.text)
+        assert "demo_fps" in response.json()["detail"]
+    for bad in (float("nan"), float("inf")):
+        response = client.post(
+            "/api/sessions",
+            content=json.dumps({"scenario_id": "01_inertia", "steps": 1, "demo_fps": bad}),
+            headers={"content-type": "application/json"},
+        )
+        assert response.status_code == 400
+        assert "demo_fps" in response.json()["detail"]
+
+
+def test_demo_timeline_pacing_alignment_and_archive(client, runs_dir: Path):
+    scenario = _scenario_public("01_inertia")
+    stride = int(scenario["run"]["frame_stride"])
+    steps = stride * 6
+    total_frames = 7
+
+    created = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": steps, "seed": 1, "demo_fps": 20},
+    )
+    assert created.status_code == 200
+    payload = created.json()
+    session_id = payload["session_id"]
+    assert payload["frame_stride"] == stride
+    assert payload["total_frames"] == total_frames
+    assert payload["demo_fps"] == 20
+
+    assert client.post(f"/api/sessions/{session_id}/control", json={"action": "start"}).json() == {"ok": True}
+    started = time.monotonic()
+    observed_counts: list[int] = []
+    while True:
+        state = client.get(f"/api/sessions/{session_id}/state").json()
+        assert state["frame_count"] == len(state["samples"])
+        observed_counts.append(state["frame_count"])
+        if state["status"] in ("finished", "error"):
+            break
+        time.sleep(0.01)
+    elapsed = time.monotonic() - started
+    assert state["status"] == "finished", state.get("error")
+    assert elapsed >= 0.2, elapsed
+    assert elapsed < 2.5, elapsed
+    assert state["frame_count"] == state["total_frames"] == total_frames
+    assert state["frame_index"] == total_frames - 1
+    assert len(state["samples"]) == total_frames
+    assert observed_counts == sorted(observed_counts)
+    assert observed_counts[-1] == total_frames
+    assert observed_counts[0] == 1
+
+    run_id = state["run_id"]
+    run_dir = runs_dir / run_id
+    run_json = _strict_json_loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    observables = _strict_json_loads(
+        (run_dir / "observables.json").read_text(encoding="utf-8")
+    )
+    pdb_text = (run_dir / "trajectory.pdb").read_text(encoding="utf-8")
+    assert run_json["n_frames"] == run_json["n_samples"] == total_frames
+    assert len(observables) == total_frames
+    assert pdb_text.count("ENDMDL") == total_frames
+
+    # demo_fps=0 is the unthrottled fast path over the same timeline.
+    created_fast = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": steps, "seed": 1, "demo_fps": 0},
+    )
+    assert created_fast.status_code == 200
+    fast_id = created_fast.json()["session_id"]
+    fast_started = time.monotonic()
+    assert client.post(f"/api/sessions/{fast_id}/control", json={"action": "start"}).status_code == 200
+    fast_state = _wait_until(
+        lambda: (lambda s: s if s["status"] in ("finished", "error") else None)(
+            client.get(f"/api/sessions/{fast_id}/state").json()
+        )
+    )
+    fast_elapsed = time.monotonic() - fast_started
+    assert fast_state["status"] == "finished"
+    assert fast_state["frame_count"] == total_frames
+    assert len(fast_state["samples"]) == total_frames
+    assert fast_elapsed < 0.15, fast_elapsed
+    assert fast_elapsed < elapsed
+
+
+def test_set_fps_control_updates_state_and_pacing(client):
+    scenario = _scenario_public("01_inertia")
+    stride = int(scenario["run"]["frame_stride"])
+    steps = stride * 10
+
+    created = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": steps, "seed": 1, "demo_fps": 1},
+    )
+    assert created.status_code == 200
+    session_id = created.json()["session_id"]
+    assert created.json()["demo_fps"] == 1
+
+    response = client.post(
+        f"/api/sessions/{session_id}/control", json={"action": "set_fps", "fps": 24}
+    )
+    assert response.status_code == 200 and response.json() == {"ok": True}
+    assert client.get(f"/api/sessions/{session_id}/state").json()["demo_fps"] == 24
+    # `value` alias is accepted as well.
+    assert (
+        client.post(
+            f"/api/sessions/{session_id}/control", json={"action": "set_fps", "value": 12}
+        ).status_code
+        == 200
+    )
+    assert client.get(f"/api/sessions/{session_id}/state").json()["demo_fps"] == 12
+
+    for bad in (-1, 61, 60.5, "12", True, None, [12]):
+        response = client.post(
+            f"/api/sessions/{session_id}/control", json={"action": "set_fps", "fps": bad}
+        )
+        assert response.status_code == 400, (bad, response.status_code, response.text)
+        assert "demo_fps" in response.json()["detail"]
+    assert (
+        client.post(f"/api/sessions/{session_id}/control", json={"action": "set_fps"}).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            f"/api/sessions/{session_id}/control",
+            content=json.dumps({"action": "set_fps", "fps": float("nan")}),
+            headers={"content-type": "application/json"},
+        ).status_code
+        == 400
+    )
+
+    # Live change from 1 fps -> 0 releases the pacing wait and finishes quickly.
+    live = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": steps, "seed": 1, "demo_fps": 1},
+    ).json()["session_id"]
+    assert client.post(f"/api/sessions/{live}/control", json={"action": "start"}).status_code == 200
+    time.sleep(0.05)
+    waiting = client.get(f"/api/sessions/{live}/state").json()
+    assert waiting["status"] == "running" and waiting["demo_fps"] == 1
+    assert waiting["step"] == 0 and waiting["frame_count"] == 1
+    changed = time.monotonic()
+    response = client.post(f"/api/sessions/{live}/control", json={"action": "set_fps", "fps": 0})
+    assert response.status_code == 200
+    final = _wait_until(
+        lambda: (lambda s: s if s["status"] in ("finished", "error") else None)(
+            client.get(f"/api/sessions/{live}/state").json()
+        )
+    )
+    change_elapsed = time.monotonic() - changed
+    assert final["status"] == "finished"
+    assert final["demo_fps"] == 0
+    assert final["frame_count"] == final["total_frames"] == 11
+    assert len(final["samples"]) == 11
+    assert change_elapsed < 0.5, change_elapsed
+
+    # set_fps while paused updates state; resume remains immediate and finishes.
+    paused_id = client.post(
+        "/api/sessions",
+        json={"scenario_id": "01_inertia", "steps": stride * 2, "seed": 1, "demo_fps": 1},
+    ).json()["session_id"]
+    assert client.post(f"/api/sessions/{paused_id}/control", json={"action": "start"}).status_code == 200
+    assert client.post(f"/api/sessions/{paused_id}/control", json={"action": "pause"}).status_code == 200
+    paused_state = client.get(f"/api/sessions/{paused_id}/state").json()
+    assert paused_state["status"] == "paused" and paused_state["demo_fps"] == 1
+    assert (
+        client.post(
+            f"/api/sessions/{paused_id}/control", json={"action": "set_fps", "fps": 30}
+        ).status_code
+        == 200
+    )
+    paused_state = client.get(f"/api/sessions/{paused_id}/state").json()
+    assert paused_state["status"] == "paused" and paused_state["demo_fps"] == 30
+    assert (
+        client.post(
+            f"/api/sessions/{paused_id}/control", json={"action": "set_fps", "fps": 0}
+        ).status_code
+        == 200
+    )
+    assert client.post(f"/api/sessions/{paused_id}/control", json={"action": "resume"}).status_code == 200
+    finished = _wait_until(
+        lambda: (lambda s: s if s["status"] in ("finished", "error") else None)(
+            client.get(f"/api/sessions/{paused_id}/state").json()
+        )
+    )
+    assert finished["status"] == "finished"
+    assert finished["frame_count"] == finished["total_frames"] == 3
+    assert finished["demo_fps"] == 0
+
+    # Terminal sessions store the updated value for state visibility.
+    assert (
+        client.post(
+            f"/api/sessions/{paused_id}/control", json={"action": "set_fps", "fps": 15}
+        ).status_code
+        == 200
+    )
+    assert client.get(f"/api/sessions/{paused_id}/state").json()["demo_fps"] == 15
+
+
+def test_external_content_sample_stride_override_and_demo_fps(tmp_path: Path):
+    source = PACKAGE_DIR / "duivyengine" / "content" / "lessons" / "01_inertia"
+    scenario = json.loads((source / "scenario.json").read_text(encoding="utf-8"))
+    lesson = json.loads((source / "lesson.json").read_text(encoding="utf-8"))
+    scenario["id"] = "ext_demo"
+    scenario["title"] = "External Demo Timeline"
+    scenario["order"] = 999
+    scenario["run"].update({"steps": 20, "sample_stride": 1, "frame_stride": 5, "demo_fps": 12})
+    lesson["id"] = "ext_demo"
+    lesson["title"] = "External Demo Timeline"
+    lesson["order"] = 999
+
+    ext_root = tmp_path / "ext_content"
+    lesson_dir = ext_root / "lessons" / "ext_demo"
+    lesson_dir.mkdir(parents=True)
+    (lesson_dir / "scenario.json").write_text(
+        json.dumps(scenario, ensure_ascii=False), encoding="utf-8"
+    )
+    (lesson_dir / "lesson.json").write_text(
+        json.dumps(lesson, ensure_ascii=False), encoding="utf-8"
+    )
+
+    app = create_app(
+        content_dirs=[ext_root],
+        runs_dir=tmp_path / "runs_ext",
+        root=str(tmp_path),
+    )
+    with TestClient(app) as client:
+        scenarios = client.get("/api/scenarios").json()["scenarios"]
+        ext = next(item for item in scenarios if item["id"] == "ext_demo")
+        assert ext["run"]["sample_stride"] == 1
+        assert ext["run"]["frame_stride"] == 5
+        assert ext["run"]["demo_fps"] == 12
+
+        created = client.post("/api/sessions", json={"scenario_id": "ext_demo", "steps": 20})
+        assert created.status_code == 200, created.text
+        payload = created.json()
+        assert payload["frame_stride"] == 5
+        assert payload["total_frames"] == 5
+        assert payload["demo_fps"] == 12
+
+        # Backend forces sample_stride == frame_stride even though the scenario says 1 vs 5.
+        session_id = payload["session_id"]
+        assert client.post(f"/api/sessions/{session_id}/control", json={"action": "step"}).status_code == 200
+        state = client.get(f"/api/sessions/{session_id}/state").json()
+        assert state["status"] == "paused" and state["step"] == 5
+        assert state["frame_index"] == 1 and state["frame_count"] == 2
+        assert len(state["samples"]) == 2
+
+        fast = client.post(
+            "/api/sessions",
+            json={"scenario_id": "ext_demo", "steps": 20, "demo_fps": 0},
+        )
+        assert fast.status_code == 200, fast.text
+        fast_id = fast.json()["session_id"]
+        assert client.post(f"/api/sessions/{fast_id}/control", json={"action": "start"}).status_code == 200
+        final = _wait_until(
+            lambda: (lambda s: s if s["status"] in ("finished", "error") else None)(
+                client.get(f"/api/sessions/{fast_id}/state").json()
+            )
+        )
+        assert final["status"] == "finished", final.get("error")
+        assert final["frame_count"] == final["total_frames"] == 5
+        assert len(final["samples"]) == 5
+        run_dir = tmp_path / "runs_ext" / final["run_id"]
+        observables = _strict_json_loads(
+            (run_dir / "observables.json").read_text(encoding="utf-8")
+        )
+        pdb_text = (run_dir / "trajectory.pdb").read_text(encoding="utf-8")
+        run_json = _strict_json_loads((run_dir / "run.json").read_text(encoding="utf-8"))
+        assert len(observables) == 5
+        assert pdb_text.count("ENDMDL") == 5
+        assert run_json["n_samples"] == run_json["n_frames"] == 5

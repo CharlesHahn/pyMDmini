@@ -148,9 +148,11 @@ class StepOutcome:
     framed: bool            # 本步是否产生新 frame
 
 class Simulation:
-    def __init__(self, scenario, *, overrides=None, steps=None, dt=None, seed=None)
+    def __init__(self, scenario, *, overrides=None, steps=None, dt=None, seed=None, sample_stride=None)
     # 初始化：构建 system/ForceField，处理 initial_temperature（用 seed 生成 MB 速度），
     # 构建初始邻居/非键对，计算初始力/能量；step=0, time=0。
+    # sample_stride 非空时覆盖有效采样步长（Web 用它强制 sample_stride = frame_stride）；
+    # frame_stride 仍来自 scenario.run（内置内容令两者相等）。
     system: System
     force_field: ForceField
     total_steps: int
@@ -181,13 +183,14 @@ class Simulation:
 - 参数覆盖：`parameters` 每项含 `key, path, label, unit, value` 及可选 `min/max/step/description`；
   `path` 为点分 JSON 路径（列表索引用整数，如 `system.bonds.0.k`），`value` = 配置中该路径当前值；
   覆盖值按类型写入深拷贝后的配置；校验范围/类型。
-- `ScenarioRunner(scenario, *, overrides=None, steps=None, dt=None, seed=None)`：
-  - `simulation: Simulation`，`total_steps`，`samples: list[dict]`（初始含 step=0 sample），`frames: list[str]`（初始含 step=0 frame），`step: int`，`finished: bool`；
-  - `step_once() -> StepOutcome`：执行一步；按 `sample_stride`/`frame_stride` 追加；
+- `ScenarioRunner(scenario, *, overrides=None, steps=None, dt=None, seed=None, sample_stride=None)`：
+  - `simulation: Simulation`，`total_steps`，`sample_stride`，`frame_stride`，`samples: list[dict]`（初始含 step=0 sample），`frames: list[str]`（初始含 step=0 frame），`step: int`，`finished: bool`；
+  - `total_frames` 属性：`1 + ceil(total_steps / frame_stride)`（`total_steps == 0` 时为 1；初始帧 + 每个 stride 倍数及末尾追加帧）；
+  - `step_once() -> StepOutcome`：执行一步；按 `sample_stride`/`frame_stride` 追加（最终步即使不整除也会追加 sample/frame）；
   - `run(on_event=None, on_sample=None, on_frame=None, cancel=None) -> dict`；
   - `summary() -> dict`：`energy_initial/energy_final/energy_drift_percent/temperature_mean/temperature_final/box_initial/box_final/checks`；
   - `write_run_dir(directory, *, status="finished", started_at=None, log_lines=None) -> Path`：写 `run.json`, `trajectory.pdb`, `observables.json`, `run.log`；
-  - checks 支持 `kind="energy_drift_percent"`（max）与 `kind="observable_mean"`（key + min/max），每项 `{"label","passed","value","description"?}`。
+  - checks 支持 `kind="energy_drift_percent"`（max）与 `kind="observable_mean"`（key + min/max，或 `reference_path` + 相对 `tolerance` + 可选 `tail_fraction`），每项 `{"label","passed","value","description"?}`。
 - 校验参数默认值、索引合法性、box/cutoff 安全范围等。
 
 ### 3.8 registry.py
@@ -217,7 +220,7 @@ validate_content(target=None, extra_content_dirs=None) -> ValidationResult(ok, e
   },
   "nonbonded": {"lj": false, "coulomb": false, "cutoff": null, "rlist": null, "neighbor_rebuild": 1, "use_neighbor_list": false},
   "run": {"dt": 0.0002, "steps": 2000, "seed": 42, "ensemble": "NVE", "initial_temperature": null,
-          "sample_stride": 10, "frame_stride": 50},
+          "sample_stride": 10, "frame_stride": 10, "demo_fps": 20},
   "parameters": [{"key":"bond_k","path":"system.bonds.0.k","label":"键力常数 k","unit":"kJ/(mol·nm²)","value":300000.0,"min":50000.0,"max":600000.0,"step":10000.0,"description":"…"}],
   "observables": [
     {"key":"energy.terms.bond","label":"键势能","unit":"kJ/mol","group":"energy","color":"#0f766e"},
@@ -253,6 +256,7 @@ validate_content(target=None, extra_content_dirs=None) -> ValidationResult(ok, e
   - `08_lj_npt`（同体系 + thermostat + Berendsen P=1, tau=1.0, beta=5e-4，steps=1000，初温 300K）
   - `09_water_vacuum`（20 个混合柔性水，可选，steps 可较短如 1000 以适合演示）
   LJ 125 原子的初始位置用脚本网格+微扰生成后写入 scenario.json；原子名 `Ar`。
+- **统一演示时间轴与帧率**：内置内容统一令 `run.frame_stride = run.sample_stride`（采样步长保持原值，科学数值与 checks 不变），每帧 = `frame_stride` 个引擎步并同时追加 1 个 sample 与 1 帧 PDB（帧数 = 采样数）；内置帧数为 01→21、02→101、03→201、04→151、05a→161、05b→201、06/07/08→101、09→41。`run.demo_fps` 为可选整数 1–60，内置为 01=3、02=12、03=20、04=15、05a=16、05b=20、06/07/08=10、09=4（默认演示约 7–11 s）。
 - 每个 lesson 文案（中文）要有教学深度：核心思想/公式、参数意义、应观察到的现象、常见误区/边界；页面美观展示。
 
 ## 5. CLI 契约（`duivyengine/__main__.py`）
@@ -288,19 +292,20 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
 - API：
   - `GET /api/health` → `{"status":"ok","version":"0.1.0"}`
   - `GET /api/scenarios` → `{"scenarios":[scenario.to_public_dict(), ...]}`
-  - `POST /api/sessions` body `{"scenario_id": str, "parameters": {key: value,...}?, "steps": int?, "seed": int?, "dt": float?}` → `{"session_id": str, "total_steps": int}`；非法参数 HTTP 400 `{"detail": "..."}`。
+  - `POST /api/sessions` body `{"scenario_id": str, "parameters": {key: value,...}?, "steps": int?, "seed": int?, "dt": float?, "demo_fps": number?}`（`demo_fps` 可选 0–60）→ `{"session_id": str, "total_steps": int, "total_frames": int, "frame_stride": int, "demo_fps": number}`；Web 后端强制 `sample_stride = frame_stride`；非法参数 HTTP 400 `{"detail": "..."}`。
   - `GET /api/sessions/{id}/state?since_sample=N&since_log=M` →
     ```json
     {"session_id":"…","status":"ready|running|paused|finished|error|cancelled",
      "step":0,"total_steps":1000,
      "samples":[...new samples from index N...],
      "frame_index":0,"frame_count":1,
+     "frame_stride":10,"total_frames":101,"demo_fps":10,
      "logs":[{"seq":0,"level":"info","message":"..."}],
      "stage_trace":[{"stage":"neighbor_list",...}],
      "summary":null|{...},"run_id":null|"…","error":null|"…"}
     ```
     `since_sample`/`since_log` 为已收到数量游标（默认 0 返回全部）。
-  - `POST /api/sessions/{id}/control` body `{"action":"start|pause|resume|step|reset|stop"}` → `{"ok":true}` 或 400；`reset` 重置到初始状态（samples/frames 重置初始一项、logs 清空、step=0、status=ready）；`step` 在 paused/ready 下走一步后保持 paused；`stop` → cancelled。
+  - `POST /api/sessions/{id}/control` body `{"action":"start|pause|resume|step|reset|stop"}` 或 `{"action":"set_fps","fps": number}` → `{"ok":true}` 或 400；`reset` 重置到初始状态（samples/frames 重置初始一项、logs 清空、step=0、status=ready）；`step` 在 paused/ready 下推进 1 帧（`frame_stride` 个引擎步或剩余步数）后保持 paused；`resume` 立即发出下一帧后再按帧率节奏推进；`set_fps` 运行中实时调速且不改变已保存归档；`stop` → cancelled。
   - `GET /api/sessions/{id}/frame/{index}` → `text/plain; charset=utf-8` PDB；越界 404。
   - `POST /api/runs/load` body `{"path":"..."}` → `{"run_id": "..."}`；验证 run.json 存在；路径在 `root` 约束外则 403（loopback 且 root 为空时允许任意可读路径）。
   - `GET /api/runs/{run_id}/data` → `{"run": {...}, "observables": [...], "n_frames": N}`。
@@ -310,9 +315,9 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
 
 ### 6.2 session / worker 语义
 
-- `SessionManager(content_dirs, runs_dir, root)`：`create(scenario_id, parameters=None, steps=None, seed=None, dt=None) -> Session`。
+- `SessionManager(content_dirs, runs_dir, root)`：`create(scenario_id, parameters=None, steps=None, seed=None, dt=None, demo_fps=None) -> Session`；`demo_fps` 默认取 `scenario.run.demo_fps`，缺省回退 8；Web 会话强制 `sample_stride = frame_stride`。
 - `WebSession` 维护 `ScenarioRunner`、frames/samples/logs、状态机、worker thread；
-  worker 循环 `runner.step_once()` 记录 sample/frame/log/stage_trace；到 total_steps → finished、写 run 目录 `runs_dir/<run_id>` 并注册 recent runs；异常 → error；`pause` 等待 Condition；`step` 单步后 paused；`reset` 重建 runner；`stop` → cancelled。
+  worker 每轮推进 1 个显示帧（`frame_stride` 个引擎步或剩余步数），`runner.step_once()` 记录 sample/frame/log/stage_trace；按 `demo_fps` 用 Condition 等待每帧 `1/demo_fps` 秒（`0` 为不限速快速路径），`resume` 立即发出下一帧后再继续节奏，`set_fps` 实时调速；到 total_steps → finished、写 run 目录 `runs_dir/<run_id>` 并注册 recent runs（observables/trajectory/run.json 计数均等于 `total_frames`）；异常 → error；`pause` 等待 Condition；`step` 推进 1 帧后 paused；`reset` 重建 runner；`stop` → cancelled。
 - run_id 形如 `YYYYmmdd-HHMMSS-<scenario_id>`（重名加后缀）。
 - 线程安全；状态查询快速返回。
 
@@ -327,16 +332,16 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
 - 视觉要求：**必须精致漂亮**——DuIvy 品牌气质（常春藤绿/深海蓝/暖米白，清晰层级、优雅排版、细腻阴影/圆角/过渡、响应式、浅/深主题切换）；不能只是默认控件堆砌；课堂大屏 & 笔记本都好看。
 - 功能：
   - 首页：课程卡片（分类/难度/步数/dt/系综/标签）、最近运行、Load Results 模态框（输入路径调用 `/api/runs/load` 跳转结果页）。
-  - 课页：展示 lesson 叙事 sections/questions；参数表单由 `scenario.parameters` 自动生成（滑块+数值联动，min/max/step 可选）；运行设置（steps/seed）；控制按钮 Start/Pause/Step/Reset/Stop；状态 pill + 进度条；实时 stats 卡；Mol* 3D 卡（随 frame_index 更新，保持相机，显示原子/键/盒子）；图表区按 `observables` 的 `group` 分组渲染多序列实时曲线，图例可点击开关，自动跟随新 samples、重置清空；白盒阶段透视卡显示 `stage_trace`；日志可选；finished 后显示总结/checks/下载/查看结果链接；reset 清空客户端数据；错误友好提示。
-  - 结果页：加载 run 数据，Mol* + 帧滑块/播放/暂停，全部观测曲线，checks/summary，下载链接，返回课程链接。
-  - 轮询约 100–150ms，避免重叠请求；fetch 错误友好提示。
-  - 交互流程约定：课页初始自动创建 session（ready，显示初始 sample/frame）；Start 时若参数被修改则重建 session 并 start；Pause/Resume/Step/Reset/Stop 作用于当前 session；Reset 重建/重置到 ready。
+  - 课页：展示 lesson 叙事 sections/questions；参数表单由 `scenario.parameters` 自动生成（滑块+数值联动，min/max/step 可选）；运行设置含 steps/seed/dt 与演示帧率滑块+数值（1–30 fps，默认取 `scenario.demo_fps`，实时修改不弄脏参数）；快速配置显示每帧步数/总帧数/演示帧率；控制按钮 Start/Pause/Resume/Step/Reset/Stop，`step` 推进 1 帧并保持暂停；状态 pill + 主进度“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”；实时 stats 卡；Mol* 3D 卡（原生控件恢复，DII 风格；随时间轴 frame_index 更新，模型标签用 `frame-k`，保持相机，显示原子/键/盒子）；图表区按 `observables` 的 `group` 分组渲染多序列实时曲线，副标题“随演示帧更新 · 每帧 1 点 · 帧 x/N”，图例可点击开关，自动跟随新 samples、重置清空；白盒阶段透视卡显示 `stage_trace`；日志可选；finished 后显示总结/checks/下载/查看结果链接；reset 清空客户端数据；错误友好提示。课页启动先初始化 Mol* 再创建图表。
+  - 结果页：先等待原生 Mol* 初始化完成再创建图表；加载 run 数据，Mol* + 帧滑块/播放/暂停，全部观测曲线，checks/summary，下载链接，返回课程链接；`n_frames` 与观测点数一致，帧滑块/标签对齐，显示“共 N 帧”。
+  - 动态轮询，避免重叠请求；fetch 错误友好提示。
+  - 交互流程约定：课页初始自动创建 session（ready，显示初始 sample/frame，1-based 帧号 `1/N`）；Start 时若参数被修改则重建 session 并 start；Pause/Resume/Step/Reset/Stop 作用于当前 session；Reset 重建/重置到 ready；`set_fps` 通过 control 实时调速。
 
 ## 8. 测试与验收
 
 - `tests/test_engine.py`：有限差分核对所有势能力、二面角尺度不变性、PBC/邻居列表/1-4 排除、Velocity Verlet/初始力/能量守恒、维里、恒温恒压、Scenario 覆盖/恢复、run 目录、registry/validate。
 - `tests/test_content.py`：所有内置场景可加载/白盒/短步运行、关键几何/初始能量断言、lesson 字段完整、observables 键存在于 snapshot、validate_content 通过。
-- `tests/test_web_cli.py`：CLI `--version/list/info/run/validate`、FastAPI TestClient 页面与 API、session 生命周期（创建/start/step/pause/reset/stop/finish/run 持久化）、安全 token/host、runs 加载/下载、`die web` 端口辅助函数。
+- `tests/test_web_cli.py`：CLI `--version/list/info/run/validate`、FastAPI TestClient 页面与 API、session 生命周期（创建/start/step/pause/reset/stop/finish/run 持久化）、统一帧/采样时间轴、`demo_fps` 解析/节奏/`set_fps`/`step` 1 帧语义、安全 token/host、runs 加载/下载、`die web` 端口辅助函数。
 - 最终：`pytest` 全绿；`die` 命令与 Web 实机（Edge 浏览器）视觉验收；干净安装/wheel 包数据完整。
 
 ---
@@ -347,10 +352,11 @@ def create_app(*, content_dirs=None, runs_dir=None, token="", root="", allowed_h
   `energy_scale = max(|E_initial|, E_kinetic_initial, Σ|term energies initial|, 1.0)`；summary 增加 `energy_scale` 与 `ensemble`。
 - **自适应检查**：`observable_mean` 支持可选 `tail_fraction`（取末尾采样比例）与 `reference_path`（配置路径，如 `run.thermostat.target_temperature`）+ 相对 `tolerance`；与固定 `min/max` 二选一；非有限值一律失败，`null` 与缺失区分；最终步即使不整除 stride 也会追加 sample/frame。
 - **系综一致性**：Scenario 校验强制 NVE 无控温/控压、NVT 必须恒温且无恒压、NPT 两者兼备；不合法抛 `ScenarioError`。
-- **NPT 安全**：恒压后立即重算力/能量/维里；盒长设有 `safe_min_box = 2*(max(cutoff, effective_rlist, rlist)+0.01)+1e-6`，触底时钳制 `μ` 并记录事件；初始盒/邻表不满足安全范围直接报错。
+- **NPT 安全**：恒压后立即重算力/能量/维里；盒长设有 `safe_min_box`：非键下限 `2*(max(cutoff, effective_rlist, rlist)+0.01)+1e-6`，有周期性盒子的成键拓扑另有下限 `2*(max(拓扑最小镜像跨度, max bond r0))+0.2`（取最大值且不超过初始盒长）；触底时钳制 `μ` 并记录事件（`min_box/floor_applied/already_at_floor/note` 及能量/维里/压力 after 字段）；初始盒/邻表不满足安全范围直接报错。
 - **邻居安全**：重建触发 = 固定 stride + 原子最大位移（最小镜像）> skin/2 + 盒缩放导致的有效邻表距离变化；增加漂移后检查。
 - **校验护栏**：重复/非法拓扑、退化几何（零键长/零臂角/近共线角/共线二面角/非键重叠）给出明确错误；ForceField 拒绝非有限能量/维里/力；`System.restore` 校验字段；初始坐标 wrap 再出帧；PDB 两字母元素大小写不敏感。
+- **统一演示时间轴与帧率节奏**：内置内容统一 `run.frame_stride == run.sample_stride`，每帧 = `frame_stride` 步并同时追加 1 个 sample 与 1 帧 PDB；帧数：01 21、02 101、03 201、04 151、05a 161、05b 201、06/07/08 101、09 41。`run.demo_fps` 可选整数 1–60；`POST /api/sessions` 接受可选 `demo_fps`（0–60）并返回 `total_frames/frame_stride/demo_fps`，`state` 含同字段，`control` 支持 `set_fps`；worker 用 Condition 按每帧 `1/demo_fps` 秒节奏推进（`0` 不限速，缺省回退 8），`step` 推进 1 帧并保持 paused，`resume` 先立即发出下一帧；进度/3D 角标/图表副标题/Mol* 模型标签统一 1-based 帧号 `k/N`；完成归档 observables/trajectory/run.json 计数均等于 `total_frames`，结果 `n_frames` = 观测点数。
 - **Web/CLI 安全与上限**：`/api/` 不安全方法校验 Origin 与 Sec-Fetch-Site；JSON POST 要求 `Content-Type: application/json`；步数 ≤ 100000、`dt` ≤ 1.0 ps、samples ≤ 50000、frames ≤ 10000、会话 ≤ 64、TTL/空闲回收；新增 `POST /api/sessions/{id}/close`（及 DELETE 别名）；`state` 增加 `epoch`；归档文件/符号链接校验；严格 JSON（`allow_nan=False`）；畸形外部 `run.json` 清洗容错。
-- **前端**：Jinja 模板 + 静态 ES Modules；自研 Canvas 图表；Mol* 单实例、隐藏自带控件条、恢复 `model-unitcell-3d` 以显示周期盒子；颜色/文本白名单与 DOM `textContent` 渲染；结果帧缓存 LRU 与最新帧合并队列；bfcache 恢复；模态焦点陷阱；对比度与 aria-live 调整。
-- **内容调整**：`05b_nh3_improper` 初速度改为零总动量并更新全部数值；`06/07/08` 使用归一化漂移/自适应温度与盒长检查，`08` 收紧 `beta≤0.001`、`tau_P≥0.5`；`09_water_vacuum` 改名"真空水团簇初探"、网格间距 0.6 nm、软化模型说明与全局结构范围；`05a` 摘要/真实 H₂O₂ 势垒说明修正；其余课程按科学审计修正数值与措辞。
-- **测试规模**：engine 87 + content 20 + web_cli 50 = 157 项。
+- **前端**：Jinja 模板 + 静态 ES Modules；自研 Canvas 图表；Mol* 单实例、原生 `Viewer.create` 控件恢复（DII 风格：`layoutShowControls/LeftPanel/Sequence: true`、`collapseLeftPanel: true`、`collapseRightPanel: false`；viewport controls/settings/reset/screenshot/expand/fullscreen 启用；右 Controls/Structure Tools、左条、顶部 Sequence、Settings/Controls Info 浮层可见；native animation/trajectory 开关禁用，因帧以单帧 PDB 更新）；移除 `backdrop-filter`/大滤镜；保留 `webgl-check.html`/`webgl-check-styled.html` 诊断页；恢复 `model-unitcell-3d` 以显示周期盒子；课页先初始化 Mol* 再建图表、结果页先等待原生 Mol* 初始化再建图表；颜色/文本白名单与 DOM `textContent` 渲染；结果帧缓存 LRU 与最新帧合并队列；bfcache 恢复；模态焦点陷阱；对比度与 aria-live 调整。
+- **内容调整**：`05b_nh3_improper` 初速度改为零总动量并更新全部数值；`06/07/08` 使用归一化漂移/自适应温度与盒长检查，`08` 收紧 `beta≤0.001`、`tau_P≥0.5`；`09_water_vacuum` 改名"真空水团簇初探"、网格间距 0.6 nm、软化模型说明与全局结构范围；`05a` 摘要/真实 H₂O₂ 势垒说明修正；其余课程按科学审计修正数值与措辞。演示时间轴统一后，内置内容设置 `frame_stride = sample_stride`，各课课件补充每帧步数、总帧数与 `demo_fps` 说明（默认演示约 7–11 s）。
+- **测试规模**：engine 97 + content 24 + web_cli 61 = 182 项。

@@ -245,13 +245,13 @@ x: time
 |---|---|---|
 | 引擎核心 | Python 3.10+、NumPy | 纯 Python + NumPy，核心零其他科学计算依赖；单一发行包 `duivyengine`（DuIvyEngine）同时包含 engine、web（backend + frontend）、content、schema，重依赖放可选 extras |
 | 共享契约 | JSON Schema + 运行时校验 | 实际交付 `scenario.schema.json` / `lesson.schema.json` + Python 手工校验（无额外 schema 依赖）；内容与接口契约见 `docs/IMPLEMENTATION.md` |
-| Web 后端 | FastAPI + Uvicorn + Jinja2 + REST 游标轮询 | 会话在后台线程中运行（Condition 控制暂停/单步/归零），避免进程序列化与平台复杂度；阻塞端点放入线程池 |
+| Web 后端 | FastAPI + Uvicorn + Jinja2 + REST 动态轮询 | 会话在后台线程中运行（Condition 控制暂停/单帧步进/归零/演示节奏），避免进程序列化与平台复杂度；阻塞端点放入线程池 |
 | Web 前端 | Jinja2 模板 + 原生 HTML / CSS / ES Modules | 无 Node 构建步骤、无 `src/`/`dist/`；模板与静态资源直接随 Python 包分发、由后端静态服务 |
-| 3D 引擎 | Mol*（静态资源随包） | 单实例加载单帧 PDB，帧更新保持相机，周期盒子通过取消隐藏 `model-unitcell-3d` 显示；Mol* 自带控件条隐藏 |
+| 3D 引擎 | Mol*（静态资源随包） | 单实例加载单帧 PDB，帧更新保持相机，周期盒子通过取消隐藏 `model-unitcell-3d` 显示；**原生控件已恢复**（DII 风格：`layoutShowControls/LeftPanel/Sequence: true`、`collapseLeftPanel: true`、`collapseRightPanel: false`；viewport 的 controls/settings/reset/screenshot/expand/fullscreen 按钮启用；右侧 Controls/Structure Tools、左侧条、顶部 Sequence 与 Settings/Controls Info 浮层可见；native animation/trajectory 开关禁用，因帧以单帧 PDB 更新） |
 | 实时图表 | 自研 Canvas2D 图表 | 无第三方图表库/CDN；高 DPI、多序列、悬停读数、图例开关、实时追加与回放光标 |
 | 内容渲染 | JSON 课程/场景 + HTML 叙事片段 | `content/lessons/<id>/{scenario,lesson}.json`；lesson 的 sections 为受信 HTML 片段（外部内容需自行保证可信） |
 | 内容工具链 | Python 包内 registry + `die validate` | 内置/外部内容校验、场景发现与元数据输出由包内提供 |
-| 测试 | pytest + Edge 无头实机验收 | 引擎数值/安全/内容/API/CLI 测试 157 项；Mol*/交互/主题/响应式用 Windows Edge 实机验证 |
+| 测试 | pytest + Edge 无头实机验收 | 引擎数值/安全/内容/API/CLI 测试 182 项（engine 97 + content 24 + web_cli 61）；Mol*/交互/主题/响应式用 Windows Edge 实机验证 |
 | 工程工具 | `ruff`、GitHub Actions | 纯 Python 打包/环境（uv 或 pip）；无 Node 构建链；离线课堂需全部静态资源本地打包 |
 
 ### 6.2 Engine 技术架构
@@ -291,10 +291,10 @@ engine/
 
 - **目录**：`web/backend/` 放 Python 后端（`duivyengine.web.backend`），`web/frontend/` 直接放浏览器可执行的静态前端源码与本地资源（HTML/CSS/ES Modules/vendor）；无 `src/`/`dist/`、无构建步骤，两者都位于包内并随 wheel 分发。
 - **后端**：FastAPI + Uvicorn + Jinja2 服务端页面；REST 提供场景目录、会话生命周期、增量观测/日志拉取（`since_sample`/`since_log` 游标 + `epoch`）、帧与归档下载；安全层含 token/Host/Origin/CSRF/root 符号链接防护。
-- **Worker 线程**：v0.1 采用后台线程 + Condition 控制（暂停/单步/归零/停止），避免跨进程传递大对象与平台 spawn 差异；线程安全与泄漏通过会话上限、TTL、关闭端点与并发压测保障。状态机 `ready → running ↔ paused → finished/error/cancelled`。
-- **帧/数据序列化**：初期用文本帧（PDB/mmCIF 或紧凑 JSON）满足 125 原子级实时演示；后续按需切换 MessagePack/二进制数组，不改变上层接口。
+- **Worker 线程**：v0.1 采用后台线程 + Condition 控制（暂停/单帧步进/归零/停止/演示节奏），避免跨进程传递大对象与平台 spawn 差异；按 `demo_fps` 用 Condition 等待实现每帧 `1/demo_fps` 秒节奏（`0` 为不限速快速路径），`resume` 立即发出下一帧后再继续节奏，运行中可用 `set_fps` 实时调速，`step` 推进 1 帧（`frame_stride` 步或剩余）并保持 paused；Web 创建会话时强制 `sample_stride = frame_stride`。线程安全与泄漏通过会话上限、TTL、关闭端点与并发压测保障。状态机 `ready → running ↔ paused → finished/error/cancelled`。
+- **帧/数据序列化**：用文本帧（单帧 PDB 更新）满足 125 原子级实时演示；统一时间轴令每帧 = `frame_stride` 步并同时追加 1 个观测采样与 1 帧 PDB（帧数 = 采样数，1-based 帧号 `k/N` 贯穿进度/3D/图表/结果）；后续按需切换 MessagePack/二进制数组，不改变上层接口。
 - **存储**：本地课堂单用户为主，无需数据库；内存会话 + 文件系统内容包即可（需要持久化时再加 SQLite）。
-- **前端**：Jinja2 模板 + 原生 HTML/CSS/JavaScript ES Modules（无构建步骤）；Mol* 做 3D 视图；自研 Canvas2D 做实时图表；CSS Custom Properties 做浅/深主题；外部 run.json 数据一律白名单/DOM textContent 渲染；支持结果回放、bfcache 恢复与内存上限控制。
+- **前端**：Jinja2 模板 + 原生 HTML/CSS/JavaScript ES Modules（无构建步骤）；Mol* 做 3D 视图（原生控件恢复，DII 风格；动画/轨迹开关禁用，帧以单帧 PDB 更新）；自研 Canvas2D 做实时图表（随演示帧更新，副标题显示帧 x/N）；CSS Custom Properties 做浅/深主题；外部 run.json 数据一律白名单/DOM textContent 渲染；支持结果回放、bfcache 恢复与内存上限控制。
 - **内容扩展**：内容包可携带轻量前端 ES module 注册自定义 Block；核心 Block 保持通用。
 
 ### 6.5 内容工具链
@@ -469,19 +469,19 @@ my_MD_engine/                      # 仓库根
 
 ### 13.1 已交付范围
 
-- **引擎**：`core / geometry / potentials / ensembles / observables / pipeline / scenario / registry` 完整实现；Velocity Verlet、NVE/NVT/NPT（Berendsen）、PBC/非键全对或 Verlet 邻居表、能量分项/维里/温度/压力/结构观测量、白盒阶段事件、快照/恢复、自适应自检与运行归档。
+- **引擎**：`core / geometry / potentials / ensembles / observables / pipeline / scenario / registry` 完整实现；Velocity Verlet、NVE/NVT/NPT（Berendsen）、PBC/非键全对或 Verlet 邻居表、能量分项/维里/温度/压力/结构观测量、白盒阶段事件、快照/恢复、自适应自检与运行归档；`ScenarioRunner` 支持 `sample_stride` override 并暴露 `sample_stride/frame_stride/total_frames`；`run.demo_fps` 为可选整数 1–60（缺省回退由 Web 处理）。
 - **CLI `die`**：`--version / list / info / run / validate / web`；成功/失败路径、进度、summary/checks、默认输出目录与 `--set/--steps/--seed/--dt/--content` 覆盖；`die web` 端口顺延、非回环 token、浏览器就绪后打开。
-- **Web**：课程总览、课程实验台、结果回放、错误页；Mol* 3D（原子/键/周期盒子、帧更新保持相机、重置视角、WebGL 失败重试）；自研 Canvas 实时曲线（能量/热力学/结构多组、图例开关、悬停读数、回放光标）；参数滑块、运行控制、白盒阶段透视、日志、下载；浅/深主题与响应式。
-- **内容**：10 个内置课程覆盖旧 pymdmini 的 1–8 与真空水场景，并配套 20 份 JSON、schema 与完整中文叙事/思考题；`09_water_vacuum` 按早期团聚与表面效应如实命名与说明。
+- **Web**：课程总览、课程实验台、结果回放、错误页；Mol* 3D（原生 `Viewer.create` 控件恢复：DII 风格布局、右侧 Controls/Structure Tools、左侧条、顶部 Sequence、viewport controls/settings/reset/screenshot/expand/fullscreen 与 Settings/Info 浮层；native animation/trajectory 开关禁用；原子/键/周期盒子、帧更新保持相机、重置视角、WebGL 失败重试）；自研 Canvas 实时曲线（能量/热力学/结构多组、图例开关、悬停读数、回放光标、随演示帧更新副标题）；参数滑块、运行控制、白盒阶段透视、日志、下载；浅/深主题与响应式。**统一演示时间轴**：快速配置显示每帧步数/总帧数/演示帧率，主进度显示“帧 x/N + 引擎第 s/S 步 · 每帧 N 步”，`step` 推进 1 帧并保持暂停；进度/3D 角标/图表副标题/Mol* 模型标签统一 1-based 帧号 `k/N`；课页先初始化 Mol* 再建图表，结果页先等待原生 Mol* 初始化再建图表，结果 `n_frames` = 观测点数。**演示帧率**：课页运行设置含演示帧率滑块+数值（1–30 fps，默认取 `scenario.demo_fps`），实时修改不弄脏参数；后台 worker 用 Condition 按每帧 `1/demo_fps` 秒节奏推进（0 不限速快速路径，默认取场景，回退 8 fps）；`POST /api/sessions` 可选 `demo_fps`（0–60）并返回 `total_frames/frame_stride/demo_fps`，`state` 同字段，`control` 支持 `set_fps`，`resume` 先立即发出下一帧再按节奏推进；归档 observables/trajectory/`run.json` 计数均等于 `total_frames`。
+- **内容**：10 个内置课程覆盖旧 pymdmini 的 1–8 与真空水场景，并配套 20 份 JSON、schema 与完整中文叙事/思考题；`09_water_vacuum` 按早期团聚与表面效应如实命名与说明。内置内容统一令 `frame_stride = sample_stride`（帧数：01→21、02→101、03→201、04→151、05a→161、05b→201、06/07/08→101、09→41），`run.demo_fps` 分别为 3/12/20/15/16/20/10/10/10/4（默认演示约 7–11 s）。
 - **安全与健壮性**：token/cookie 鉴权、Host 严格解析、Origin/Sec-Fetch-Site + JSON Content-Type CSRF 防护、`--root` 目录约束与符号链接拒绝、run_id/下载白名单、畸形外部归档清洗、会话上限/TTL/关闭端点、步数/时间步/帧数上限、严格 JSON 与有限性检查、外部数据 XSS 防护。
-- **测试**：`pytest` 157 项（engine 87 / content 20 / web+cli 50）；Windows Edge 实机验收首页/10 课程页/结果页/主题/回放/手机窄屏/Mol* 3D 与周期盒子。
+- **测试**：`pytest` 182 项（engine 97 / content 24 / web_cli 61）；Windows Edge 实机验收首页/10 课程页/结果页/主题/回放/手机窄屏/Mol* 3D 与周期盒子。
 
 ### 13.2 与设计草案的有意差异
 
 | 设计草案 | 实际实现 | 原因 |
 |---|---|---|
-| WebSocket/SSE 双向流 | REST 控制 + 游标轮询（~120 ms）+ 帧懒加载 | 低复杂度、可断线恢复、易测试；教学规模下延迟足够（实机运行中 125 原子 1000 步约 1 s，界面可捕获中段进度与实时图表） |
-| 独立 Worker 进程 | 后台线程 + Condition 控制 | 避免跨进程序列化/平台 spawn 差异；配合会话上限/TTL/close 与并发压力测试保证安全与释放 |
+| WebSocket/SSE 双向流 | REST 控制 + 动态轮询 + 帧懒加载 | 低复杂度、可断线恢复、易测试；教学规模下延迟足够（实机运行中 125 原子 1000 步约 1 s，界面可捕获中段进度与实时图表） |
+| 独立 Worker 进程 | 后台线程 + Condition 控制（含演示帧率节奏） | 避免跨进程序列化/平台 spawn 差异；按 `demo_fps` 用 Condition 等待实现单帧节奏，配合会话上限/TTL/close 与并发压力测试保证安全与释放 |
 | ECharts/Plotly + KaTeX + Markdown AST | 自研 Canvas2D 图表 + JSON 课程与 HTML 叙事 | 零额外前端依赖/CDN，离线可靠，样式与品牌统一；课程文案完全可控 |
 | 三份能力/事件/Block JSON Schema | `scenario.schema.json` + `lesson.schema.json` + 运行时校验 | v0.1 聚焦引擎/内容契约；白盒事件结构与 API 字段在 `docs/IMPLEMENTATION.md` 固化 |
 | LJ 截断能量平移/切换 | 保留旧课件的未平移/未切换截断，显式文档化 | 保持与历史演示的能量账本与教学数值一致；通过 `energy_scale` 归一化与课程说明避免漂移误判 |

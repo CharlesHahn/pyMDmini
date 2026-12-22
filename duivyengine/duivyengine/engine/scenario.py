@@ -604,7 +604,7 @@ def _normalize_run(raw: Any, box: float | None) -> dict[str, Any]:
     if frame_stride < 1:
         raise ScenarioError(f"run.frame_stride must be an integer >= 1, got {frame_stride}")
 
-    return {
+    normalized_run: dict[str, Any] = {
         "dt": dt,
         "steps": steps,
         "seed": seed,
@@ -615,6 +615,14 @@ def _normalize_run(raw: Any, box: float | None) -> dict[str, Any]:
         "thermostat": thermostat,
         "barostat": barostat,
     }
+    if "demo_fps" in run_raw:
+        demo_fps = _to_int(run_raw["demo_fps"], "run.demo_fps")
+        if demo_fps < 1 or demo_fps > 60:
+            raise ScenarioError(
+                f"run.demo_fps must be an integer between 1 and 60, got {demo_fps}"
+            )
+        normalized_run["demo_fps"] = demo_fps
+    return normalized_run
 
 
 def _normalize_parameters(raw: Mapping[str, Any], config: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1043,6 +1051,7 @@ class ScenarioRunner:
         steps: int | None = None,
         dt: float | None = None,
         seed: int | None = None,
+        sample_stride: int | None = None,
     ) -> None:
         if isinstance(scenario, Mapping):
             scenario = Scenario.from_dict(scenario)
@@ -1050,14 +1059,34 @@ class ScenarioRunner:
             raise TypeError("ScenarioRunner expects a Scenario or mapping")
         self.scenario = scenario
         self.simulation = Simulation(
-            scenario, overrides=overrides, steps=steps, dt=dt, seed=seed
+            scenario,
+            overrides=overrides,
+            steps=steps,
+            dt=dt,
+            seed=seed,
+            sample_stride=sample_stride,
         )
         self.total_steps = self.simulation.total_steps
+        self.sample_stride = int(self.simulation.sample_stride)
+        self.frame_stride = int(self.simulation.frame_stride)
         self.step = int(self.simulation.system.step)
         self.finished = self.step >= self.total_steps
         self.samples: list[dict[str, Any]] = [self.simulation.sample()]
         self.frames: list[str] = [self.simulation.frame_pdb()]
         self.overrides: dict[str, Any] = copy.deepcopy(self.simulation.overrides_applied)
+
+    @property
+    def total_frames(self) -> int:
+        """Number of frames for the configured schedule.
+
+        For ``total_steps`` S and ``frame_stride`` F this is 1 when S == 0,
+        otherwise ``1 + ceil(S / F)``: the initial frame at step 0 plus every
+        stride multiple and the always-appended final frame (which adds one
+        frame only when S is not divisible by F).
+        """
+        if self.total_steps <= 0:
+            return 1
+        return 1 + int(math.ceil(self.total_steps / self.frame_stride))
 
     def step_once(self) -> StepOutcome:
         """Advance one simulation step and append any due sample/frame.

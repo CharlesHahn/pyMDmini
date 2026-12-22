@@ -56,6 +56,30 @@ EXPECTED_ORDER = {
     "08_lj_npt": 90,
     "09_water_vacuum": 100,
 }
+EXPECTED_DEMO_FPS = {
+    "01_inertia": 3,
+    "02_nonbonded": 12,
+    "03_bond": 20,
+    "04_angle": 15,
+    "05a_h2o2_dihedral": 16,
+    "05b_nh3_improper": 20,
+    "06_lj_nve": 10,
+    "07_lj_nvt": 10,
+    "08_lj_npt": 10,
+    "09_water_vacuum": 4,
+}
+EXPECTED_FULL_COUNTS = {
+    "01_inertia": 21,
+    "02_nonbonded": 101,
+    "03_bond": 201,
+    "04_angle": 151,
+    "05a_h2o2_dihedral": 161,
+    "05b_nh3_improper": 201,
+    "06_lj_nve": 101,
+    "07_lj_nvt": 101,
+    "08_lj_npt": 101,
+    "09_water_vacuum": 41,
+}
 ALLOWED_GROUPS = {"energy", "thermo", "structure"}
 ALLOWED_CATEGORIES = {"力学基础", "分子结构", "流体与系综"}
 ALLOWED_HTML_TAGS = {"p", "strong", "em", "code", "ul", "ol", "li", "span"}
@@ -192,6 +216,12 @@ def _parse_pdb_coords(frame: str) -> np.ndarray:
                 ]
             )
     return np.asarray(coords, dtype=float) / 10.0  # Angstrom -> nm
+
+
+def _parse_pdb_frame_step(frame: str) -> int:
+    match = re.search(r"frame step (\d+)", frame)
+    assert match, f"missing frame step in PDB title: {frame.splitlines()[0]!r}"
+    return int(match.group(1))
 
 
 def _water_cluster_metrics(coords_nm: np.ndarray) -> dict:
@@ -337,6 +367,18 @@ def test_schema_files_describe_contracts():
     assert "2–4" in questions_desc and "引擎" in questions_desc
     assert "registry.validate_content" in lesson_schema["description"]
     assert "一致" in lesson_schema["description"]
+    run_props = defs["run"]["properties"]
+    assert "demo_fps" in run_props
+    assert run_props["demo_fps"]["type"] == "integer"
+    assert run_props["demo_fps"]["minimum"] == 1
+    assert run_props["demo_fps"]["maximum"] == 60
+    assert "帧率" in run_props["demo_fps"]["description"]
+    assert "帧/秒" in run_props["demo_fps"]["description"]
+    assert "frame_stride" in run_props["frame_stride"]["description"]
+    assert "sample_stride" in run_props["sample_stride"]["description"]
+    assert "frame_stride = sample_stride" in run_props["frame_stride"]["description"]
+    assert "frame_stride = sample_stride" in defs["run"]["description"]
+    assert "Web" in defs["run"]["description"]
 
 
 def test_content_matches_json_schemas():
@@ -377,8 +419,15 @@ def test_scenario_metadata_parameters_observables_checks():
         assert public["order"] == EXPECTED_ORDER[lesson_id]
         assert set(public["run"]) >= {
             "dt", "steps", "seed", "ensemble", "initial_temperature",
-            "sample_stride", "frame_stride",
+            "sample_stride", "frame_stride", "demo_fps",
         }
+        raw_run = raw["run"]
+        assert raw_run["frame_stride"] == raw_run["sample_stride"]
+        assert raw_run["demo_fps"] == EXPECTED_DEMO_FPS[lesson_id]
+        assert isinstance(raw_run["demo_fps"], int) and not isinstance(raw_run["demo_fps"], bool)
+        assert 1 <= raw_run["demo_fps"] <= 60
+        assert public["run"]["frame_stride"] == public["run"]["sample_stride"]
+        assert public["run"]["demo_fps"] == EXPECTED_DEMO_FPS[lesson_id]
         assert {"lj", "coulomb", "cutoff", "rlist", "neighbor_rebuild", "use_neighbor_list"}.issubset(
             set(public.get("nonbonded", {}))
         )
@@ -513,7 +562,10 @@ def test_all_scenarios_short_run_and_observables(short_runs):
         assert runner.total_steps == SHORT_STEPS
         assert runner.step == SHORT_STEPS
         assert len(runner.samples) >= 2
-        assert len(runner.frames) >= 1
+        assert len(runner.frames) == len(runner.samples) >= 2
+        assert [_parse_pdb_frame_step(f) for f in runner.frames] == [
+            s["step"] for s in runner.samples
+        ]
         assert "ATOM" in runner.frames[0]
         assert "ENDMDL" in runner.frames[0]
 
@@ -600,8 +652,15 @@ def test_full_default_runs_and_checks(full_runs):
         assert runner.finished
         assert runner.total_steps == run_cfg["steps"]
         assert runner.step == run_cfg["steps"]
-        assert len(runner.samples) == run_cfg["steps"] // run_cfg["sample_stride"] + 1
-        assert len(runner.frames) == run_cfg["steps"] // run_cfg["frame_stride"] + 1
+        expected_count = EXPECTED_FULL_COUNTS[lesson_id]
+        assert run_cfg["frame_stride"] == run_cfg["sample_stride"]
+        assert expected_count == run_cfg["steps"] // run_cfg["sample_stride"] + 1
+        assert len(runner.samples) == expected_count
+        assert len(runner.frames) == expected_count
+        assert len(runner.samples) == len(runner.frames)
+        assert [_parse_pdb_frame_step(f) for f in runner.frames] == [
+            s["step"] for s in runner.samples
+        ]
         assert runner.samples[-1]["step"] == run_cfg["steps"]
         assert runner.samples[0]["step"] == 0
 
@@ -673,6 +732,39 @@ def test_neighbor_list_event_cadence_and_reasons(full_runs):
         assert expected["steps"] / len(neighbor_events) == pytest.approx(10.0, abs=0.2)
         pairs = [e["pairs"] for e in neighbor_events]
         assert min(pairs) > 2000 and max(pairs) < 3500
+
+
+def test_sample_frame_alignment_demo_fps_and_narrative():
+    old_separate_phrases = [
+        "每 20 步输出一帧 PDB",
+        "每 10 步（0.01 ps）采样一次，",
+        "每 20 步输出 PDB 帧",
+        "每 40 步输出一帧",
+        "每 100 步输出一帧",
+        "每 80 步输出一帧",
+        "每 50 步输出一帧",
+        "每 75 步输出一帧",
+    ]
+    for lesson_id in EXPECTED_IDS:
+        raw = _load_raw(lesson_id, "scenario.json")
+        lesson = _load_raw(lesson_id, "lesson.json")
+        run = raw["run"]
+        assert run["frame_stride"] == run["sample_stride"]
+        fps = run["demo_fps"]
+        assert fps == EXPECTED_DEMO_FPS[lesson_id]
+        assert isinstance(fps, int) and 1 <= fps <= 60
+        frames = EXPECTED_FULL_COUNTS[lesson_id]
+        assert frames == run["steps"] // run["sample_stride"] + 1
+        assert frames == run["steps"] // run["frame_stride"] + 1
+        duration_s = frames / fps
+        assert 7.0 <= duration_s <= 11.0, f"{lesson_id}: demo duration {duration_s:.2f}s outside ~7-11s"
+
+        html = "\n".join(section["html"] for section in lesson["sections"])
+        assert f"demo_fps = {fps}" in html, f"{lesson_id}: lesson should mention demo_fps = {fps}"
+        assert "每帧 =" in html
+        assert "同步" in html
+        for old in old_separate_phrases:
+            assert old not in html, f"{lesson_id}: stale frame-stride wording {old!r}"
 
 
 def test_round2_narrative_consistency():

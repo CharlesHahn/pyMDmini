@@ -726,6 +726,7 @@ export function createChartBoard(container, metaList, options = {}) {
   const formatValue = options.formatValue || ((v) => formatNumber(v));
   const xLabel = options.xLabel || "时间 (ps)";
   const emptyText = options.emptyText || "等待采样数据…";
+  let frameSuffix = typeof options.frameSuffix === "string" ? sanitizeText(options.frameSuffix, 80) : "";
   const records = [];
 
   while (container.firstChild) container.removeChild(container.firstChild);
@@ -741,6 +742,7 @@ export function createChartBoard(container, metaList, options = {}) {
       appendSamples() {},
       clear() {},
       setCursor() {},
+      setFrameSummary() {},
       resize() {},
       destroy() {},
       meta: [],
@@ -780,7 +782,8 @@ export function createChartBoard(container, metaList, options = {}) {
     }
     const sub = document.createElement("p");
     sub.className = "chart-sub";
-    sub.textContent = `横轴 ${xLabel}${group.items.length > 1 ? ` · ${group.items.length} 条曲线` : ""}`;
+    const baseSub = `横轴 ${xLabel}${group.items.length > 1 ? ` · ${group.items.length} 条曲线` : ""}`;
+    sub.textContent = frameSuffix ? `${baseSub} · ${frameSuffix}` : baseSub;
     headText.append(title, sub);
     const unitPill = document.createElement("span");
     unitPill.className = "unit-pill";
@@ -837,7 +840,7 @@ export function createChartBoard(container, metaList, options = {}) {
         entry.chip.setAttribute("aria-pressed", next ? "true" : "false");
       });
     }
-    records.push({ chart, chipMap, items: group.items, card });
+    records.push({ chart, chipMap, items: group.items, card, subEl: sub, baseSub });
   }
 
   function appendPointsToRecords(samples) {
@@ -876,6 +879,16 @@ export function createChartBoard(container, metaList, options = {}) {
     },
     setCursor(x) {
       for (const record of records) record.chart.setCursor(x);
+    },
+    setFrameSummary(text) {
+      const next = sanitizeText(text || "", 80);
+      if (next === frameSuffix) return;
+      frameSuffix = next;
+      for (const record of records) {
+        if (record.subEl) {
+          record.subEl.textContent = frameSuffix ? `${record.baseSub} · ${frameSuffix}` : record.baseSub;
+        }
+      }
     },
     resize() {
       for (const record of records) record.chart.resize();

@@ -1,13 +1,16 @@
 """Background simulation worker owning a ``ScenarioRunner``.
 
-The worker keeps all mutable state behind a re-entrant condition lock.  The
-background thread performs one ``step_once`` per lock acquisition so state
-queries and control requests always observe a consistent step boundary and
-can interleave with fast simulations.
+The web runtime drives a display timeline: every sample is paired with one PDB
+frame (``sample_stride == frame_stride``) and the worker advances the engine one
+display frame at a time.  Pacing at ``demo_fps`` happens between frames with a
+condition-variable wait, so pause/resume/stop/reset/step/set_fps stay
+responsive; ``demo_fps == 0`` disables pacing (unthrottled fast path).
 """
 
 from __future__ import annotations
 
+import math
+import numbers
 import re
 import threading
 import time as _time
@@ -17,10 +20,15 @@ from typing import Any, Callable
 
 from ...engine import scenario as scenario_module
 from .limits import (
+    MAX_FRAMES,
     MAX_STEPS,
     NonFiniteDataError,
     check_finite_payload,
+    coerce_frame_stride,
+    compute_total_frames,
     find_nonfinite,
+    parse_demo_fps,
+    resolve_demo_fps,
     sanitize_text_paths,
     validate_run_size,
 )
@@ -49,6 +57,17 @@ def _safe_name(text: str) -> str:
     return cleaned or "scenario"
 
 
+def _scenario_run(scenario: Any) -> dict[str, Any]:
+    run = getattr(scenario, "run", None)
+    if isinstance(run, dict):
+        return run
+    try:
+        run = scenario.to_public_dict().get("run")
+    except Exception:
+        run = None
+    return run if isinstance(run, dict) else {}
+
+
 class SimulationWorker:
     """Run a scenario on a background thread with pause/step/reset/stop."""
 
@@ -60,6 +79,8 @@ class SimulationWorker:
         steps: int | None = None,
         dt: float | None = None,
         seed: int | None = None,
+        demo_fps: Any = None,
+        frame_stride: int | None = None,
         runs_dir: Path | str | None = None,
         run_id_factory: Callable[[str], str] | None = None,
         on_finished: Callable[[str | None, Path | None], None] | None = None,
@@ -71,6 +92,13 @@ class SimulationWorker:
         self._steps_override = steps
         self._dt_override = dt
         self._seed_override = seed
+        run_cfg = _scenario_run(scenario)
+        self._demo_fps = resolve_demo_fps(demo_fps, run_cfg)
+        self._frame_stride_override = frame_stride
+        self._frame_stride = coerce_frame_stride(
+            frame_stride if frame_stride is not None else run_cfg.get("frame_stride"),
+            1,
+        )
         self._runs_dir = Path(runs_dir) if runs_dir is not None else None
         self._run_id_factory = run_id_factory
         self._on_finished = on_finished
@@ -92,8 +120,10 @@ class SimulationWorker:
         self._started_at: str | None = None
         self._step = 0
         self._total_steps = 0
+        self._total_frames = 0
         self._log_seq = 0
         self._epoch = 0
+        self._next_frame_time: float | None = None
 
         self._rebuild_runner(clear_logs=False)
 
@@ -106,6 +136,7 @@ class SimulationWorker:
             steps=self._steps_override,
             dt=self._dt_override,
             seed=self._seed_override,
+            sample_stride=self._frame_stride,
         )
 
     def _rebuild_runner(self, *, clear_logs: bool) -> None:
@@ -119,18 +150,52 @@ class SimulationWorker:
         self._run_path = None
         self._error = None
         self._started_at = None
+        self._next_frame_time = None
         self._step = int(getattr(runner, "step", 0) or 0)
         self._total_steps = int(getattr(runner, "total_steps", 0) or 0)
         if self._total_steps < 1:
             raise ValueError("scenario total_steps must be a positive integer")
         if self._total_steps > MAX_STEPS:
             raise ValueError(f"scenario total_steps exceeds the limit of {MAX_STEPS:,}")
+        if len(self._samples) != 1 or len(self._frames) != 1:
+            raise ValueError(
+                "scenario initial state must contain exactly one sample and one frame"
+            )
         simulation = getattr(runner, "simulation", None)
-        validate_run_size(
-            self._total_steps,
-            getattr(simulation, "sample_stride", 1),
-            getattr(simulation, "frame_stride", 1),
+        sim_frame_stride = coerce_frame_stride(
+            getattr(simulation, "frame_stride", None), self._frame_stride
         )
+        sim_sample_stride = coerce_frame_stride(
+            getattr(simulation, "sample_stride", None), sim_frame_stride
+        )
+        self._frame_stride = sim_frame_stride
+        if sim_sample_stride != sim_frame_stride:
+            raise ValueError(
+                "scenario sample_stride must equal frame_stride for the web timeline"
+            )
+        raw_total_frames = getattr(runner, "total_frames", None)
+        if (
+            isinstance(raw_total_frames, numbers.Integral)
+            and not isinstance(raw_total_frames, bool)
+            and int(raw_total_frames) >= 1
+        ):
+            total_frames = int(raw_total_frames)
+        elif (
+            isinstance(raw_total_frames, numbers.Real)
+            and not isinstance(raw_total_frames, bool)
+            and math.isfinite(float(raw_total_frames))
+            and float(raw_total_frames).is_integer()
+            and int(raw_total_frames) >= 1
+        ):
+            total_frames = int(raw_total_frames)
+        else:
+            total_frames = compute_total_frames(self._total_steps, self._frame_stride)
+        self._total_frames = total_frames
+        if self._total_frames > MAX_FRAMES:
+            raise ValueError(
+                f"scenario total_frames ({self._total_frames:,}) exceeds the limit of {MAX_FRAMES:,}"
+            )
+        validate_run_size(self._total_steps, self._frame_stride, self._frame_stride)
         initial_bad = find_nonfinite(self._samples)
         if initial_bad is not None:
             raise NonFiniteDataError(
@@ -141,7 +206,11 @@ class SimulationWorker:
             self._logs = []
             self._log_seq = 0
         else:
-            self._append_log("info", f"session ready: {self.scenario_id or 'scenario'} ({self._total_steps} steps)")
+            self._append_log(
+                "info",
+                f"session ready: {self.scenario_id or 'scenario'} "
+                f"({self._total_steps} steps, {self._total_frames} frames)",
+            )
 
     # -- internal helpers (caller holds the condition lock) ----------------
     def _append_log(self, level: str, message: str) -> None:
@@ -171,6 +240,17 @@ class SimulationWorker:
                 candidate = f"{base}-{suffix}"
                 suffix += 1
         return candidate
+
+    @staticmethod
+    def _frame_deadline(fps: Any, now: float | None = None) -> float | None:
+        try:
+            numeric = float(fps)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(numeric) or numeric <= 0:
+            return None
+        base = _time.monotonic() if now is None else now
+        return base + 1.0 / numeric
 
     def _pull_results(self, outcome: Any) -> None:
         runner = self._runner
@@ -224,13 +304,44 @@ class SimulationWorker:
         total = self._total_steps
         return total > 0 and self._step >= total
 
-    def _apply_step(self, outcome: Any) -> None:
-        self._pull_results(outcome)
+    def _advance_display_frame_locked(self) -> bool:
+        """Advance engine steps until the next display frame/sample is produced."""
+        runner = self._runner
+        if runner is None:
+            raise RuntimeError("session has no simulation runner")
+        if self._is_finished():
+            raise SimulationError("simulation has reached the final frame")
+        start_samples = len(self._samples)
+        start_frames = len(self._frames)
+        emitted = False
+        while not getattr(runner, "finished", False):
+            outcome = runner.step_once()
+            self._pull_results(outcome)
+            if (
+                len(self._samples) > start_samples
+                or len(self._frames) > start_frames
+                or bool(getattr(outcome, "sampled", False))
+                or bool(getattr(outcome, "framed", False))
+            ):
+                emitted = True
+                break
         if self._is_finished():
             self._complete_run()
+        return emitted
 
     def _complete_run(self) -> None:
         if self._status in ("finished", "error", "cancelled"):
+            return
+        if len(self._samples) != len(self._frames):
+            self._set_error_locked(
+                "simulation produced misaligned sample/frame counts; expected aligned strides"
+            )
+            return
+        if len(self._frames) != self._total_frames:
+            self._set_error_locked(
+                f"simulation frame count mismatch: expected {self._total_frames}, "
+                f"got {len(self._frames)}"
+            )
             return
         try:
             summary = self._runner.summary()
@@ -248,7 +359,11 @@ class SimulationWorker:
             self._set_error_locked(str(exc))
             return
 
-        self._append_log("info", f"simulation finished: {self._step}/{self._total_steps} steps")
+        self._append_log(
+            "info",
+            f"simulation finished: {self._step}/{self._total_steps} steps, "
+            f"{len(self._frames)}/{self._total_frames} frames",
+        )
         if self._runs_dir is not None:
             try:
                 if self._run_id_factory is not None:
@@ -274,6 +389,7 @@ class SimulationWorker:
                 self._set_error_locked(f"failed to save run: {exc}")
                 return
         self._status = "finished"
+        self._next_frame_time = None
         self._condition.notify_all()
         if self._on_finished is not None:
             try:
@@ -283,6 +399,7 @@ class SimulationWorker:
 
     def _set_error_locked(self, message: str) -> None:
         self._status = "error"
+        self._next_frame_time = None
         self._error = sanitize_text_paths(message or "simulation error")
         self._append_log("error", self._error)
         self._condition.notify_all()
@@ -298,6 +415,25 @@ class SimulationWorker:
         self._thread = thread
         thread.start()
 
+    def _wait_for_frame_slot_locked(self, generation: int) -> bool:
+        """Wait until the pacing deadline; returns False if state/generation changed."""
+        while True:
+            if generation != self._generation or self._status != "running":
+                return False
+            try:
+                numeric = float(self._demo_fps)
+            except (TypeError, ValueError):
+                numeric = 0.0
+            if not math.isfinite(numeric) or numeric <= 0:
+                return True
+            deadline = self._next_frame_time
+            if deadline is None:
+                return True
+            remaining = deadline - _time.monotonic()
+            if remaining <= 0:
+                return True
+            self._condition.wait(timeout=min(remaining, 0.25))
+
     def _worker_loop(self, generation: int) -> None:
         while True:
             with self._condition:
@@ -308,16 +444,20 @@ class SimulationWorker:
                     continue
                 if self._status != "running":
                     return
+                if not self._wait_for_frame_slot_locked(generation):
+                    continue
                 try:
-                    outcome = self._runner.step_once()
-                    self._apply_step(outcome)
+                    self._advance_display_frame_locked()
                 except Exception as exc:
                     if generation == self._generation:
                         self._set_error_locked(str(exc) or type(exc).__name__)
                     return
+                if generation != self._generation:
+                    return
                 if self._status != "running":
                     return
-            # Give request-handling threads a chance to interleave between steps.
+                self._next_frame_time = self._frame_deadline(self._demo_fps)
+            # Yield so request threads can acquire the lock between frames.
             _time.sleep(0)
 
     # -- control API -------------------------------------------------------
@@ -334,6 +474,7 @@ class SimulationWorker:
                 )
             self._ensure_started()
             self._status = "running"
+            self._next_frame_time = self._frame_deadline(self._demo_fps)
             self._append_log("info", "simulation started")
             if self._thread is None or not self._thread.is_alive():
                 self._spawn_thread_locked()
@@ -347,6 +488,7 @@ class SimulationWorker:
             if self._status != "running":
                 raise SimulationError(f"cannot pause session in state '{self._status}'")
             self._status = "paused"
+            self._next_frame_time = None
             self._append_log("info", "simulation paused")
             self._condition.notify_all()
 
@@ -356,6 +498,8 @@ class SimulationWorker:
         if self._status != "paused":
             raise SimulationError(f"cannot resume session in state '{self._status}'")
         self._status = "running"
+        # Reset the pacing deadline so the next frame follows immediately after resume.
+        self._next_frame_time = _time.monotonic()
         self._append_log("info", "simulation resumed")
         if self._thread is None or not self._thread.is_alive():
             self._spawn_thread_locked()
@@ -374,20 +518,40 @@ class SimulationWorker:
                 raise SimulationError(f"cannot step session in state '{self._status}'")
             if self._runner is None:
                 raise SimulationError("session has no simulation runner")
-            if self._total_steps > 0 and self._step >= self._total_steps:
-                raise SimulationError("simulation has reached the final step")
+            if self._is_finished():
+                raise SimulationError("simulation has reached the final frame")
             self._ensure_started()
+            self._next_frame_time = None
             try:
-                outcome = self._runner.step_once()
-                self._apply_step(outcome)
+                self._advance_display_frame_locked()
+            except SimulationError:
+                raise
             except Exception as exc:
                 self._set_error_locked(str(exc) or type(exc).__name__)
                 raise SimulationError(self._error or "step failed") from None
-            if self._status == "ready":
+            if self._status not in ("finished", "error", "cancelled"):
                 self._status = "paused"
-                self._append_log("info", f"stepped to {self._step}/{self._total_steps} (paused)")
-            elif self._status == "paused":
-                self._append_log("info", f"stepped to {self._step}/{self._total_steps} (paused)")
+                self._append_log(
+                    "info",
+                    f"stepped to frame {len(self._frames)}/{self._total_frames} "
+                    f"(step {self._step}/{self._total_steps}; paused)",
+                )
+            self._condition.notify_all()
+
+    def set_fps(self, fps: Any) -> None:
+        """Update demo playback FPS live and reset the pacing deadline.
+
+        Accepted in every state; terminal sessions keep the stored value so
+        state reflects the latest setting without changing a saved run.
+        """
+        try:
+            parsed = parse_demo_fps(fps)
+        except ValueError as exc:
+            raise SimulationError(str(exc)) from None
+        with self._condition:
+            self._demo_fps = parsed
+            if self._status == "running":
+                self._next_frame_time = self._frame_deadline(parsed)
             self._condition.notify_all()
 
     def reset(self) -> None:
@@ -407,6 +571,7 @@ class SimulationWorker:
             if self._status == "cancelled":
                 return
             self._status = "cancelled"
+            self._next_frame_time = None
             self._append_log("info", "simulation cancelled")
             self._condition.notify_all()
 
@@ -416,6 +581,7 @@ class SimulationWorker:
             self._generation += 1
             if self._status in ("ready", "running", "paused"):
                 self._status = "cancelled"
+            self._next_frame_time = None
             self._condition.notify_all()
             thread = self._thread
             self._thread = None
@@ -437,6 +603,21 @@ class SimulationWorker:
     def total_steps(self) -> int:
         with self._condition:
             return self._total_steps
+
+    @property
+    def total_frames(self) -> int:
+        with self._condition:
+            return self._total_frames
+
+    @property
+    def frame_stride(self) -> int:
+        with self._condition:
+            return self._frame_stride
+
+    @property
+    def demo_fps(self) -> int | float:
+        with self._condition:
+            return self._demo_fps
 
     @property
     def status(self) -> str:
@@ -465,6 +646,9 @@ class SimulationWorker:
                 "samples": list(samples),
                 "frame_index": max(0, len(self._frames) - 1),
                 "frame_count": len(self._frames),
+                "frame_stride": self._frame_stride,
+                "total_frames": self._total_frames,
+                "demo_fps": self._demo_fps,
                 "logs": [dict(entry) for entry in logs],
                 "stage_trace": stage_trace,
                 "summary": self._summary,

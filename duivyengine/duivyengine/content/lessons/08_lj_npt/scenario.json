@@ -2168,7 +2168,8 @@
     "ensemble": "NPT",
     "initial_temperature": 300.0,
     "sample_stride": 10,
-    "frame_stride": 50,
+    "frame_stride": 10,
+    "demo_fps": 10,
     "thermostat": {
       "target_temperature": 300.0,
       "tau": 0.2

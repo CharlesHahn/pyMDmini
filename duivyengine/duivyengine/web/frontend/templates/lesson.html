@@ -8,6 +8,13 @@
 {% set concepts = lesson_data.concepts | default(scenario_data.concepts | default([])) %}
 {% set difficulty = lesson_data.difficulty | default(scenario_data.difficulty | default(0)) %}
 {% set ensemble = run_cfg.ensemble | default('NVE') %}
+{% set stride_raw = run_cfg.frame_stride | default(run_cfg.sample_stride | default(1)) | int %}
+{% set frame_stride = stride_raw if stride_raw > 0 else 1 %}
+{% set steps_raw = run_cfg.steps | default(0) | int %}
+{% set quick_total_frames = 1 + ((steps_raw + frame_stride - 1) // frame_stride) if steps_raw > 0 else 1 %}
+{% set fps_raw = run_cfg.demo_fps | default(10) | int %}
+{% set demo_fps = fps_raw if fps_raw >= 1 else 10 %}
+{% set demo_fps = demo_fps if demo_fps <= 30 else 30 %}
 
 {% block title %}{{ lesson_data.title | default(scenario_data.title | default('课程')) }} · DuIvyEngine{% endblock %}
 
@@ -68,12 +75,9 @@
       <div class="quick-row"><dt>系综</dt><dd><span class="pill pill-ensemble">{{ ensemble }}</span></dd></div>
       <div class="quick-row"><dt>总步数</dt><dd>{{ run_cfg.steps | default('—') }}</dd></div>
       <div class="quick-row"><dt>时间步长 dt</dt><dd>{{ run_cfg.dt | default('—') }} <small>ps</small></dd></div>
-      {% if run_cfg.sample_stride is defined and run_cfg.sample_stride is not none %}
-      <div class="quick-row"><dt>采样间隔</dt><dd>每 {{ run_cfg.sample_stride }} 步</dd></div>
-      {% endif %}
-      {% if run_cfg.frame_stride is defined and run_cfg.frame_stride is not none %}
-      <div class="quick-row"><dt>轨迹帧间隔</dt><dd>每 {{ run_cfg.frame_stride }} 步</dd></div>
-      {% endif %}
+      <div class="quick-row"><dt>每帧步数</dt><dd><span id="quickFrameStride">{{ frame_stride }}</span> 步</dd></div>
+      <div class="quick-row"><dt>总帧数</dt><dd><span id="quickTotalFrames">{{ quick_total_frames }}</span> 帧</dd></div>
+      <div class="quick-row"><dt>演示帧率</dt><dd><span id="quickDemoFps">{{ demo_fps }}</span> fps</dd></div>
       <div class="quick-row"><dt>随机种子</dt><dd class="mono">{{ run_cfg.seed | default('—') }}</dd></div>
       <div class="quick-row"><dt>可调参数</dt><dd>{{ parameters | length }} 个</dd></div>
     </dl>
@@ -135,7 +139,10 @@
 
   <div class="progress-panel">
     <div class="progress-top">
-      <span class="progress-label" id="stepLabel">第 0 / {{ run_cfg.steps | default(0) }} 步</span>
+      <div class="progress-labels">
+        <span class="progress-label" id="frameProgressLabel">帧 1 / {{ quick_total_frames }}</span>
+        <span class="progress-sub" id="stepLabel">引擎第 0 / {{ run_cfg.steps | default(0) }} 步 · 每帧 {{ frame_stride }} 步</span>
+      </div>
       <span class="progress-percent" id="progressPercent">0%</span>
     </div>
     <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
@@ -249,14 +256,26 @@
           <div class="field">
             <label class="field-label" for="optSteps">总步数 <span class="field-sub">steps</span></label>
             <input class="text-input" type="number" id="optSteps" min="1" max="100000" step="1" value="{{ run_cfg.steps | default(1000) }}" inputmode="numeric">
+            <span class="field-hint" id="stepsFrameHint">每帧 {{ frame_stride }} 步 · 共 {{ quick_total_frames }} 帧</span>
           </div>
           <div class="field">
             <label class="field-label" for="optSeed">随机种子 <span class="field-sub">seed</span></label>
             <input class="text-input" type="number" id="optSeed" min="0" max="4294967295" step="1" value="{{ run_cfg.seed | default(42) }}" inputmode="numeric">
           </div>
-          <div class="field">
+          <div class="field run-settings-wide">
             <label class="field-label" for="optDt">时间步长 <span class="field-sub">dt · ps</span></label>
             <input class="text-input" type="number" id="optDt" min="0.000001" max="1" step="0.0001" value="{{ run_cfg.dt | default(0.001) }}" inputmode="decimal">
+          </div>
+          <div class="field run-settings-wide">
+            <label class="field-label" for="optDemoFpsNum">
+              <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              演示帧率 <span class="field-sub">fps</span>
+            </label>
+            <div class="fps-control">
+              <input class="param-slider fps-slider" type="range" id="optDemoFps" min="1" max="30" step="1" value="{{ demo_fps }}" aria-label="演示帧率（每秒帧数）">
+              <input class="text-input fps-number" type="number" id="optDemoFpsNum" min="1" max="30" step="1" value="{{ demo_fps }}" inputmode="numeric" aria-label="演示帧率数值（fps）">
+            </div>
+            <p class="field-hint" id="fpsHint">每秒播放/推进的帧数；每帧 = {{ frame_stride }} 步（3D 与曲线同步更新）。</p>
           </div>
         </div>
       </section>

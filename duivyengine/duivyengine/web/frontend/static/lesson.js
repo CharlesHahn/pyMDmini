@@ -14,10 +14,12 @@ import {
 import { createChartBoard } from "./charts.js";
 import { StructureViewer, countPdbAtoms } from "./viewer.js";
 
-const POLL_RUNNING_MS = 120;
-const POLL_PAUSED_MS = 280;
+const POLL_PAUSED_MS = 120;
 const POLL_ERROR_MS = 900;
 const POLL_HIDDEN_MS = 550;
+const MIN_DEMO_FPS = 1;
+const MAX_DEMO_FPS = 30;
+const FPS_SYNC_DEBOUNCE_MS = 180;
 const MAX_STEPS = 100000;
 const MAX_SEED = 4294967295;
 const MAX_DT = 1.0;
@@ -91,7 +93,16 @@ const state = {
   runCfg: {},
   paramControls: new Map(),
   paramDefaults: new Map(),
-  runDefaults: { steps: 1000, seed: 42, dt: 0.001 },
+  runDefaults: { steps: 1000, seed: 42, dt: 0.001, demoFps: 10, frameStride: 1 },
+  frameStride: 1,
+  totalFrames: 0,
+  demoFps: 10,
+  fpsTouched: false,
+  fpsLastAccepted: 10,
+  fpsSynced: 10,
+  fpsTimer: 0,
+  fpsSyncing: false,
+  fpsNeedsSync: false,
   baseline: null,
   dirty: false,
   sessionId: null,
@@ -144,6 +155,7 @@ function collectEls() {
     controlTip: byId("controlTip"),
     progressFill: byId("progressFill"),
     progressPercent: byId("progressPercent"),
+    frameProgressLabel: byId("frameProgressLabel"),
     stepLabel: byId("stepLabel"),
     progressTrack: byId("progressTrack"),
     errorBanner: byId("errorBanner"),
@@ -161,6 +173,13 @@ function collectEls() {
     optSteps: byId("optSteps"),
     optSeed: byId("optSeed"),
     optDt: byId("optDt"),
+    optDemoFps: byId("optDemoFps"),
+    optDemoFpsNum: byId("optDemoFpsNum"),
+    fpsHint: byId("fpsHint"),
+    stepsFrameHint: byId("stepsFrameHint"),
+    quickFrameStride: byId("quickFrameStride"),
+    quickTotalFrames: byId("quickTotalFrames"),
+    quickDemoFps: byId("quickDemoFps"),
     logDetails: byId("logDetails"),
     logCount: byId("logCount"),
     logList: byId("logList"),
@@ -204,6 +223,179 @@ function computeSliderStep(min, max, step) {
 function paramValueForInput(num) {
   if (Number.isInteger(num)) return String(num);
   return String(Number(num.toPrecision(10)));
+}
+
+/* ---------------- Unified timeline / demo fps helpers ---------------- */
+
+function normalizeDemoFps(value, fallback = 10) {
+  const num = toFiniteNumber(value);
+  if (num === null) return fallback;
+  return clamp(Math.round(num), MIN_DEMO_FPS, MAX_DEMO_FPS);
+}
+
+function computeTotalFrames(steps, stride) {
+  const stepCount = Math.max(0, Math.round(toFiniteNumber(steps) || 0));
+  const frameStride = Math.max(1, Math.round(toFiniteNumber(stride) || 1));
+  if (!(stepCount > 0)) return 1;
+  return 1 + Math.ceil(stepCount / frameStride);
+}
+
+function currentTotalFrames() {
+  if (state.totalFrames > 0) return state.totalFrames;
+  const total = state.totalSteps > 0 ? state.totalSteps : state.runDefaults.steps;
+  return computeTotalFrames(total, state.frameStride);
+}
+
+function previewTotalFrames() {
+  const steps = toFiniteNumber(els.optSteps && els.optSteps.value);
+  if (steps === null || steps < 1) return 1;
+  return computeTotalFrames(Math.round(steps), state.frameStride);
+}
+
+function displayFrameShown(index) {
+  const total = currentTotalFrames();
+  if (!(total > 0)) return 0;
+  let idx = toFiniteNumber(index);
+  if (idx === null || idx < 0) idx = 0;
+  let shown = clamp(Math.round(idx) + 1, 1, total);
+  if (state.status === "finished") shown = total;
+  return shown;
+}
+
+function refreshQuickFrameInfo() {
+  const dirty = state.dirty;
+  const total = state.sessionId && !dirty && state.totalFrames > 0 ? state.totalFrames : previewTotalFrames();
+  if (els.quickFrameStride) els.quickFrameStride.textContent = String(state.frameStride);
+  if (els.quickTotalFrames) els.quickTotalFrames.textContent = String(total);
+  if (els.quickDemoFps) els.quickDemoFps.textContent = String(state.demoFps);
+  if (els.stepsFrameHint) {
+    els.stepsFrameHint.textContent = `每帧 ${state.frameStride} 步 · 共 ${total} 帧`;
+  }
+  if (els.fpsHint) {
+    els.fpsHint.textContent = `每秒播放/推进的帧数；每帧 = ${state.frameStride} 步（3D 与曲线同步更新）。`;
+  }
+}
+
+function chartsFrameSummary() {
+  const total = currentTotalFrames();
+  const shown = displayFrameShown(state.frameIndex);
+  return total > 0 ? `随演示帧更新 · 每帧 1 点 · 帧 ${shown} / ${total}` : "随演示帧更新 · 每帧 1 点";
+}
+
+function updateChartsFrameSummary() {
+  if (!chartBoard || typeof chartBoard.setFrameSummary !== "function") return;
+  chartBoard.setFrameSummary(chartsFrameSummary());
+}
+
+function updateFpsFill() {
+  if (!els.optDemoFps) return;
+  const fps = normalizeDemoFps(els.optDemoFps.value, state.demoFps);
+  const pct = ((fps - MIN_DEMO_FPS) / (MAX_DEMO_FPS - MIN_DEMO_FPS)) * 100;
+  els.optDemoFps.style.setProperty("--fill", `${pct.toFixed(2)}%`);
+}
+
+function applyDemoFpsUi(value, options = {}) {
+  const fps = normalizeDemoFps(value, state.demoFps);
+  const prev = state.demoFps;
+  state.demoFps = fps;
+  if (els.optDemoFps) els.optDemoFps.value = String(fps);
+  if (els.optDemoFpsNum) els.optDemoFpsNum.value = String(fps);
+  updateFpsFill();
+  if (els.quickDemoFps) els.quickDemoFps.textContent = String(fps);
+  if (els.fpsHint) {
+    els.fpsHint.textContent = `每秒播放/推进的帧数；每帧 = ${state.frameStride} 步（3D 与曲线同步更新）。`;
+  }
+  if (options.userInitiated && fps !== prev) {
+    state.fpsTouched = true;
+    if (state.sessionId && ["ready", "running", "paused"].includes(state.status)) {
+      state.fpsNeedsSync = true;
+      scheduleFpsSync();
+      if (["running", "paused"].includes(state.status)) requestPoll(0);
+    } else {
+      // No active session (or terminal): remember for next Start / recreate.
+      state.fpsNeedsSync = false;
+    }
+  }
+  updateSessionNote();
+  refreshControls();
+}
+
+function scheduleFpsSync() {
+  if (state.fpsTimer) {
+    clearTimeout(state.fpsTimer);
+    state.fpsTimer = 0;
+  }
+  if (!state.sessionId || !["ready", "running", "paused"].includes(state.status)) return;
+  state.fpsTimer = setTimeout(() => {
+    state.fpsTimer = 0;
+    syncFpsToServer();
+  }, FPS_SYNC_DEBOUNCE_MS);
+}
+
+async function syncFpsToServer() {
+  if (state.fpsSyncing) {
+    state.fpsNeedsSync = true;
+    return;
+  }
+  if (!state.sessionId || !["ready", "running", "paused"].includes(state.status)) return;
+  const sid = state.sessionId;
+  const fps = state.demoFps;
+  state.fpsSyncing = true;
+  state.fpsNeedsSync = false;
+  try {
+    await apiPostJson(`/api/sessions/${encodeURIComponent(sid)}/control`, { action: "set_fps", fps });
+    if (sid === state.sessionId && state.demoFps === fps) {
+      state.fpsLastAccepted = fps;
+      state.fpsSynced = fps;
+    }
+  } catch (err) {
+    if (!isSessionNotFound(err) && sid === state.sessionId && state.demoFps === fps) {
+      const fallback = normalizeDemoFps(state.fpsLastAccepted, state.runDefaults.demoFps);
+      if (fallback !== state.demoFps) {
+        state.demoFps = fallback;
+        applyDemoFpsUi(fallback, { userInitiated: false });
+        if (["running", "paused"].includes(state.status)) requestPoll(0);
+      }
+      const message = err && err.message ? err.message : String(err);
+      showToast(`设置演示帧率失败：${message}`, { type: "warning", duration: 4200 });
+    }
+  } finally {
+    state.fpsSyncing = false;
+    if (state.fpsNeedsSync && state.sessionId && ["ready", "running", "paused"].includes(state.status)) {
+      scheduleFpsSync();
+    }
+  }
+}
+
+function maybeReassertFpsAfterReset() {
+  if (!state.sessionId) return;
+  if (!["ready", "running", "paused"].includes(state.status)) return;
+  if (!state.fpsTouched && state.demoFps === state.runDefaults.demoFps) return;
+  state.fpsNeedsSync = true;
+  scheduleFpsSync();
+}
+
+function handleFpsRangeInput() {
+  const value = normalizeDemoFps(els.optDemoFps.value, state.demoFps);
+  if (value !== state.demoFps) applyDemoFpsUi(value, { userInitiated: true });
+  else updateFpsFill();
+}
+
+function handleFpsNumberInput() {
+  if (!els.optDemoFpsNum) return;
+  const raw = els.optDemoFpsNum.value.trim();
+  const num = Number(raw);
+  if (!raw || !Number.isFinite(num) || !Number.isInteger(num) || num < MIN_DEMO_FPS || num > MAX_DEMO_FPS) return;
+  if (num !== state.demoFps) applyDemoFpsUi(num, { userInitiated: true });
+}
+
+function finalizeFpsNumber() {
+  if (!els.optDemoFpsNum) return;
+  const parsed = toFiniteNumber(els.optDemoFpsNum.value);
+  const next = normalizeDemoFps(parsed === null ? state.demoFps : parsed, state.demoFps);
+  if (els.optDemoFpsNum.value !== String(next)) els.optDemoFpsNum.value = String(next);
+  if (next !== state.demoFps) applyDemoFpsUi(next, { userInitiated: true });
+  else updateFpsFill();
 }
 
 /* ---------------- Parameter form ---------------- */
@@ -357,22 +549,50 @@ function initRunSettings() {
   const stepsVal = toFiniteNumber(run.steps);
   const seedVal = toFiniteNumber(run.seed);
   const dtVal = toFiniteNumber(run.dt);
+  const strideRaw = run.frame_stride !== undefined && run.frame_stride !== null ? run.frame_stride : run.sample_stride;
+  const strideVal = toFiniteNumber(strideRaw);
+  const frameStride = strideVal !== null && strideVal >= 1 ? Math.round(strideVal) : 1;
+  const demoFps = normalizeDemoFps(run.demo_fps, 10);
+  state.frameStride = frameStride;
+  state.demoFps = demoFps;
+  state.fpsLastAccepted = demoFps;
+  state.fpsSynced = demoFps;
   state.runDefaults = {
     steps: stepsVal !== null ? stepsVal : 1000,
     seed: seedVal !== null ? seedVal : 42,
     dt: dtVal !== null ? dtVal : 0.001,
+    demoFps,
+    frameStride,
   };
+  state.totalFrames = computeTotalFrames(state.runDefaults.steps, frameStride);
   if (els.optSteps) els.optSteps.value = String(state.runDefaults.steps);
   if (els.optSeed) els.optSeed.value = String(state.runDefaults.seed);
   if (els.optDt) els.optDt.value = String(state.runDefaults.dt);
+  if (els.optDemoFps) els.optDemoFps.value = String(demoFps);
+  if (els.optDemoFpsNum) els.optDemoFpsNum.value = String(demoFps);
   for (const input of [els.optSteps, els.optSeed, els.optDt]) {
     if (!input) continue;
-    input.addEventListener("input", handleParamEdited);
-    input.addEventListener("change", handleParamEdited);
+    input.addEventListener("input", handleRunSettingEdited);
+    input.addEventListener("change", handleRunSettingEdited);
   }
+  if (els.optDemoFps) {
+    els.optDemoFps.addEventListener("input", handleFpsRangeInput);
+    els.optDemoFps.addEventListener("change", handleFpsRangeInput);
+  }
+  if (els.optDemoFpsNum) {
+    els.optDemoFpsNum.addEventListener("input", handleFpsNumberInput);
+    els.optDemoFpsNum.addEventListener("change", finalizeFpsNumber);
+    els.optDemoFpsNum.addEventListener("blur", finalizeFpsNumber);
+  }
+  updateFpsFill();
+  refreshQuickFrameInfo();
 }
 
 function handleParamEdited() {
+  updateDirtyState();
+}
+
+function handleRunSettingEdited() {
   updateDirtyState();
 }
 
@@ -444,6 +664,7 @@ function isDirty() {
 
 function updateDirtyState() {
   state.dirty = isDirty();
+  refreshQuickFrameInfo();
   updateSessionNote();
   refreshControls();
 }
@@ -465,11 +686,13 @@ function updateSessionNote() {
           : "参数或运行设置已修改：点击「开始」按新配置重建会话；「重置」按当前配置回到初始状态";
     } else {
       const shortId = state.sessionId.length > 14 ? `${state.sessionId.slice(0, 12)}…` : state.sessionId;
-      els.sessionNote.textContent = `会话 ${shortId} · 第 ${state.step} / ${state.totalSteps} 步`;
+      els.sessionNote.textContent = `会话 ${shortId} · 帧 ${displayFrameShown(state.frameIndex)} / ${currentTotalFrames()} · 第 ${state.step} / ${state.totalSteps} 步`;
     }
   }
   if (els.controlTip) {
     let tip = "";
+    const fps = state.demoFps;
+    const stride = state.frameStride;
     if (!state.sessionId && state.createFailed && !state.creating) {
       tip = "会话创建失败：请检查上方错误提示与参数设置，然后点击「开始」重试。";
     } else if (state.dirty && state.status === "paused") {
@@ -479,9 +702,9 @@ function updateSessionNote() {
     } else {
       const tips = {
         "": "正在创建初始会话…",
-        ready: "会话就绪：点击「开始」运行，或用「单步」逐帧观察白盒阶段。",
-        running: "模拟运行中：可暂停、停止或重置；运行期间请先暂停/停止，再按新参数开始。",
-        paused: "已暂停：可单步推进、继续运行、重置或停止；「继续」会沿用当前会话参数。",
+        ready: `会话就绪：点击「开始」按每秒 ${fps} 帧播放（每帧 ${stride} 步），或用「单步」前进 1 帧。`,
+        running: `正在按每秒 ${fps} 帧播放：可暂停、停止或重置，运行中可随时调整演示帧率；修改参数后请先暂停/停止再按新参数开始。`,
+        paused: `已暂停：可按每秒 ${fps} 帧继续，或用「单步」前进 1 帧（${stride} 步）、重置或停止。`,
         finished: state.runId ? `已完成并归档：${state.runId}` : "已完成：可查看汇总与自检结果。",
         error: "运行出错：查看日志或重置会话后重试。",
         cancelled: "已停止：重置会话即可回到初始状态，或点击「开始」重新运行。",
@@ -504,17 +727,31 @@ function updateStatusUi(status) {
   }
 }
 
-function updateProgress(step, total) {
+function updateProgress(step, total, frameIndexOverride) {
   const totalSteps = total > 0 ? total : 0;
   const current = Math.max(0, toFiniteNumber(step) || 0);
   let pct = totalSteps > 0 ? clamp((current / totalSteps) * 100, 0, 100) : 0;
   if (state.status === "finished") pct = 100;
   if (els.progressFill) els.progressFill.style.width = `${pct.toFixed(1)}%`;
   if (els.progressPercent) els.progressPercent.textContent = `${Math.round(pct)}%`;
-  if (els.stepLabel) {
-    els.stepLabel.textContent = `第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步`;
+  const totalFrames = currentTotalFrames();
+  const frameIdx = typeof frameIndexOverride !== "undefined" ? frameIndexOverride : state.frameIndex;
+  let frameShown = displayFrameShown(frameIdx);
+  if (state.status === "finished" && totalFrames > 0) frameShown = totalFrames;
+  if (els.frameProgressLabel) {
+    els.frameProgressLabel.textContent = totalFrames > 0 ? `帧 ${frameShown} / ${totalFrames}` : "帧 — / —";
   }
-  if (els.progressTrack) els.progressTrack.setAttribute("aria-valuenow", String(Math.round(pct)));
+  if (els.stepLabel) {
+    els.stepLabel.textContent = `引擎第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步 · 每帧 ${state.frameStride} 步`;
+  }
+  if (els.progressTrack) {
+    els.progressTrack.setAttribute("aria-valuenow", String(Math.round(pct)));
+    els.progressTrack.setAttribute(
+      "aria-valuetext",
+      totalFrames > 0 ? `帧 ${frameShown} / ${totalFrames}，引擎第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步` : ""
+    );
+  }
+  updateChartsFrameSummary();
 }
 
 function formatStepNumber(value) {
@@ -563,8 +800,8 @@ function refreshControls() {
     els.btnStep.title = dirty
       ? "参数已修改：请先开始或重置以应用新参数"
       : ready || paused
-        ? "推进一个积分步并保持暂停"
-        : "仅在就绪或暂停时可单步";
+        ? `单步：前进 1 帧（${state.frameStride} 步），同步刷新 3D 与曲线`
+        : `单步：仅在就绪或暂停时可前进 1 帧（${state.frameStride} 步）`;
   }
   if (els.btnReset) {
     els.btnReset.disabled = busy || !hasSession;
@@ -667,7 +904,9 @@ function ensureChartBoard(samples) {
       formatValue: (value) => formatNumber(value),
       emptyText: "等待采样数据…",
       noDataText: "此场景未定义可观测量。",
+      frameSuffix: chartsFrameSummary(),
     });
+    updateChartsFrameSummary();
   } catch (err) {
     console.error("[lesson] chart init failed", err);
     area.innerHTML = '<div class="charts-empty">图表初始化失败。</div>';
@@ -711,10 +950,13 @@ function showViewerLoading(loading) {
   if (els.viewerLoading) els.viewerLoading.hidden = !loading;
 }
 
-function updateFrameLabel(index, count) {
-  const total = Math.max(0, count || 0);
-  if (els.frameInfo) {
-    els.frameInfo.textContent = index >= 0 && total > 0 ? `帧 ${index + 1} / ${total}` : "帧 — / —";
+function updateFrameLabel(index) {
+  if (!els.frameInfo) return;
+  const total = currentTotalFrames();
+  if (state.sessionId && total > 0) {
+    els.frameInfo.textContent = `帧 ${displayFrameShown(index)} / ${total}`;
+  } else {
+    els.frameInfo.textContent = "帧 — / —";
   }
 }
 
@@ -805,14 +1047,15 @@ function initViewer() {
   }
 }
 
-function requestFrame(index, frameCount) {
+function requestFrame(index, availableCount) {
   if (!state.sessionId || state.viewerError || !viewer) return;
   const safeIndex = Math.max(0, Math.trunc(index));
-  const total = Math.max(0, Math.trunc(frameCount || state.frameCount || 0));
   const key = `${state.sessionId}:${safeIndex}`;
-  state.frameCount = Math.max(total, safeIndex + 1);
+  const available = Math.max(0, Math.trunc(availableCount || state.frameCount || 0));
+  state.frameCount = Math.max(available, safeIndex + 1);
   state.frameIndex = safeIndex;
-  updateFrameLabel(safeIndex, state.frameCount);
+  updateFrameLabel(safeIndex);
+  updateChartsFrameSummary();
   if (state.frameKey === key) return;
   state.frameKey = key;
   const seq = ++state.frameReqSeq;
@@ -824,15 +1067,17 @@ function requestFrame(index, frameCount) {
   apiFetchText(url)
     .then(async (pdb) => {
       if (state.destroyed || seq !== state.frameReqSeq || sid !== state.sessionId) return;
-      await viewer.loadPdb(pdb);
+      await viewer.loadPdb(pdb, { frameIndex: safeIndex });
       if (state.destroyed || seq !== state.frameReqSeq || sid !== state.sessionId) return;
       hideViewerEmpty();
-      updateFrameLabel(safeIndex, state.frameCount);
+      updateFrameLabel(safeIndex);
+      const totalFrames = currentTotalFrames();
+      const shown = displayFrameShown(safeIndex);
       const atoms = countPdbAtoms(pdb);
       if (els.viewerBadge) {
         els.viewerBadge.textContent = atoms > 0
-          ? `${atoms} 原子 · 帧 ${safeIndex + 1}/${state.frameCount}`
-          : `帧 ${safeIndex + 1}/${state.frameCount}`;
+          ? `${atoms} 原子 · 帧 ${shown} / ${totalFrames}`
+          : `帧 ${shown} / ${totalFrames}`;
       }
     })
     .catch((err) => {
@@ -1287,10 +1532,15 @@ function handleTerminal(status) {
 
 /* ---------------- Polling ---------------- */
 
+function pollRunningDelay() {
+  const fps = clamp(normalizeDemoFps(state.demoFps, 10), MIN_DEMO_FPS, MAX_DEMO_FPS);
+  return clamp(Math.round(1000 / (fps * 1.8)), 35, 140);
+}
+
 function computeNextDelay() {
   if (state.destroyed) return null;
   if (state.status === "running") {
-    return document.hidden ? POLL_HIDDEN_MS : POLL_RUNNING_MS;
+    return document.hidden ? POLL_HIDDEN_MS : pollRunningDelay();
   }
   if (state.status === "paused") {
     return document.hidden ? 700 : POLL_PAUSED_MS;
@@ -1390,8 +1640,10 @@ function syncAfterServerEpochChange(incomingEpoch) {
   updateProgress(0, state.totalSteps);
   updateSessionNote();
   refreshControls();
+  refreshQuickFrameInfo();
   showToast("会话已在服务端重置，正在同步最新状态…", { type: "info", duration: 2800 });
   requestPoll(0);
+  maybeReassertFpsAfterReset();
 }
 
 function recoverLostSession(action = "") {
@@ -1466,6 +1718,33 @@ function applyState(payload) {
   if (totalSteps !== null) state.totalSteps = Math.max(0, Math.round(totalSteps));
   const frameCount = toFiniteNumber(payload.frame_count);
   if (frameCount !== null) state.frameCount = Math.max(0, Math.round(frameCount));
+  const payloadStride = toFiniteNumber(payload.frame_stride);
+  if (payloadStride !== null && payloadStride >= 1) state.frameStride = Math.round(payloadStride);
+  const payloadTotalFrames = toFiniteNumber(payload.total_frames);
+  if (payloadTotalFrames !== null && payloadTotalFrames >= 1) {
+    state.totalFrames = Math.round(payloadTotalFrames);
+  } else if (state.totalSteps > 0) {
+    state.totalFrames = computeTotalFrames(state.totalSteps, state.frameStride);
+  }
+  let adoptedFps = null;
+  const payloadFps = toFiniteNumber(payload.demo_fps);
+  if (
+    payloadFps !== null &&
+    payloadFps >= MIN_DEMO_FPS &&
+    payloadFps <= MAX_DEMO_FPS &&
+    !state.fpsTouched &&
+    !state.fpsSyncing &&
+    !state.fpsTimer &&
+    !state.fpsNeedsSync
+  ) {
+    const roundedFps = Math.round(payloadFps);
+    if (roundedFps !== state.demoFps || roundedFps !== state.fpsLastAccepted) {
+      state.demoFps = roundedFps;
+      state.fpsLastAccepted = roundedFps;
+      state.fpsSynced = roundedFps;
+      adoptedFps = roundedFps;
+    }
+  }
 
   if (payload.error) state.error = String(payload.error);
 
@@ -1510,8 +1789,14 @@ function applyState(payload) {
   if (payload.summary && typeof payload.summary === "object") state.summary = payload.summary;
   if (payload.run_id) state.runId = String(payload.run_id);
 
+  if (adoptedFps !== null) applyDemoFpsUi(adoptedFps, { userInitiated: false });
+
+  const fiRaw = toFiniteNumber(payload.frame_index);
+  const fi = fiRaw !== null && fiRaw >= 0 ? Math.round(fiRaw) : null;
+
   updateStatusUi(state.status);
-  updateProgress(state.step, state.totalSteps);
+  updateProgress(state.step, state.totalSteps, fi !== null ? fi : state.frameIndex);
+  refreshQuickFrameInfo();
   updateSessionNote();
   refreshControls();
 
@@ -1521,15 +1806,14 @@ function applyState(payload) {
     if (els.resultPanel) els.resultPanel.hidden = true;
   }
 
-  if (frameCount !== null && frameCount > 0) {
-    const fi = toFiniteNumber(payload.frame_index);
-    if (fi !== null && fi >= 0) {
-      const idx = Math.round(fi);
-      if (idx !== state.frameIndex || state.frameKey === "") {
-        requestFrame(idx, frameCount);
-      }
+  if (frameCount !== null && frameCount > 0 && fi !== null) {
+    if (fi !== state.frameIndex || state.frameKey === "") {
+      requestFrame(fi, frameCount);
     }
   }
+  updateFrameLabel(fi !== null ? fi : state.frameIndex);
+  updateChartsFrameSummary();
+  updateSessionNote();
 
   if (["finished", "error", "cancelled"].includes(state.status)) {
     handleTerminal(state.status);
@@ -1550,7 +1834,8 @@ function resetClientView() {
   hideResultPanel();
   hideErrorBanner();
   setStatsEmpty();
-  updateFrameLabel(-1, 0);
+  updateFrameLabel(-1);
+  updateChartsFrameSummary();
   if (els.viewerBadge) els.viewerBadge.textContent = "等待初始帧";
 }
 
@@ -1600,6 +1885,11 @@ async function createSession() {
   }
   const parameters = collectParameters();
   const oldSessionId = state.sessionId;
+  const sentFps = state.demoFps;
+  if (state.fpsTimer) {
+    clearTimeout(state.fpsTimer);
+    state.fpsTimer = 0;
+  }
   state.creating = true;
   state.createFailed = false;
   updateSessionNote();
@@ -1611,6 +1901,7 @@ async function createSession() {
       steps: settings.steps,
       seed: settings.seed,
       dt: settings.dt,
+      demo_fps: sentFps,
     });
     if (!res || !res.session_id) throw new Error("服务器未返回 session_id");
     state.sessionId = String(res.session_id);
@@ -1618,6 +1909,23 @@ async function createSession() {
     if (oldSessionId && oldSessionId !== state.sessionId) releaseSession(oldSessionId);
     const total = toFiniteNumber(res.total_steps);
     state.totalSteps = total !== null ? Math.round(total) : settings.steps;
+    const resStride = toFiniteNumber(res.frame_stride);
+    if (resStride !== null && resStride >= 1) state.frameStride = Math.round(resStride);
+    const resTotalFrames = toFiniteNumber(res.total_frames);
+    state.totalFrames = resTotalFrames !== null && resTotalFrames >= 1
+      ? Math.round(resTotalFrames)
+      : computeTotalFrames(state.totalSteps, state.frameStride);
+    const resFpsRaw = toFiniteNumber(res.demo_fps);
+    const resFps = resFpsRaw !== null && resFpsRaw >= MIN_DEMO_FPS && resFpsRaw <= MAX_DEMO_FPS ? Math.round(resFpsRaw) : null;
+    if (state.demoFps === sentFps) {
+      state.fpsTouched = false;
+      state.demoFps = resFps !== null ? resFps : sentFps;
+      state.fpsLastAccepted = state.demoFps;
+      state.fpsSynced = state.demoFps;
+    } else {
+      state.fpsLastAccepted = resFps !== null ? resFps : sentFps;
+      state.fpsSynced = state.fpsLastAccepted;
+    }
     state.baseline = {
       parameters: { ...parameters },
       steps: settings.steps,
@@ -1630,6 +1938,12 @@ async function createSession() {
     updateProgress(0, state.totalSteps);
     resetClientView();
     renderStagePlaceholders();
+    refreshQuickFrameInfo();
+    applyDemoFpsUi(state.demoFps, { userInitiated: false });
+    if (state.demoFps !== state.fpsLastAccepted) {
+      state.fpsNeedsSync = true;
+      scheduleFpsSync();
+    }
     updateSessionNote();
     refreshControls();
     requestPoll(0);
@@ -1750,6 +2064,8 @@ async function handleReset() {
       updateStatusUi("ready");
       updateProgress(0, state.totalSteps);
       updateSessionNote();
+      refreshQuickFrameInfo();
+      maybeReassertFpsAfterReset();
       showToast("会话已重置到初始状态。", { type: "info", duration: 2600 });
     },
   });
@@ -1786,6 +2102,10 @@ function bindEvents() {
       clearTimeout(state.pollTimer);
       state.pollTimer = 0;
     }
+    if (state.fpsTimer) {
+      clearTimeout(state.fpsTimer);
+      state.fpsTimer = 0;
+    }
     if (chartBoard) {
       chartBoard.destroy();
       chartBoard = null;
@@ -1818,6 +2138,16 @@ function initFromPageData() {
   state.scenarioId = String(scenario.id || lesson.scenario_id || lesson.id || "");
   state.observables = Array.isArray(scenario.observables) ? scenario.observables : [];
   state.runCfg = scenario.run && typeof scenario.run === "object" ? scenario.run : {};
+  const run = state.runCfg;
+  const strideRaw = run.frame_stride !== undefined && run.frame_stride !== null ? run.frame_stride : run.sample_stride;
+  const strideVal = toFiniteNumber(strideRaw);
+  if (strideVal !== null && strideVal >= 1) state.frameStride = Math.round(strideVal);
+  const demoFps = normalizeDemoFps(run.demo_fps, 10);
+  state.demoFps = demoFps;
+  state.fpsLastAccepted = demoFps;
+  state.fpsSynced = demoFps;
+  const stepsVal = toFiniteNumber(run.steps);
+  state.totalFrames = computeTotalFrames(stepsVal !== null ? stepsVal : 1000, state.frameStride);
 }
 
 async function boot() {

@@ -143,6 +143,7 @@ function extractPayload(data) {
   let nFrames = rawFrames !== null ? Math.round(rawFrames) : runFrames !== null ? Math.round(runFrames) : 0;
   let framesClamped = false;
   if (!Number.isFinite(nFrames) || nFrames < 0) nFrames = 0;
+  if (nFrames === 0 && samples.length > 0) nFrames = Math.min(samples.length, MAX_FRAMES);
   if (nFrames > MAX_FRAMES) {
     nFrames = MAX_FRAMES;
     framesClamped = true;
@@ -419,6 +420,11 @@ function updateFrameUi(index) {
 function cursorForFrame(index) {
   if (!state.samples.length) return null;
   if (state.nFrames <= 1) return xValueOfSample(state.samples[0]);
+  if (state.samples.length === state.nFrames) {
+    const safeIndex = clamp(Math.trunc(index), 0, state.samples.length - 1);
+    const exact = xValueOfSample(state.samples[safeIndex]);
+    if (Number.isFinite(exact)) return exact;
+  }
   const firstX = xValueOfSample(state.samples[0]);
   const lastX = xValueOfSample(state.samples[state.samples.length - 1]);
   if (!(Number.isFinite(firstX) && Number.isFinite(lastX))) return null;
@@ -464,7 +470,7 @@ function loadFrame(index) {
   return fetchFrameText(safeIndex)
     .then(async (pdb) => {
       if (seq !== state.frameSeq || sid !== state.runId) return false;
-      await viewer.loadPdb(pdb);
+      await viewer.loadPdb(pdb, { frameIndex: safeIndex });
       if (seq !== state.frameSeq || sid !== state.runId) return false;
       state.viewerFrame = safeIndex;
       hideViewerEmpty();
@@ -472,8 +478,8 @@ function loadFrame(index) {
       if (els.viewerBadge) {
         els.viewerBadge.textContent =
           atoms > 0
-            ? `${atoms} 原子 · 帧 ${safeIndex + 1}/${state.nFrames}`
-            : `帧 ${safeIndex + 1}/${state.nFrames}`;
+            ? `${atoms} 原子 · 帧 ${safeIndex + 1} / ${state.nFrames}`
+            : `帧 ${safeIndex + 1} / ${state.nFrames}`;
       }
       return true;
     })
@@ -620,6 +626,7 @@ async function renderAll(data) {
       formatValue: (value) => formatNumber(value),
       emptyText: "该运行没有观测采样数据。",
       noDataText: "该运行没有可用的观测数据。",
+      frameSuffix: state.nFrames > 0 ? `共 ${state.nFrames} 帧` : "",
     });
     if (state.samples.length) state.chartBoard.appendSamples(state.samples);
   }

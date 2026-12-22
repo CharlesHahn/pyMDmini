@@ -563,12 +563,18 @@
         "sample_stride": {
           "type": "integer",
           "minimum": 1,
-          "description": "每多少步采样一次观测量。"
+          "description": "每多少步采样一次观测量。内置内容令 sample_stride = frame_stride，每个采样点同步对应一帧 PDB。"
         },
         "frame_stride": {
           "type": "integer",
           "minimum": 1,
-          "description": "每多少步输出一帧 PDB 轨迹。"
+          "description": "每多少步输出一帧 PDB 轨迹。内置内容统一令 frame_stride = sample_stride 以保持时间轴一致；引擎支持两者不同，Web 运行时强制 sample_stride = frame_stride。"
+        },
+        "demo_fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Web 演示默认帧率（帧/秒）。"
         },
         "thermostat": {
           "oneOf": [
@@ -592,7 +598,8 @@
           ],
           "description": "恒压器配置；NPT 必须为非空对象，NVE/NVT 省略或为 null。引擎对每步 μ 限幅，并把盒长钳制在安全下限 safe_min_box 之上（取各下限最大值且不超过初始盒长）：存在 nonbonded cutoff/rlist 时下限为 2 × (max(cutoff, effective_rlist, rlist) + 0.01) + 10⁻⁶ nm；存在周期性盒子的成键拓扑时另有下限 2 × (max 拓扑最小镜像跨度, max bond r0) + 0.2 nm，防止键/角/二面角的最小镜像向量卷绕。具体数值随场景参数与拓扑变化；进入事件字段包括 min_box、floor_applied、already_at_floor、note 以及能量/维里/压力 after 字段：盒长已在安全下限时给出 mu=1.0、floor_applied=False、already_at_floor=True 的跳过说明，只有真正被钳制时才标 floor_applied=True。"
         }
-      }
+      },
+      "description": "运行设置。内置内容统一令 frame_stride = sample_stride：每帧 = sample_stride 步，同步输出观测量采样与 PDB 帧（帧数 = 采样数）；引擎本身支持两者不同，Web 运行时强制 sample_stride = frame_stride 以保持步骤↔3D 帧↔图表采样时间轴一致。demo_fps 为 Web 演示默认帧率（帧/秒，可选字段，内置内容均显式给出）。"
     },
     "parameter": {
       "type": "object",
@@ -815,7 +822,7 @@
       "description": "自检项：归一化能量漂移（energy_drift_percent）、固定区间 observable_mean（min/max）或自适应 observable_mean（reference_path+tolerance），均不可混用。"
     }
   },
-  "$comment": "运行时由 Engine Scenario/registry 额外校验跨字段约束：拓扑索引在原子范围内且互异；theta0∈[0,π]、chi0∈[−π,π]（弧度）；有盒子时 cutoff 与 rlist 均须满足 ≤ box/2−0.01；use_neighbor_list=true 时 cutoff 为正且 rlist 严格大于 cutoff（运行时也可按 cutoff+0.05 推导，但本契约要求显式给出）；ensemble 与 thermostat/barostat 一致（NVE 不允许非空 thermostat/barostat，NVT 须有 thermostat 且 barostat 为空，NPT 须两者齐全）；温控要求初始温度 >0 且 dt/tau < 1；参数 value 必须等于配置 path 当前值；observable_mean 检查不得混用 min/max 与 reference_path/tolerance，reference_path 必须解析为非零有限数值、tail_fraction ∈ (0,1]、tolerance ≥ 0；observable.group 限定为 energy/thermo/structure；lesson 的 sections 3–5、questions 2–4、concepts/tags 非空且不重复、subtitle 非空等规则由 registry.validate_content 与引擎校验共同保证。引擎不依赖 jsonschema 库；其余纯 JSON Schema 约束（required 字段、pattern、minLength、scenario concepts/tags 唯一性等）由 tests/test_content.py 用 Draft 2020-12 校验器检查。",
+  "$comment": "运行时由 Engine Scenario/registry 额外校验跨字段约束：拓扑索引在原子范围内且互异；theta0∈[0,π]、chi0∈[−π,π]（弧度）；有盒子时 cutoff 与 rlist 均须满足 ≤ box/2−0.01；use_neighbor_list=true 时 cutoff 为正且 rlist 严格大于 cutoff（运行时也可按 cutoff+0.05 推导，但本契约要求显式给出）；ensemble 与 thermostat/barostat 一致（NVE 不允许非空 thermostat/barostat，NVT 须有 thermostat 且 barostat 为空，NPT 须两者齐全）；温控要求初始温度 >0 且 dt/tau < 1；参数 value 必须等于配置 path 当前值；observable_mean 检查不得混用 min/max 与 reference_path/tolerance，reference_path 必须解析为非零有限数值、tail_fraction ∈ (0,1]、tolerance ≥ 0；observable.group 限定为 energy/thermo/structure；lesson 的 sections 3–5、questions 2–4、concepts/tags 非空且不重复、subtitle 非空等规则由 registry.validate_content 与引擎校验共同保证。引擎不依赖 jsonschema 库；其余纯 JSON Schema 约束（required 字段、pattern、minLength、scenario concepts/tags 唯一性等）由 tests/test_content.py 用 Draft 2020-12 校验器检查。 内置内容的 run.frame_stride 统一等于 run.sample_stride（引擎允许不同，Web 强制对齐），并显式提供 run.demo_fps（整数 1–60，Web 演示默认帧率）。",
   "allOf": [
     {
       "if": {

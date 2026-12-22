@@ -4375,3 +4375,162 @@ def test_round2_validate_content_lesson_schema_and_observable_groups(tmp_path):
     assert public["nonbonded"]["lj"] is True
     assert public["nonbonded"]["cutoff"] == pytest.approx(1.0625)
     assert public["nonbonded"]["use_neighbor_list"] is True
+
+
+# ---------------------------------------------------------------------------
+# Unified timeline / stride alignment / demo FPS regression tests
+# ---------------------------------------------------------------------------
+
+
+def _timeline_scenario(
+    *,
+    steps: int = 12,
+    sample_stride: int = 10,
+    frame_stride: int = 4,
+) -> Scenario:
+    return Scenario.from_dict(
+        _scenario_data(
+            scenario_id="timeline",
+            atoms=[
+                _atom("C", 12.0, 0.0, (0.0, 0.0, 0.0)),
+                _atom("O", 16.0, 0.0, (0.15, 0.0, 0.0), (0.0, 0.0, 0.15)),
+            ],
+            bonds=[{"i": 0, "j": 1, "k": 300000.0, "r0": 0.12}],
+            run=_run(
+                dt=0.0002,
+                steps=steps,
+                sample_stride=sample_stride,
+                frame_stride=frame_stride,
+            ),
+        )
+    )
+
+
+def test_sample_stride_override_aligns_samples_frames_and_preserves_science():
+    scenario = _timeline_scenario(steps=12, sample_stride=10, frame_stride=4)
+
+    # Omitted override keeps existing scenario config behavior.
+    default_runner = ScenarioRunner(scenario)
+    assert default_runner.sample_stride == 10
+    assert default_runner.frame_stride == 4
+    assert default_runner.simulation.sample_stride == 10
+    default_summary = default_runner.run()
+    assert [sample["step"] for sample in default_runner.samples] == [0, 10, 12]
+    assert len(default_runner.frames) == 4
+
+    # Override aligns samples with frames at every step and on the full run.
+    runner = ScenarioRunner(scenario, sample_stride=4)
+    assert runner.sample_stride == runner.frame_stride == 4
+    assert runner.simulation.sample_stride == 4
+    assert runner.simulation.config["run"]["sample_stride"] == 4
+    per_step_samples: list[int] = []
+    while not runner.finished:
+        outcome = runner.step_once()
+        assert outcome.sampled == outcome.framed
+        assert len(runner.samples) == len(runner.frames)
+        if outcome.sampled:
+            per_step_samples.append(runner.step)
+    assert per_step_samples == [4, 8, 12]
+    assert [sample["step"] for sample in runner.samples] == [0, 4, 8, 12]
+    assert [
+        int(frame.splitlines()[0].split()[-1]) for frame in runner.frames
+    ] == [0, 4, 8, 12]
+    assert len(runner.samples) == len(runner.frames) == runner.total_frames == 4
+
+    # Sample scientific values match a directly stepped Simulation at each step.
+    reference_sim = Simulation(scenario, steps=12)
+    for sample in runner.samples:
+        target_step = int(sample["step"])
+        while reference_sim.system.step < target_step:
+            reference_sim.step()
+        assert reference_sim.sample() == sample
+    summary = runner.summary()
+    assert summary["energy_initial"] == pytest.approx(default_summary["energy_initial"])
+    assert summary["energy_final"] == pytest.approx(default_summary["energy_final"])
+    assert summary["energy_drift_percent"] == pytest.approx(
+        default_summary["energy_drift_percent"]
+    )
+
+    # Nondivisible final step always appends the final sample/frame exactly once.
+    nondiv = ScenarioRunner(
+        _timeline_scenario(steps=10, sample_stride=10, frame_stride=4),
+        sample_stride=4,
+    )
+    nondiv.run()
+    assert [sample["step"] for sample in nondiv.samples] == [0, 4, 8, 10]
+    assert [
+        int(frame.splitlines()[0].split()[-1]) for frame in nondiv.frames
+    ] == [0, 4, 8, 10]
+    assert len(nondiv.samples) == len(nondiv.frames) == nondiv.total_frames == 4
+
+    # Direct Simulation accepts and exposes the override too.
+    direct = Simulation(scenario, steps=10, sample_stride=4)
+    assert direct.sample_stride == 4
+    assert direct.config["run"]["sample_stride"] == 4
+    assert direct.total_steps == 10
+
+    # Invalid overrides are rejected by both constructors.
+    for bad_stride in (0, -1, 1.5, 2.0, "3", True):
+        with pytest.raises(ValueError):
+            Simulation(scenario, sample_stride=bad_stride)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            ScenarioRunner(scenario, sample_stride=bad_stride)  # type: ignore[arg-type]
+
+
+def test_total_frames_matches_actual_frames_for_all_schedules():
+    cases = [
+        (12, 4, [0, 4, 8, 12]),
+        (10, 4, [0, 4, 8, 10]),
+        (10, 3, [0, 3, 6, 9, 10]),
+        (5, 10, [0, 5]),
+        (8, 1, [0, 1, 2, 3, 4, 5, 6, 7, 8]),
+    ]
+    for steps, frame_stride, expected_frame_steps in cases:
+        scenario = _timeline_scenario(
+            steps=steps, sample_stride=1, frame_stride=frame_stride
+        )
+        runner = ScenarioRunner(scenario)
+        expected_total = 1 + math.ceil(steps / frame_stride)
+        assert runner.total_frames == expected_total
+        runner.run()
+        assert len(runner.frames) == expected_total == runner.total_frames
+        assert [
+            int(frame.splitlines()[0].split()[-1]) for frame in runner.frames
+        ] == expected_frame_steps
+
+    # S == 0 formula branch: only the initial frame at step 0 exists.
+    runner_zero = ScenarioRunner(
+        _timeline_scenario(steps=5, sample_stride=1, frame_stride=2)
+    )
+    assert runner_zero.total_frames == 4
+    assert len(runner_zero.frames) == 1
+    runner_zero.total_steps = 0
+    assert runner_zero.total_frames == 1
+    assert len(runner_zero.frames) == 1
+
+
+def test_demo_fps_validation_and_public_metadata():
+    base = _timeline_scenario(steps=5, sample_stride=2, frame_stride=2)
+    assert "demo_fps" not in base.run
+    assert "demo_fps" not in base.to_public_dict()["run"]
+    assert "demo_fps" not in base.to_dict()["run"]
+
+    for fps, expected in ((1, 1), (24, 24), (30, 30), (60, 60), (24.0, 24)):
+        data = _scenario_data(
+            scenario_id=f"fps_{expected}",
+            run=_run(steps=5, demo_fps=fps),
+        )
+        scenario = Scenario.from_dict(data)
+        assert scenario.run["demo_fps"] == expected
+        assert isinstance(scenario.run["demo_fps"], int)
+        public = scenario.to_public_dict()
+        assert public["run"]["demo_fps"] == expected
+        assert scenario.to_dict()["run"]["demo_fps"] == expected
+        json.dumps(public, ensure_ascii=False)
+        assert Simulation(scenario).config["run"]["demo_fps"] == expected
+
+    for bad_fps in (0, -1, 61, 1.5, True, "30", None, float("nan"), float("inf")):
+        data = _scenario_data(scenario_id="bad_fps", run=_run(steps=5))
+        data["run"]["demo_fps"] = bad_fps
+        with pytest.raises(ScenarioError, match="demo_fps"):
+            Scenario.from_dict(data)

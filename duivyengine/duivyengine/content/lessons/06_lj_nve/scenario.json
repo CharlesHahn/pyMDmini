@@ -2169,7 +2169,8 @@
     "ensemble": "NVE",
     "initial_temperature": 300.0,
     "sample_stride": 10,
-    "frame_stride": 50
+    "frame_stride": 10,
+    "demo_fps": 10
   },
   "parameters": [
     {
