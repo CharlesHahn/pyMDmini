@@ -17,6 +17,13 @@
       } catch (e) {
         document.documentElement.setAttribute("data-theme", "light");
       }
+      try {
+        if (localStorage.getItem("die-sidebar-collapsed") === "1") {
+          document.documentElement.classList.add("sidebar-collapsed");
+        }
+      } catch (e) {
+        /* ignore storage failures */
+      }
     })();
   </script>
   <link rel="stylesheet" href="/static/app.css?v=2">
@@ -188,6 +195,9 @@
         </div>
       </div>
     </aside>
+    <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="收起课程导航" title="收起课程导航">
+      <svg class="icon sidebar-toggle-icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </button>
     <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 
     <main class="content" id="content">

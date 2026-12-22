@@ -1040,6 +1040,50 @@ function closeSidebar() {
   if (backdrop) backdrop.hidden = true;
 }
 
+function initSidebarCollapse() {
+  const toggle = document.getElementById("sidebarToggle");
+  const sidebar = document.getElementById("sidebar");
+  if (!toggle || !sidebar) return;
+  const root = document.documentElement;
+  const desktopQuery = typeof window.matchMedia === "function"
+    ? window.matchMedia("(min-width: 961px)")
+    : null;
+
+  const sync = () => {
+    const collapsed = root.classList.contains("sidebar-collapsed");
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", collapsed ? "展开课程导航" : "收起课程导航");
+    toggle.title = collapsed ? "展开课程导航" : "收起课程导航";
+    const hideSidebar = collapsed && (!desktopQuery || desktopQuery.matches);
+    sidebar.inert = hideSidebar;
+    if (hideSidebar) {
+      sidebar.setAttribute("aria-hidden", "true");
+    } else {
+      sidebar.removeAttribute("aria-hidden");
+    }
+  };
+
+  toggle.addEventListener("click", () => {
+    const next = !root.classList.contains("sidebar-collapsed");
+    root.classList.toggle("sidebar-collapsed", next);
+    try {
+      localStorage.setItem("die-sidebar-collapsed", next ? "1" : "0");
+    } catch (err) {
+      /* ignore storage failures */
+    }
+    sync();
+  });
+
+  if (desktopQuery) {
+    if (typeof desktopQuery.addEventListener === "function") {
+      desktopQuery.addEventListener("change", sync);
+    } else if (typeof desktopQuery.addListener === "function") {
+      desktopQuery.addListener(sync);
+    }
+  }
+  sync();
+}
+
 function initSidebar() {
   const btn = document.getElementById("menuToggle");
   const sidebar = document.getElementById("sidebar");
@@ -1084,6 +1128,7 @@ function initSidebar() {
 
 function boot() {
   initThemeToggle();
+  initSidebarCollapse();
   initSidebar();
   initModalHelpers();
   document.documentElement.classList.add("js-ready");

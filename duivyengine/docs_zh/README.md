@@ -55,6 +55,7 @@ die web                          # 启动 Web 实验台（默认 127.0.0.1:8888�
 
 - 页面：课程总览 `/`、课程实验台 `/lesson/<id>`、结果回放 `/results/<run_id>`、错误页。
 - 视觉：DuIvy 品牌（常春藤绿/暖象牙/墨蓝），浅/深主题切换并持久化，响应式布局，细腻卡片/过渡/微交互。
+- 侧边栏：桌面端左侧课程导航右侧边界有圆形收起按钮，点击向左收拢导航，主内容区扩展为全宽；收起后按钮停靠左缘（右箭头）可重新展开；偏好持久化到 `localStorage`，切换页面/刷新保持；收起时导航不可聚焦（`inert` + `aria-hidden`），移动端继续使用顶部菜单抽屉。
 - 3D：Mol* 单实例加载 PDB，显示原子/键与周期盒子（有 `CRYSTAL1`/box 时），帧更新保持相机，支持重置视角；无 WebGL 或加载失败有友好提示与重试。**原生控件已恢复**（DII 风格）：`Viewer.create` 使用 `layoutShowControls: false`（初始收起）、`layoutShowLeftPanel/Sequence: true`、`collapseLeftPanel: true`、`collapseRightPanel: false`；初始仅显示 3D 画布与视口按钮列（controls/settings/reset/screenshot/expand/fullscreen），点击 **Toggle Controls Panel** 即展开右侧 Controls/Structure Tools 面板、左侧条与顶部 Sequence；原生 Settings/Controls Info 浮层可随时打开；原生 animation/trajectory 开关禁用，因为帧由统一时间轴以单帧 PDB 更新。Mol* 舞台使用白色背景（`#ffffff`，深浅主题一致）。模型标签使用实际时间轴帧号 `frame-k`。
 - **WebGL/核心显卡**：Mol* 使用原生 `Viewer.create` 初始化，且课页先初始化 Mol* 再创建 Canvas2D 图表（结果页也先等待原生 Mol* 初始化完成再创建图表）；页面已移除 `backdrop-filter`、大模糊滤镜和循环漂移动画等重度 GPU 合成效果，避免旧核显驱动被拖垮导致 WebGL 上下文创建失败。若仍失败，会显示简明中文错误并保留「重试 3D 视图」。保留 `http://<地址>/static/webgl-check.html`（纯原生、无 app.css）和 `/static/webgl-check-styled.html`（带页面样式）诊断页；并查看 `edge://gpu` 的 Graphics Feature Status。
 - 图表：自研 Canvas2D 多序列图，按 `group+unit` 分卡，支持图例开关、悬停读数、实时追加、结果页回放光标；副标题显示“随演示帧更新 · 每帧 1 点 · 帧 x/N”，结果页显示“共 N 帧”，帧滑块/标签与数据对齐（`n_frames` = 观测点数）。
