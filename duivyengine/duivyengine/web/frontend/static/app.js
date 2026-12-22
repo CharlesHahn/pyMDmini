@@ -638,6 +638,27 @@ function initModalHelpers() {
     }
   }
 
+  // Path inputs should default to the tail of long paths (the selected run folder),
+  // not the start like "/mnt/...". scrollLeft persists after blur in Chromium.
+  function revealPathTail(input) {
+    if (!input) return;
+    const apply = () => {
+      try {
+        if (input.value) {
+          input.scrollLeft = input.scrollWidth;
+          input.title = input.value;
+        } else {
+          input.scrollLeft = 0;
+          input.removeAttribute("title");
+        }
+      } catch (err) {
+        /* ignore scroll failures */
+      }
+    };
+    apply();
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(apply);
+  }
+
   function updateFolderControls() {
     const loading = folderLoading;
     const data = folderData;
@@ -682,6 +703,7 @@ function initModalHelpers() {
       folderStatus.textContent = "";
       folderStatus.classList.remove("is-ready");
     }
+    revealPathTail(input);
     if (options.clearModalError && errorBox) {
       errorBox.hidden = true;
       errorBox.textContent = "";
@@ -744,6 +766,7 @@ function initModalHelpers() {
     }
     if (folderScope) folderScope.textContent = "正在读取目录…";
     if (folderPathInput) folderPathInput.value = typeof requestedPath === "string" ? requestedPath : "";
+    revealPathTail(folderPathInput);
     if (folderStatus) {
       folderStatus.textContent = "";
       folderStatus.classList.remove("is-ready");
@@ -792,6 +815,7 @@ function initModalHelpers() {
     const data = normalizeBrowseData(raw, requestedPath);
     folderData = data;
     if (folderPathInput) folderPathInput.value = data.path;
+    revealPathTail(folderPathInput);
     if (folderScope) {
       folderScope.textContent = data.restricted
         ? `浏览范围：${data.root || "受限根目录"}`
@@ -907,6 +931,11 @@ function initModalHelpers() {
     if (document.body.classList.contains("sidebar-open")) closeSidebar();
     showLoadFormView({ clearModalError: true });
     openModal(loadModal);
+    revealPathTail(input);
+    // openModal focuses/selects the input after 30ms; keep the path tail visible afterwards.
+    if (typeof setTimeout === "function") {
+      setTimeout(() => revealPathTail(input), 70);
+    }
   };
   qsa("[data-open-load]").forEach((btn) => {
     if (btn.dataset.loadBound === "1") return;
@@ -957,6 +986,7 @@ function initModalHelpers() {
         errorBox.textContent = "";
       }
       showLoadFormView({ focusTarget: submit });
+      revealPathTail(input);
     });
   }
 

@@ -318,6 +318,10 @@ def _install_security_headers(app: FastAPI) -> None:
     async def security_headers(request: Request, call_next: Any) -> Response:
         response = await call_next(request)
         _apply_security_headers(response)
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        else:
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
 

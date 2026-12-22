@@ -10,9 +10,9 @@ import {
   sanitizeText,
   toFiniteNumber,
   showToast,
-} from "./app.js";
-import { createChartBoard } from "./charts.js";
-import { StructureViewer, countPdbAtoms } from "./viewer.js";
+} from "./app.js?v=2";
+import { createChartBoard } from "./charts.js?v=2";
+import { StructureViewer, countPdbAtoms } from "./viewer.js?v=2";
 
 const POLL_PAUSED_MS = 120;
 const POLL_ERROR_MS = 900;

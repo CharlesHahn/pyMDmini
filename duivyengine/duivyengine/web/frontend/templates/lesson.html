@@ -19,7 +19,7 @@
 {% block title %}{{ lesson_data.title | default(scenario_data.title | default('课程')) }} · DuIvyEngine{% endblock %}
 
 {% block styles %}
-<link rel="stylesheet" href="/static/vendor/molstar.css">
+<link rel="stylesheet" href="/static/vendor/molstar.css?v=2">
 {% endblock %}
 
 {% block main %}
@@ -411,6 +411,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/vendor/molstar.js"></script>
-<script type="module" src="/static/lesson.js"></script>
+<script src="/static/vendor/molstar.js?v=2"></script>
+<script type="module" src="/static/lesson.js?v=2"></script>
 {% endblock %}
