@@ -10,9 +10,9 @@ import {
   sanitizeText,
   toFiniteNumber,
   showToast,
-} from "./app.js?v=3";
-import { createChartBoard } from "./charts.js?v=3";
-import { StructureViewer, countPdbAtoms } from "./viewer.js?v=3";
+} from "./app.js?v=4";
+import { createChartBoard } from "./charts.js?v=4";
+import { StructureViewer, countPdbAtoms } from "./viewer.js?v=4";
 
 const POLL_PAUSED_MS = 120;
 const POLL_ERROR_MS = 900;
@@ -153,33 +153,27 @@ function collectEls() {
     viewerCard: byId("viewerCard"),
     configPanel: byId("configPanel"),
     configToggle: byId("configToggle"),
+    configReopen: byId("configReopen"),
     configClose: byId("configClose"),
     configBackdrop: byId("configBackdrop"),
     statusPill: byId("statusPill"),
     statusText: byId("statusText"),
     sessionNote: byId("sessionNote"),
     controlTip: byId("controlTip"),
-    progressFill: byId("progressFill"),
-    progressPercent: byId("progressPercent"),
     frameProgressLabel: byId("frameProgressLabel"),
     stepLabel: byId("stepLabel"),
-    progressTrack: byId("progressTrack"),
     errorBanner: byId("errorBanner"),
     errorBannerText: byId("errorBannerText"),
     errorBannerClose: byId("errorBannerClose"),
     statTiles: byId("statTiles"),
-    btnStart: byId("btnStart"),
-    btnPause: byId("btnPause"),
-    btnResume: byId("btnResume"),
+    btnPrimary: byId("btnPrimary"),
     btnStep: byId("btnStep"),
     btnReset: byId("btnReset"),
-    btnStop: byId("btnStop"),
     btnParamReset: byId("btnParamReset"),
     paramForm: byId("paramForm"),
     optSteps: byId("optSteps"),
     optSeed: byId("optSeed"),
     optDt: byId("optDt"),
-    optDemoFps: byId("optDemoFps"),
     optDemoFpsNum: byId("optDemoFpsNum"),
     fpsHint: byId("fpsHint"),
     stepsFrameHint: byId("stepsFrameHint"),
@@ -293,20 +287,11 @@ function updateChartsFrameSummary() {
   chartBoard.setFrameSummary(chartsFrameSummary());
 }
 
-function updateFpsFill() {
-  if (!els.optDemoFps) return;
-  const fps = normalizeDemoFps(els.optDemoFps.value, state.demoFps);
-  const pct = ((fps - MIN_DEMO_FPS) / (MAX_DEMO_FPS - MIN_DEMO_FPS)) * 100;
-  els.optDemoFps.style.setProperty("--fill", `${pct.toFixed(2)}%`);
-}
-
 function applyDemoFpsUi(value, options = {}) {
   const fps = normalizeDemoFps(value, state.demoFps);
   const prev = state.demoFps;
   state.demoFps = fps;
-  if (els.optDemoFps) els.optDemoFps.value = String(fps);
   if (els.optDemoFpsNum) els.optDemoFpsNum.value = String(fps);
-  updateFpsFill();
   if (els.quickDemoFps) els.quickDemoFps.textContent = String(fps);
   if (els.fpsHint) {
     els.fpsHint.textContent = `每秒播放/推进的帧数；每帧 = ${state.frameStride} 步（3D 与曲线同步更新）。`;
@@ -381,12 +366,6 @@ function maybeReassertFpsAfterReset() {
   scheduleFpsSync();
 }
 
-function handleFpsRangeInput() {
-  const value = normalizeDemoFps(els.optDemoFps.value, state.demoFps);
-  if (value !== state.demoFps) applyDemoFpsUi(value, { userInitiated: true });
-  else updateFpsFill();
-}
-
 function handleFpsNumberInput() {
   if (!els.optDemoFpsNum) return;
   const raw = els.optDemoFpsNum.value.trim();
@@ -401,7 +380,6 @@ function finalizeFpsNumber() {
   const next = normalizeDemoFps(parsed === null ? state.demoFps : parsed, state.demoFps);
   if (els.optDemoFpsNum.value !== String(next)) els.optDemoFpsNum.value = String(next);
   if (next !== state.demoFps) applyDemoFpsUi(next, { userInitiated: true });
-  else updateFpsFill();
 }
 
 /* ---------------- Parameter form ---------------- */
@@ -574,23 +552,17 @@ function initRunSettings() {
   if (els.optSteps) els.optSteps.value = String(state.runDefaults.steps);
   if (els.optSeed) els.optSeed.value = String(state.runDefaults.seed);
   if (els.optDt) els.optDt.value = String(state.runDefaults.dt);
-  if (els.optDemoFps) els.optDemoFps.value = String(demoFps);
   if (els.optDemoFpsNum) els.optDemoFpsNum.value = String(demoFps);
   for (const input of [els.optSteps, els.optSeed, els.optDt]) {
     if (!input) continue;
     input.addEventListener("input", handleRunSettingEdited);
     input.addEventListener("change", handleRunSettingEdited);
   }
-  if (els.optDemoFps) {
-    els.optDemoFps.addEventListener("input", handleFpsRangeInput);
-    els.optDemoFps.addEventListener("change", handleFpsRangeInput);
-  }
   if (els.optDemoFpsNum) {
     els.optDemoFpsNum.addEventListener("input", handleFpsNumberInput);
     els.optDemoFpsNum.addEventListener("change", finalizeFpsNumber);
     els.optDemoFpsNum.addEventListener("blur", finalizeFpsNumber);
   }
-  updateFpsFill();
   refreshQuickFrameInfo();
 }
 
@@ -688,8 +660,8 @@ function updateSessionNote() {
     } else if (state.dirty) {
       els.sessionNote.textContent =
         state.status === "paused"
-          ? "参数已修改：点击「开始」按新配置重建会话；「继续」仍沿用旧参数"
-          : "参数或运行设置已修改：点击「开始」按新配置重建会话；「重置」按当前配置回到初始状态";
+          ? "参数已修改：点击「重新开始」按新配置重建会话；「重置」按当前配置回到初始状态"
+          : "参数或运行设置已修改：运行主按钮将按新配置重建会话；「重置」按当前配置回到初始状态";
     } else {
       const shortId = state.sessionId.length > 14 ? `${state.sessionId.slice(0, 12)}…` : state.sessionId;
       els.sessionNote.textContent = `会话 ${shortId} · 帧 ${displayFrameShown(state.frameIndex)} / ${currentTotalFrames()} · 第 ${state.step} / ${state.totalSteps} 步`;
@@ -700,20 +672,22 @@ function updateSessionNote() {
     const fps = state.demoFps;
     const stride = state.frameStride;
     if (!state.sessionId && state.createFailed && !state.creating) {
-      tip = "会话创建失败：请检查上方错误提示与参数设置，然后点击「开始」重试。";
+      tip = "会话创建失败：请检查页面错误提示与参数设置，然后点击「开始」重试。";
     } else if (state.dirty && state.status === "paused") {
-      tip = "参数已修改：点击「开始」按新配置重建会话并运行；「重置」按当前配置回到初始状态；「继续」沿用旧参数。";
+      tip = "参数已修改：点击「重新开始」按新配置重建会话并运行；「重置」按当前配置回到初始状态。";
+    } else if (state.dirty && state.status === "running") {
+      tip = "参数已修改：可先点击「暂停」，再点击「重新开始」按新配置重建；「重置」按当前配置重置。";
     } else if (state.dirty) {
-      tip = "参数或运行设置已修改：点击「开始」将按新配置重建会话并运行；「重置」将按当前配置回到初始状态。";
+      tip = "参数已修改：运行主按钮将按新配置重建会话；「重置」按当前配置回到初始状态。";
     } else {
       const tips = {
         "": "正在创建初始会话…",
         ready: `会话就绪：点击「开始」按每秒 ${fps} 帧播放（每帧 ${stride} 步），或用「单步」前进 1 帧。`,
-        running: `正在按每秒 ${fps} 帧播放：可暂停、停止或重置，运行中可随时调整演示帧率；修改参数后请先暂停/停止再按新参数开始。`,
-        paused: `已暂停：可按每秒 ${fps} 帧继续，或用「单步」前进 1 帧（${stride} 步）、重置或停止。`,
+        running: `正在按每秒 ${fps} 帧播放：可暂停或重置，运行中可随时调整演示帧率。`,
+        paused: `已暂停：可按每秒 ${fps} 帧继续，或用「单步」前进 1 帧（${stride} 步）、「重置」回到初始状态。`,
         finished: state.runId ? `已完成并归档：${state.runId}` : "已完成：可查看汇总与自检结果。",
         error: "运行出错：查看日志或重置会话后重试。",
-        cancelled: "已停止：重置会话即可回到初始状态，或点击「开始」重新运行。",
+        cancelled: "已停止：重置会话即可回到初始状态，或点击「重新开始」重新运行。",
       };
       tip = tips[state.status] || "";
     }
@@ -736,26 +710,17 @@ function updateStatusUi(status) {
 function updateProgress(step, total, frameIndexOverride) {
   const totalSteps = total > 0 ? total : 0;
   const current = Math.max(0, toFiniteNumber(step) || 0);
-  let pct = totalSteps > 0 ? clamp((current / totalSteps) * 100, 0, 100) : 0;
-  if (state.status === "finished") pct = 100;
-  if (els.progressFill) els.progressFill.style.width = `${pct.toFixed(1)}%`;
-  if (els.progressPercent) els.progressPercent.textContent = `${Math.round(pct)}%`;
   const totalFrames = currentTotalFrames();
   const frameIdx = typeof frameIndexOverride !== "undefined" ? frameIndexOverride : state.frameIndex;
   let frameShown = displayFrameShown(frameIdx);
   if (state.status === "finished" && totalFrames > 0) frameShown = totalFrames;
+  const stepText = `引擎第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步 · 每帧 ${state.frameStride} 步`;
   if (els.frameProgressLabel) {
     els.frameProgressLabel.textContent = totalFrames > 0 ? `帧 ${frameShown} / ${totalFrames}` : "帧 — / —";
+    els.frameProgressLabel.title = stepText;
   }
   if (els.stepLabel) {
-    els.stepLabel.textContent = `引擎第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步 · 每帧 ${state.frameStride} 步`;
-  }
-  if (els.progressTrack) {
-    els.progressTrack.setAttribute("aria-valuenow", String(Math.round(pct)));
-    els.progressTrack.setAttribute(
-      "aria-valuetext",
-      totalFrames > 0 ? `帧 ${frameShown} / ${totalFrames}，引擎第 ${formatStepNumber(current)} / ${formatStepNumber(totalSteps)} 步` : ""
-    );
+    els.stepLabel.textContent = stepText;
   }
   updateChartsFrameSummary();
 }
@@ -774,32 +739,53 @@ function refreshControls() {
   const terminal = ["finished", "error", "cancelled"].includes(status);
   const dirty = state.dirty;
 
-  if (els.btnStart) {
-    els.btnStart.disabled = busy || running || (hasSession && paused && !dirty);
-    const label = els.btnStart.querySelector(".btn-label");
-    if (label) {
-      const text = running ? "运行中…" : terminal ? "再次运行" : "开始";
-      if (label.textContent !== text) label.textContent = text;
+  if (els.btnPrimary) {
+    let label = "开始";
+    let icon = "#i-play";
+    let disabled = false;
+    let action = "start";
+    let title = "开始运行当前会话";
+    if (busy || !status) {
+      disabled = true;
+      action = "";
+      label = "准备中…";
+      title = state.creating
+        ? "正在创建实验会话…"
+        : state.recovering
+          ? "正在恢复会话…"
+          : "正在准备运行…";
+    } else if (running) {
+      label = "暂停";
+      icon = "#i-pause";
+      action = "pause";
+      title = dirty ? "暂停模拟（当前参数已修改，暂停后可重新开始）" : "暂停模拟";
+    } else if (paused && !dirty) {
+      label = "继续";
+      action = "resume";
+      title = "沿用当前参数继续运行";
+    } else if (paused && dirty) {
+      label = "重新开始";
+      action = "start";
+      title = "参数已修改：按当前参数重建会话并运行";
+    } else if (ready) {
+      label = "开始";
+      action = "start";
+      title = dirty ? "参数已修改：按新配置重建会话并运行" : "开始运行当前会话";
+    } else if (terminal) {
+      label = status === "finished" ? "再次运行" : "重新开始";
+      action = "start";
+      title = status === "finished" ? "按当前配置重新运行" : "按当前配置重新开始运行";
     }
-    els.btnStart.title = running
-      ? "模拟运行中：请先暂停或停止"
-      : paused && dirty
-        ? "按当前参数重建会话并运行"
-        : terminal
-          ? "按当前配置重新运行"
-          : "开始运行当前会话";
-  }
-  if (els.btnPause) {
-    els.btnPause.disabled = busy || !running;
-    els.btnPause.title = running ? "暂停模拟" : "仅在运行中可暂停";
-  }
-  if (els.btnResume) {
-    els.btnResume.disabled = busy || !paused || dirty;
-    els.btnResume.title = dirty
-      ? "参数已修改：继续会沿用旧参数；请点击「开始」重建会话"
-      : paused
-        ? "沿用当前参数继续运行"
-        : "仅在暂停时可继续";
+    els.btnPrimary.disabled = disabled;
+    els.btnPrimary.classList.toggle("is-busy", disabled);
+    els.btnPrimary.dataset.action = action;
+    const labelEl = els.btnPrimary.querySelector(".btn-label");
+    if (labelEl && labelEl.textContent !== label) labelEl.textContent = label;
+    const useEl = els.btnPrimary.querySelector("use");
+    if (useEl && useEl.getAttribute("href") !== icon) useEl.setAttribute("href", icon);
+    els.btnPrimary.title = title;
+    const ariaLabel = title.includes(label) ? title : `${label}，${title}`;
+    els.btnPrimary.setAttribute("aria-label", ariaLabel);
   }
   if (els.btnStep) {
     els.btnStep.disabled = busy || !(ready || paused) || dirty;
@@ -816,10 +802,6 @@ function refreshControls() {
       : running
         ? "停止当前运行并重置到初始状态"
         : "重置会话到初始状态";
-  }
-  if (els.btnStop) {
-    els.btnStop.disabled = busy || !(running || paused);
-    els.btnStop.title = running || paused ? "停止当前运行" : "仅在运行或暂停时可停止";
   }
 }
 
@@ -968,12 +950,13 @@ function initConfigPanel() {
   const workspace = els.workspace || byId("workspace");
   const panel = els.configPanel || byId("configPanel");
   const toggle = els.configToggle || byId("configToggle");
+  const reopenBtn = els.configReopen || byId("configReopen");
   const closeBtn = els.configClose || byId("configClose");
   const backdrop = els.configBackdrop || byId("configBackdrop");
   if (!workspace || !panel || !toggle) return;
   const root = document.documentElement;
   const desktopQuery =
-    typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1500px)") : null;
+    typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1600px)") : null;
   let isDesktop = desktopQuery ? desktopQuery.matches : true;
   let drawerLastFocus = null;
 
@@ -996,17 +979,17 @@ function initConfigPanel() {
   };
   const setToggleState = (expanded) => {
     toggle.setAttribute("aria-expanded", String(expanded));
-    const label = isDesktop
-      ? expanded
-        ? "收起实验配置"
-        : "展开实验配置"
-      : expanded
-        ? "关闭实验配置"
-        : "打开实验配置";
+    const label = expanded ? "收起模拟控制" : "展开模拟控制";
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
+    if (reopenBtn) {
+      reopenBtn.setAttribute("aria-expanded", String(expanded));
+      const reopenLabel = expanded ? "收起模拟控制" : "展开模拟控制";
+      reopenBtn.setAttribute("aria-label", reopenLabel);
+      reopenBtn.title = reopenLabel;
+    }
     if (closeBtn) {
-      const closeLabel = isDesktop ? "收起实验配置" : "关闭实验配置";
+      const closeLabel = isDesktop ? "收起模拟控制" : "关闭模拟控制";
       closeBtn.setAttribute("aria-label", closeLabel);
       closeBtn.title = closeLabel;
     }
@@ -1079,6 +1062,19 @@ function initConfigPanel() {
       applyDrawer(open, { returnFocus: !open });
     }
   });
+  if (reopenBtn) {
+    reopenBtn.addEventListener("click", () => {
+      if (isDesktop) {
+        if (workspace.classList.contains("config-collapsed")) {
+          applyDesktop(false);
+          writeCollapsed(false);
+          focusLessonElement(closeBtn || panel);
+        }
+      } else if (!workspace.classList.contains("config-open")) {
+        applyDrawer(true);
+      }
+    });
+  }
   if (closeBtn) {
     closeBtn.addEventListener("click", () => {
       if (isDesktop) {
@@ -2268,7 +2264,7 @@ function handlePause() {
 function handleResume() {
   if (state.status !== "paused") return;
   if (isDirty()) {
-    showToast("参数已修改：请点击「开始」按新配置重建会话，或「重置」应用当前配置。", {
+    showToast("参数已修改：请点击「重新开始」按新配置重建会话，或「重置」应用当前配置。", {
       type: "info",
       duration: 3600,
     });
@@ -2277,18 +2273,26 @@ function handleResume() {
   controlAction("resume");
 }
 
+function handlePrimaryAction() {
+  if (state.busy || state.creating || state.recovering) return;
+  if (state.status === "running") {
+    handlePause();
+    return;
+  }
+  if (state.status === "paused" && !state.dirty) {
+    handleResume();
+    return;
+  }
+  handleStart();
+}
+
 function handleStep() {
   if (!(state.status === "ready" || state.status === "paused")) return;
   if (isDirty()) {
-    showToast("参数已修改：请点击「开始」或「重置」按新配置重建会话。", { type: "info", duration: 3400 });
+    showToast("参数已修改：请点击运行主按钮或「重置」按新配置重建会话。", { type: "info", duration: 3400 });
     return;
   }
   controlAction("step");
-}
-
-function handleStop() {
-  if (!(state.status === "running" || state.status === "paused")) return;
-  controlAction("stop");
 }
 
 async function handleReset() {
@@ -2323,12 +2327,9 @@ function resetSessionStateKeepBaseline() {
 }
 
 function bindEvents() {
-  if (els.btnStart) els.btnStart.addEventListener("click", handleStart);
-  if (els.btnPause) els.btnPause.addEventListener("click", handlePause);
-  if (els.btnResume) els.btnResume.addEventListener("click", handleResume);
+  if (els.btnPrimary) els.btnPrimary.addEventListener("click", handlePrimaryAction);
   if (els.btnStep) els.btnStep.addEventListener("click", handleStep);
   if (els.btnReset) els.btnReset.addEventListener("click", handleReset);
-  if (els.btnStop) els.btnStop.addEventListener("click", handleStop);
   if (els.btnParamReset) els.btnParamReset.addEventListener("click", resetParamsToDefaults);
   if (els.errorBannerClose) {
     els.errorBannerClose.addEventListener("click", () => hideErrorBanner());

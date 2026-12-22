@@ -20,7 +20,7 @@
 {% block body_class %}lesson-page{% endblock %}
 
 {% block styles %}
-<link rel="stylesheet" href="/static/vendor/molstar.css?v=3">
+<link rel="stylesheet" href="/static/vendor/molstar.css?v=4">
 {% endblock %}
 
 {% block main %}
@@ -127,79 +127,22 @@
 
 <section class="workspace" id="workspace" aria-label="交互实验台">
   <div class="workspace-head">
-    <div>
+    <div class="workspace-head-copy">
       <p class="section-kicker">交互实验台</p>
       <h2 class="section-title">运行、观察、对照</h2>
-      <p class="workspace-desc">调整参数后点击「开始」即可重建会话并运行；3D 帧、实时曲线与引擎步数同步更新。</p>
+      <p class="workspace-desc">在右侧「模拟控制」中调整参数并运行；3D 帧、实时曲线与引擎步数同步更新。</p>
     </div>
-    <div class="status-wrap">
-      <span class="status-pill status-ready" id="statusPill"><i class="status-dot" aria-hidden="true"></i><span id="statusText" aria-live="polite">准备中</span></span>
-      <span class="session-note" id="sessionNote">正在初始化实验会话…</span>
-    </div>
+    <button class="btn btn-secondary config-toggle" type="button" id="configToggle" aria-controls="configPanel" aria-expanded="true" aria-label="收起模拟控制" title="收起模拟控制">
+      <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+      <span class="btn-label">模拟控制</span>
+      <svg class="icon config-toggle-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+    </button>
   </div>
 
-  <div class="transport-bar" id="transportBar" aria-label="运行控制条">
-    <div class="transport-row">
-      <div class="transport-progress">
-        <div class="transport-progress-head">
-          <span class="progress-label" id="frameProgressLabel">帧 1 / {{ quick_total_frames }}</span>
-          <span class="progress-percent" id="progressPercent">0%</span>
-        </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
-          <div class="progress-fill" id="progressFill"></div>
-        </div>
-        <span class="progress-sub" id="stepLabel">引擎第 0 / {{ run_cfg.steps | default(0) }} 步 · 每帧 {{ frame_stride }} 步</span>
-      </div>
-
-      <div class="transport-controls" role="group" aria-label="运行控制">
-        <button class="btn btn-primary ctrl-btn" type="button" id="btnStart" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-          <span class="btn-label">开始</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnPause" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-pause"></use></svg>
-          <span class="btn-label">暂停</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnResume" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-resume"></use></svg>
-          <span class="btn-label">继续</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnStep" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
-          <span class="btn-label">单步</span>
-        </button>
-        <button class="btn btn-secondary ctrl-btn" type="button" id="btnReset" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
-          <span class="btn-label">重置</span>
-        </button>
-        <button class="btn btn-danger-ghost ctrl-btn" type="button" id="btnStop" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#i-stop"></use></svg>
-          <span class="btn-label">停止</span>
-        </button>
-      </div>
-
-      <div class="transport-fps">
-        <label class="transport-fps-label" for="optDemoFpsNum">
-          <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-          <span>演示帧率</span>
-          <span class="field-sub">fps</span>
-        </label>
-        <div class="transport-fps-controls">
-          <input class="param-slider fps-slider" type="range" id="optDemoFps" min="1" max="30" step="1" value="{{ demo_fps }}" aria-label="演示帧率（每秒帧数）">
-          <input class="text-input fps-number" type="number" id="optDemoFpsNum" min="1" max="30" step="1" value="{{ demo_fps }}" inputmode="numeric" aria-label="演示帧率数值（fps）">
-        </div>
-      </div>
-
-      <button class="btn btn-secondary config-toggle" type="button" id="configToggle" aria-controls="configPanel" aria-expanded="true" aria-label="收起实验配置" title="收起实验配置">
-        <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
-        <span class="btn-label">实验配置</span>
-      </button>
-    </div>
-    <div class="transport-foot">
-      <p class="control-tip transport-tip" id="controlTip">正在创建初始会话…</p>
-      <p class="field-hint fps-hint" id="fpsHint">每秒播放/推进的帧数；每帧 = {{ frame_stride }} 步（3D 与曲线同步更新）。</p>
-    </div>
-  </div>
+  <button class="config-reopen" id="configReopen" type="button" aria-controls="configPanel" aria-expanded="false" aria-label="展开模拟控制" title="展开模拟控制">
+    <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
+    <span class="config-reopen-text">模拟控制</span>
+  </button>
 
   <div class="banner banner-error" id="errorBanner" role="alert" hidden>
     <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
@@ -322,20 +265,57 @@
       </section>
     </div>
 
-    <aside class="config-panel card" id="configPanel" aria-label="实验配置">
+    <aside class="config-panel card" id="configPanel" aria-label="模拟控制">
       <header class="config-panel-head">
         <div class="card-head-title">
           <span class="card-head-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
           <div>
-            <h3>实验配置</h3>
-            <p class="card-head-sub">可调参数 · 运行设置 · 运行日志</p>
+            <h3>模拟控制</h3>
+            <p class="card-head-sub">运行 · 参数 · 设置 · 日志</p>
           </div>
         </div>
-        <button class="icon-btn config-close" type="button" id="configClose" aria-label="收起实验配置" title="收起实验配置">
+        <button class="icon-btn config-close" type="button" id="configClose" aria-label="收起模拟控制" title="收起模拟控制">
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
         </button>
       </header>
       <div class="config-panel-body">
+        <section class="control-deck" aria-label="运行控制">
+          <div class="frame-row">
+            <span class="frame-count" id="frameProgressLabel" aria-describedby="stepLabel">帧 1 / {{ quick_total_frames }}</span>
+            <span class="status-pill status-ready" id="statusPill"><i class="status-dot" aria-hidden="true"></i><span id="statusText" aria-live="polite">准备中</span></span>
+          </div>
+          <span class="sr-only" id="stepLabel">引擎第 0 / {{ run_cfg.steps | default(0) }} 步 · 每帧 {{ frame_stride }} 步</span>
+          <span class="sr-only" id="sessionNote">正在初始化实验会话…</span>
+          <div class="deck-actions" role="group" aria-label="运行控制">
+            <button class="btn btn-primary deck-btn deck-btn-primary" type="button" id="btnPrimary" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              <span class="btn-label">准备中…</span>
+            </button>
+            <button class="btn btn-secondary deck-btn" type="button" id="btnStep" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
+              <span class="btn-label">单步</span>
+            </button>
+            <button class="btn btn-secondary deck-btn" type="button" id="btnReset" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+              <span class="btn-label">重置</span>
+            </button>
+          </div>
+          <div class="fps-row">
+            <label class="fps-row-label" for="optDemoFpsNum">
+              <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+              演示帧率
+            </label>
+            <div class="fps-input-group">
+              <input class="text-input fps-number" type="number" id="optDemoFpsNum" min="1" max="30" step="1" value="{{ demo_fps }}" inputmode="numeric" aria-label="演示帧率数值（fps）" aria-describedby="fpsHint">
+              <span class="fps-unit">fps</span>
+            </div>
+          </div>
+          <p class="sr-only" id="fpsHint">每秒播放/推进的帧数；每帧 = {{ frame_stride }} 步（3D 与曲线同步更新）。</p>
+          <p class="control-tip deck-tip" id="controlTip">正在创建初始会话…</p>
+        </section>
+
+        <div class="card-divider"></div>
+
         <section class="control-section">
           <div class="control-section-head">
             <h4><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg> 可调参数</h4>
@@ -436,6 +416,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/vendor/molstar.js?v=3"></script>
-<script type="module" src="/static/lesson.js?v=3"></script>
+<script src="/static/vendor/molstar.js?v=4"></script>
+<script type="module" src="/static/lesson.js?v=4"></script>
 {% endblock %}
