@@ -692,7 +692,7 @@ function showViewerEmpty(text, isError) {
   if (els.viewerEmptyText) els.viewerEmptyText.textContent = text || "";
   const sub = overlay.querySelector(".viewer-empty-sub");
   if (sub) {
-    sub.textContent = isError ? "已自动尝试兼容模式 · 可点击下方按钮重试或检查浏览器 WebGL 设置" : "Mol* 引擎与初始帧正在准备";
+    sub.textContent = isError ? "请检查浏览器 WebGL 与硬件加速设置（edge://gpu）后重试" : "Mol* 引擎与初始帧正在准备";
   }
   if (els.viewerRetry) els.viewerRetry.hidden = !isError;
 }
@@ -753,8 +753,7 @@ function startViewerInit() {
     .catch((err) => {
       const message = err && err.message ? err.message : String(err);
       state.viewerError = message || "3D 视图初始化失败";
-      const text = /^3D 视图|^Mol\*/.test(state.viewerError) ? state.viewerError : `3D 视图不可用：${state.viewerError}`;
-      showViewerEmpty(text, true);
+      showViewerEmpty(state.viewerError, true);
       return false;
     });
 }
@@ -1829,8 +1828,8 @@ async function boot() {
     initStats();
     initParamForm();
     initRunSettings();
-    initCharts();
     initViewer();
+    initCharts();
     bindEvents();
     renderStagePlaceholders();
     renderLogs();

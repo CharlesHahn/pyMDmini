@@ -292,7 +292,7 @@ function showViewerEmpty(text, isError, showRetry = true) {
   if (els.viewerEmptyText) els.viewerEmptyText.textContent = text || "";
   const sub = overlay.querySelector(".viewer-empty-sub");
   if (sub) {
-    sub.textContent = isError ? "已自动尝试兼容模式 · 可点击下方按钮重试或检查浏览器 WebGL 设置" : "首次加载 Mol* 引擎可能需要一点时间";
+    sub.textContent = isError ? "请检查浏览器 WebGL 与硬件加速设置（edge://gpu）后重试" : "首次加载 Mol* 引擎可能需要一点时间";
   }
   if (els.viewerRetry) els.viewerRetry.hidden = !(isError && showRetry);
 }
@@ -349,8 +349,7 @@ function startViewerInit() {
     .catch((err) => {
       const message = err && err.message ? err.message : String(err);
       state.viewerError = message || "3D 视图初始化失败";
-      const text = /^3D 视图|^Mol\*/.test(state.viewerError) ? state.viewerError : `3D 视图不可用：${state.viewerError}`;
-      showViewerEmpty(text, true, true);
+      showViewerEmpty(state.viewerError, true, true);
       return false;
     })
     .finally(() => {
@@ -584,7 +583,7 @@ async function activateViewerForFrames() {
   loadFrame(target);
 }
 
-function renderAll(data) {
+async function renderAll(data) {
   const parsed = extractPayload(data);
   state.samples = parsed.samples;
   state.nFrames = parsed.nFrames;
@@ -598,6 +597,17 @@ function renderAll(data) {
   renderSummaryMetrics(summary, state.ensemble);
   renderChecks(checks);
   updateHeroChecks(checks);
+
+  state.current = 0;
+  updateFrameUi(0);
+  // Match DII's order: create the native Mol* WebGL context before creating
+  // and sizing Canvas2D chart contexts.
+  if (state.nFrames > 0) {
+    if (parsed.framesClamped) {
+      showToast(`轨迹帧数超过上限，仅加载前 ${MAX_FRAMES} 帧。`, { type: "info", duration: 4200 });
+    }
+    await activateViewerForFrames();
+  }
 
   const metaInput = parsed.metaInput && parsed.metaInput.length ? parsed.metaInput : [];
   const xLabel = state.samples.length ? xLabelForSamples(state.samples) : "时间 (ps)";
@@ -614,16 +624,9 @@ function renderAll(data) {
     if (state.samples.length) state.chartBoard.appendSamples(state.samples);
   }
 
-  state.current = 0;
-  updateFrameUi(0);
   if (state.chartBoard) state.chartBoard.setCursor(cursorForFrame(0));
 
-  if (state.nFrames > 0) {
-    if (parsed.framesClamped) {
-      showToast(`轨迹帧数超过上限，仅加载前 ${MAX_FRAMES} 帧。`, { type: "info", duration: 4200 });
-    }
-    activateViewerForFrames();
-  } else {
+  if (state.nFrames <= 0) {
     if (els.viewerBadge) els.viewerBadge.textContent = "无轨迹帧";
     showViewerEmpty("该运行没有可回放的轨迹帧（n_frames = 0）。", true, false);
   }
@@ -648,7 +651,7 @@ async function loadData() {
   state.frameCache.clear();
   try {
     const data = await apiFetchJson(`/api/runs/${encodeURIComponent(state.runId)}/data`);
-    renderAll(data);
+    await renderAll(data);
     if (els.loading) els.loading.classList.add("is-done");
     if (els.layout) els.layout.classList.remove("is-loading");
   } catch (err) {

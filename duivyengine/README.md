@@ -14,7 +14,7 @@ DuIvyEngine 从第一性原理出发，把"势能项 → 力/维里 → 积分�
 - **命令行 `die`**：`list / info / run / validate / web`；`die run` 输出可复现归档（`run.json`、`trajectory.pdb`、`observables.json`、`run.log`）。
 - **默认安装即带 Web**：`pip install duivyengine` 后一条 `die web` 启动；FastAPI + Jinja2 服务器 + 原生 ES Modules 静态前端，**无 Node 构建链**；Mol* 与全部资源随包离线分发。
 - **实时实验台**：Mol* 3D 结构/周期盒子/逐帧轨迹、实时 Canvas 曲线（能量分项、温度、压力、盒长、结构量）、白盒阶段透视、参数滑块、可点击图例、浅/深双主题、结果回放与下载。
-- **WebGL 兼容**：Mol* 初始化默认放宽 `failIfMajorPerformanceCaveat` 并使用 `powerPreference: "default"`，自动按"兼容 → 低功耗 → WebGL1 → 最小配置"回退，适配核心显卡/较旧驱动；全部失败时显示中文诊断（而不是笼统的浏览器 WebGL 提示）。
+- **原生 Mol***：使用 `molstar.Viewer.create` 原生初始化（与 DII 相同方式），先于 Canvas2D 图表创建 WebGL 画布；页面不使用 `backdrop-filter`/大模糊滤镜等重度 GPU 合成效果，降低核心显卡驱动压力；提供 `/static/webgl-check.html` 与 `/static/webgl-check-styled.html` 两个自检页用于对比纯原生 Mol* 与带样式页面的 WebGL 状态。
 - **安全默认**：非回环绑定自动生成 token；Host/Origin/Content-Type 校验；`--root` 目录约束与符号链接防护；会话上限/TTL；输入与 JSON 有限性校验。
 
 ## 安装

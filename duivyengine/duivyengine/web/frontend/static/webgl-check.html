@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebGL / Mol* 诊断页（原生，无应用样式）</title>
+  <style>
+    body { margin: 0; padding: 20px; font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif; color: #1c2f29; background: #f4f1e8; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    h2 { font-size: 15px; margin: 18px 0 8px; }
+    .hint { color: #586b63; margin: 0 0 12px; }
+    .status { display: inline-block; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; font-weight: 600; background: #e5e7eb; color: #1f2937; }
+    .status.ok { background: #dcfce7; color: #14532d; }
+    .status.fail { background: #fee2e2; color: #7f1d1d; }
+    #host { position: relative; overflow: hidden; background: #0b1d19; border-radius: 12px; border: 1px solid #cbd5e1; margin: 12px 0; }
+    #host > div { width: 100%; height: 100%; }
+    #log { margin: 0; padding: 12px; background: #0f172a; color: #e2e8f0; border-radius: 10px; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 Consolas, "Cascadia Code", monospace; max-width: 100%; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>WebGL / Mol* 诊断页（原生，无应用样式）</h1>
+  <p class="hint">用途：不加载应用 CSS / JS，仅测试浏览器原生 WebGL 与原生 Mol* <code>molstar.Viewer.create(host, {})</code>。请截图整页（含日志）发给开发者。</p>
+  <div id="status" class="status">正在检测… / Running…</div>
+  <div id="host" style="width:800px;height:500px"></div>
+  <h2>诊断日志 / Diagnostic log</h2>
+  <pre id="log"></pre>
+  <script src="/static/vendor/molstar.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var logEl = document.getElementById("log");
+      var statusEl = document.getElementById("status");
+      var host = document.getElementById("host");
+      var nativeConsoleError = console.error;
+      var captured = [];
+
+      function log(line) {
+        logEl.textContent += String(line) + "\n";
+      }
+      function formatArg(value) {
+        if (value instanceof Error) return (value.name || "Error") + ": " + (value.message || "");
+        if (value && typeof value === "object") {
+          if (typeof value.message === "string") return value.message;
+          try { return JSON.stringify(value); } catch (err) { return String(value); }
+        }
+        return String(value);
+      }
+      function logPlainContext(kind) {
+        var canvas = document.createElement("canvas");
+        var gl = null;
+        try {
+          gl = canvas.getContext(kind);
+        } catch (err) {
+          log(kind + " (no attrs): threw " + formatArg(err));
+          return;
+        }
+        if (!gl) {
+          log(kind + " (no attrs): false (null / unavailable)");
+          return;
+        }
+        var renderer = "";
+        try {
+          var ext = gl.getExtension("WEBGL_debug_renderer_info");
+          if (ext) renderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "";
+        } catch (err) {
+          renderer = "(renderer info error: " + formatArg(err) + ")";
+        }
+        if (!renderer) {
+          try { renderer = gl.getParameter(gl.RENDERER) || ""; } catch (err) { renderer = ""; }
+        }
+        log(kind + " (no attrs): true (OK); renderer = " + (renderer || "(unavailable)"));
+        try {
+          var lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+        } catch (err) { /* ignore */ }
+      }
+
+      window.addEventListener("error", function (event) {
+        log("[window error] " + (event.message || formatArg(event.error)));
+      });
+
+      log("URL: " + location.href);
+      log("UserAgent: " + navigator.userAgent);
+      log("=== Plain WebGL contexts (no attributes) ===");
+      logPlainContext("webgl2");
+      logPlainContext("webgl");
+      log("=== Native molstar.Viewer.create(host, {}) ===");
+
+      console.error = function () {
+        var msg = Array.prototype.slice.call(arguments).map(formatArg).join(" ");
+        captured.push(msg);
+        try { nativeConsoleError.apply(console, arguments); } catch (err) { /* ignore */ }
+      };
+
+      Promise.resolve()
+        .then(function () {
+          if (!window.molstar || !window.molstar.Viewer || typeof window.molstar.Viewer.create !== "function") {
+            throw new Error("window.molstar.Viewer.create not available");
+          }
+          var started = performance.now();
+          return window.molstar.Viewer.create(host, {}).then(function (instance) {
+            return { instance: instance, elapsed: Math.round(performance.now() - started) };
+          });
+        })
+        .then(function (result) {
+          return new Promise(function (resolve) {
+            setTimeout(function () { resolve(result); }, 200);
+          });
+        })
+        .then(function (result) {
+          var instance = result.instance;
+          var plugin = instance && instance.plugin;
+          var canvasCount = host.querySelectorAll("canvas").length;
+          var noWebgl = host.querySelector(".msp-no-webgl");
+          log("Viewer.create resolved in " + result.elapsed + " ms");
+          log("plugin.canvas3d: " + (plugin && plugin.canvas3d ? "present" : "missing / null"));
+          log("host canvas count: " + canvasCount);
+          log(".msp-no-webgl present: " + (noWebgl ? "YES" : "no"));
+          log("captured console.error count: " + captured.length);
+          captured.forEach(function (msg, index) { log("  console.error[" + index + "]: " + msg); });
+          if (plugin && plugin.canvas3d && !noWebgl && canvasCount > 0) {
+            statusEl.className = "status ok";
+            statusEl.textContent = "原生 Mol* 初始化成功 / RESULT: SUCCESS（plugin.canvas3d 存在，canvas=" + canvasCount + "，无 .msp-no-webgl）";
+            log("RESULT: SUCCESS");
+          } else {
+            statusEl.className = "status fail";
+            statusEl.textContent = "原生 Mol* 初始化失败 / RESULT: FAILED（plugin.canvas3d=" + (plugin && plugin.canvas3d ? "存在" : "缺失") + "，canvas=" + canvasCount + "，.msp-no-webgl=" + (noWebgl ? "有" : "无") + "）";
+            log("RESULT: FAILED");
+          }
+        })
+        .catch(function (err) {
+          log("Viewer.create rejected: " + formatArg(err));
+          captured.forEach(function (msg, index) { log("  console.error[" + index + "]: " + msg); });
+          statusEl.className = "status fail";
+          statusEl.textContent = "原生 Mol* 初始化失败 / RESULT: FAILED（抛出异常）";
+          log("RESULT: FAILED");
+        })
+        .finally(function () {
+          console.error = nativeConsoleError;
+        });
+    })();
+  </script>
+</body>
+</html>
