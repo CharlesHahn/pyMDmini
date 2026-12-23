@@ -148,14 +148,14 @@
     "use_neighbor_list": false
   },
   "run": {
-    "dt": 0.0005,
-    "steps": 4000,
+    "dt": 0.0002,
+    "steps": 3000,
     "seed": 42,
     "ensemble": "NVE",
     "initial_temperature": null,
     "sample_stride": 10,
     "frame_stride": 10,
-    "demo_fps": 16
+    "demo_fps": 30
   },
   "parameters": [
     {

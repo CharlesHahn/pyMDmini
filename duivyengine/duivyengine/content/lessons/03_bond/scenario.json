@@ -78,13 +78,13 @@
   },
   "run": {
     "dt": 0.0002,
-    "steps": 2000,
+    "steps": 900,
     "seed": 42,
     "ensemble": "NVE",
     "initial_temperature": null,
     "sample_stride": 10,
     "frame_stride": 10,
-    "demo_fps": 20
+    "demo_fps": 15
   },
   "parameters": [
     {

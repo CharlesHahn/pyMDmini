@@ -24,11 +24,11 @@
     },
     {
       "heading": "场景配置与可调参数",
-      "html": "<p>本场景的 <code>scenario.json</code> 极其精简：单个原子、没有拓扑项、所有非键开关关闭（<code>lj = false</code>、<code>coulomb = false</code>），因此每一步的势能恒为 0。运行设置为 <code>dt = 0.01 ps</code>、<code>steps = 200</code>，总时长 <code>2.0 ps</code>；每 10 步同步采样一次观测量并输出一帧 PDB（每帧 = 10 步，共 <code>21</code> 帧）；默认演示帧率 <code>demo_fps = 3</code> 帧/秒（约 7 秒）。</p><p>为了把“因果”变成可操作的实验，场景开放了两个参数：</p><ul><li><code>vx</code> → <code>system.atoms.0.velocity.0</code>：初速度分量，范围 −2.0 到 2.0 nm/ps。改变它会同时改变轨迹斜率与动能（按 v² 变化）；设为负值时粒子沿 −x 方向运动。</li><li><code>mass</code> → <code>system.atoms.0.mass</code>：粒子质量，范围 0.5 到 10.0 g/mol。在相同初速度下，动能与质量成正比，但匀速直线运动的几何轨迹<em>不变</em>——这直接体现了运动学与动力学的区别。</li></ul><p>与旧版把粒子放在原点静止的演示不同，本场景默认给粒子 <code>vx = 1.0 nm/ps</code>，让“匀速直线运动”与恒定动能直接可见；把 <code>vx</code> 调到 0 就回到静止特例，动能与总能量都变为 0。</p><p>在本场景中，Velocity Verlet 积分器在无力时简化为：<span class=\"formula\">v(t + Δt/2) = v(t)，r(t + Δt) = r(t) + v Δt，v(t + Δt) = v(t)</span>。没有任何近似误差，能量在浮点精度内严格守恒。</p>"
+      "html": "<p>本场景的 <code>scenario.json</code> 极其精简：单个原子、没有拓扑项、所有非键开关关闭（<code>lj = false</code>、<code>coulomb = false</code>），因此每一步的势能恒为 0。运行设置为 <code>dt = 0.0002 ps</code>（0.2 fs）、<code>steps = 1000</code>，总时长 <code>0.2 ps</code>；每 50 步（0.01 ps）同步采样一次观测量并输出一帧 PDB（每帧 = 50 步，共 <code>21</code> 帧）；默认演示帧率 <code>demo_fps = 3</code> 帧/秒（约 7 秒）。</p><p>为了把“因果”变成可操作的实验，场景开放了两个参数：</p><ul><li><code>vx</code> → <code>system.atoms.0.velocity.0</code>：初速度分量，范围 −2.0 到 2.0 nm/ps。改变它会同时改变轨迹斜率与动能（按 v² 变化）；设为负值时粒子沿 −x 方向运动。</li><li><code>mass</code> → <code>system.atoms.0.mass</code>：粒子质量，范围 0.5 到 10.0 g/mol。在相同初速度下，动能与质量成正比，但匀速直线运动的几何轨迹<em>不变</em>——这直接体现了运动学与动力学的区别。</li></ul><p>与旧版把粒子放在原点静止的演示不同，本场景默认给粒子 <code>vx = 1.0 nm/ps</code>，让“匀速直线运动”与恒定动能直接可见；把 <code>vx</code> 调到 0 就回到静止特例，动能与总能量都变为 0。</p><p>在本场景中，Velocity Verlet 积分器在无力时简化为：<span class=\"formula\">v(t + Δt/2) = v(t)，r(t + Δt) = r(t) + v Δt，v(t + Δt) = v(t)</span>。没有任何近似误差，能量在浮点精度内严格守恒。</p>"
     },
     {
       "heading": "你应该看到什么",
-      "html": "<p>图表中只会出现两条曲线：动能 <code>energy.kinetic</code>（暖琥珀色）与总能量 <code>energy.total</code>（石板灰）。它们应当<strong>完全重合</strong>，恒定在 <code>0.5 kJ/mol</code> 的水平线上。与此同时：</p><ul><li>势能恒为 0，因此总能量就是动能；</li><li>2.0 ps 后粒子从 <code>x = 0</code> 匀速移动到 <code>x = 2.0 nm</code>，可在 3D 视图中看到原子沿 x 轴匀速漂移；</li><li>由于只有一个粒子，去除了 3 个整体平动自由度后没有内部自由度，温度按约定返回 0；又因为没有模拟盒子，压力为 <code>null</code>；</li><li>由于没有任何拓扑，结构观测量为空对象。</li></ul><p>把 <code>vx</code> 调到 2.0 nm/ps 再运行一次，动能会变成 <code>2.0 kJ/mol</code>（变为 4 倍），2.0 ps 后位移变为 4.0 nm；而把 <code>mass</code> 调到 4.0 g/mol、保持 <code>vx = 1.0</code>，动能变成 <code>2.0 kJ/mol</code>，位移仍是 2.0 nm。这种“改一个量、看一个因果”的对照，是后续复杂体系调试直觉的起点。</p>"
+      "html": "<p>图表中只会出现两条曲线：动能 <code>energy.kinetic</code>（暖琥珀色）与总能量 <code>energy.total</code>（石板灰）。它们应当<strong>完全重合</strong>，恒定在 <code>0.5 kJ/mol</code> 的水平线上。与此同时：</p><ul><li>势能恒为 0，因此总能量就是动能；</li><li>0.2 ps 后粒子从 <code>x = 0</code> 匀速移动到 <code>x = 0.2 nm</code>，可在 3D 视图中看到原子沿 x 轴匀速漂移；</li><li>由于只有一个粒子，去除了 3 个整体平动自由度后没有内部自由度，温度按约定返回 0；又因为没有模拟盒子，压力为 <code>null</code>；</li><li>由于没有任何拓扑，结构观测量为空对象。</li></ul><p>把 <code>vx</code> 调到 2.0 nm/ps 再运行一次，动能会变成 <code>2.0 kJ/mol</code>（变为 4 倍），0.2 ps 后位移变为 0.4 nm；而把 <code>mass</code> 调到 4.0 g/mol、保持 <code>vx = 1.0</code>，动能变成 <code>2.0 kJ/mol</code>，位移仍是 0.2 nm。这种“改一个量、看一个因果”的对照，是后续复杂体系调试直觉的起点。</p>"
     },
     {
       "heading": "常见误区与边界",
@@ -36,7 +36,7 @@
     }
   ],
   "questions": [
-    "若把初速度 vx 改为 2 nm/ps，200 步后粒子的位置与动能分别是多少？为什么？",
+    "若把初速度 vx 改为 2 nm/ps，1000 步（0.2 ps）后粒子的位置与动能分别是多少？为什么？",
     "若把粒子质量改为 4 g/mol 而保持 vx = 1 nm/ps，动能如何变化？运动轨迹又是否改变？",
     "为什么单粒子体系的温度返回 0？这与“温度是大量粒子统计量”的物理含义有什么关系？",
     "Velocity Verlet 在无外力时为什么能精确保持能量？当存在非常软的势能时，误差可能来自哪里？"
