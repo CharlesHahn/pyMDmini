@@ -63,6 +63,7 @@
 
   --header-h: 66px;
   --sidebar-w: 276px;
+  --control-w: 288px;
   --content-max: 1320px;
 
   --font-sans: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -597,6 +598,32 @@ small { font-size: 0.78em; }
 }
 .sidebar-toggle-icon { font-size: 13px; transform: rotate(180deg); transition: transform 0.28s var(--ease); }
 html.sidebar-collapsed .sidebar-toggle-icon { transform: rotate(0deg); }
+
+/* Right control sidebar handle: mirrors the left course-nav handle. */
+.control-toggle {
+  display: none;
+  position: fixed;
+  top: calc(var(--header-h) + 26px);
+  right: calc(var(--control-w) - 14px);
+  z-index: 55;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text-2);
+  box-shadow: var(--shadow-sm);
+  transition: right 0.28s var(--ease), color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease);
+}
+.control-toggle:hover {
+  color: var(--brand);
+  border-color: var(--border-strong);
+  background: var(--surface-solid);
+  transform: translateY(-1px);
+}
+.control-toggle-icon { font-size: 13px; transform: rotate(180deg); transition: transform 0.28s var(--ease); }
 
 @media (min-width: 961px) {
   .sidebar-toggle { display: inline-grid; }
@@ -3206,42 +3233,6 @@ body { overflow-x: hidden; overflow-x: clip; }
 .lesson-page .config-toggle[aria-expanded="true"] .config-toggle-chevron { color: currentColor; }
 .lesson-page .config-toggle[aria-expanded="false"] .config-toggle-chevron { transform: rotate(-90deg); }
 
-/* Right-edge handle reopens the collapsed/dismissed control sidebar from anywhere in the lab. */
-.lesson-page .config-reopen {
-  display: none;
-  position: fixed;
-  top: calc(var(--header-h) + 26px);
-  right: 0;
-  z-index: 58;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 7px 10px 6px;
-  border: 1px solid var(--border-strong);
-  border-right: 0;
-  border-radius: 12px 0 0 12px;
-  background: var(--surface-solid);
-  color: var(--text);
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.2s var(--ease), color 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.lesson-page .config-reopen:hover {
-  transform: translateX(-2px);
-  color: var(--brand-strong);
-  background: var(--brand-softer);
-  border-color: color-mix(in srgb, var(--brand) 34%, var(--border));
-  box-shadow: var(--shadow);
-}
-[data-theme="dark"] .lesson-page .config-reopen:hover { color: var(--brand-bright); }
-.lesson-page .config-reopen .icon { font-size: 14px; flex: none; }
-.lesson-page .config-reopen-text {
-  writing-mode: vertical-rl;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  line-height: 1;
-}
-
 .lesson-page #errorBanner { margin-bottom: 12px; }
 
 /* ---------- Compact stat tiles ---------- */
@@ -3258,16 +3249,13 @@ body { overflow-x: hidden; overflow-x: clip; }
 /* ---------- Lab shell / columns ---------- */
 
 .lesson-page .lab-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 16px;
-  align-items: start;
+  display: block;
   margin-bottom: 18px;
   min-width: 0;
 }
 .lesson-page .lab-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
   gap: 16px;
   align-items: stretch;
   min-width: 0;
@@ -3392,56 +3380,79 @@ body { overflow-x: hidden; overflow-x: clip; }
   font-size: 12px;
 }
 
-/* ---------- Right control sidebar (desktop column / narrow drawer) ---------- */
+/* ---------- Right control sidebar (mirrors the left course-nav sidebar) ---------- */
 
-.lesson-page .config-backdrop { display: none; }
-.lesson-page .config-panel {
+.control-sidebar {
   position: sticky;
-  top: calc(var(--header-h) + 12px);
-  max-height: calc(100vh - var(--header-h) - 24px);
+  top: var(--header-h);
+  width: var(--control-w);
+  flex: none;
+  height: calc(100vh - var(--header-h));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 22px 14px 26px;
+  border-left: 1px solid var(--border);
+  background: linear-gradient(270deg, color-mix(in srgb, var(--surface-2) 76%, transparent), transparent 80%);
   scrollbar-width: thin;
-  min-width: 0;
-  padding: 0;
-  border-radius: var(--radius-lg);
-  background: var(--surface-solid);
-  box-shadow: var(--shadow);
+  scrollbar-color: var(--border-strong) transparent;
+  transition: width 0.28s var(--ease), padding-left 0.28s var(--ease), padding-right 0.28s var(--ease), border-color 0.28s ease;
 }
-.lesson-page .config-panel-head {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+.control-sidebar::-webkit-scrollbar { width: 8px; }
+.control-sidebar::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+.control-sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 4px;
+  min-width: 0;
+  transition: opacity 0.16s ease, transform 0.28s var(--ease);
+}
+.control-sidebar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px 10px;
+  gap: 8px;
+  padding: 0 2px 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface-solid);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
-.lesson-page .config-panel-head .card-head-title { gap: 9px; }
-.lesson-page .config-panel-head .card-head-icon { width: 32px; height: 32px; border-radius: 10px; font-size: 13px; }
-.lesson-page .config-panel-head h3 { font-size: 14px; }
-.lesson-page .config-panel-head .card-head-sub { font-size: 11px; }
-.lesson-page .config-close { width: 32px; height: 32px; flex: none; }
-.lesson-page .config-panel-body {
-  padding: 12px 0;
+.control-sidebar-head .side-eyebrow {
+  margin: 0 0 0 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+  text-transform: none;
+}
+.control-sidebar-head .side-eyebrow .icon { font-size: 13.5px; color: var(--brand); flex: none; }
+.control-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  flex: none;
+}
+.control-close:hover { color: var(--ink); background: var(--surface-3); border-color: var(--border); transform: none; }
+.control-sidebar-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
-.lesson-page .config-panel .control-section { padding: 0 14px; }
-.lesson-page .config-panel .control-section-head { margin-bottom: 9px; }
-.lesson-page .config-panel .control-section-head h4 { font-size: 11.5px; }
-.lesson-page .config-panel .card-divider { margin: 0 14px; }
-.lesson-page .config-panel .run-settings { gap: 8px; }
-.lesson-page .config-panel .param-form { gap: 12px; }
-.lesson-page .config-panel .log-details { margin: 0 12px; }
-.lesson-page .config-panel .log-list { max-height: 200px; }
+.lesson-page .control-sidebar .control-deck { padding: 0; }
+.lesson-page .control-sidebar .control-section { padding: 0; }
+.lesson-page .control-sidebar .control-section-head { margin-bottom: 9px; }
+.lesson-page .control-sidebar .control-section-head h4 { font-size: 11.5px; }
+.lesson-page .control-sidebar .card-divider { margin: 0; }
+.lesson-page .control-sidebar .run-settings { gap: 8px; }
+.lesson-page .control-sidebar .param-form { gap: 12px; }
+.lesson-page .control-sidebar .log-details { margin: 0; }
+.lesson-page .control-sidebar .log-list { max-height: 200px; }
+.lesson-page .config-backdrop { display: none; }
 
 /* Run control deck */
 .lesson-page .control-deck {
@@ -3540,14 +3551,24 @@ body { overflow-x: hidden; overflow-x: clip; }
 .lesson-page .deck-tip { margin: 0; padding: 0; min-height: 1.45em; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
 .lesson-page .deck-tip.is-warn { color: var(--warn); }
 
-/* Desktop 3-column: right sidebar sticky, collapsible. */
-@media (min-width: 1600px) {
-  html.config-collapsed .lesson-page .lab-shell,
-  .lesson-page .workspace.config-collapsed .lab-shell { grid-template-columns: minmax(0, 1fr); }
-  html.config-collapsed .lesson-page .config-panel,
-  .lesson-page .workspace.config-collapsed .config-panel { display: none; }
-  html.config-collapsed .lesson-page .config-reopen,
-  .lesson-page .workspace.config-collapsed .config-reopen { display: flex; }
+/* Desktop layout sidebar: sticky right column like the left course nav; collapses to zero width. */
+@media (min-width: 1500px) {
+  .control-toggle { display: inline-grid; right: calc(var(--control-w) - 14px); }
+  html:not(.config-collapsed) .control-toggle-icon { transform: rotate(0deg); }
+  html.config-collapsed .control-toggle { right: 10px; }
+  html.config-collapsed .control-toggle-icon { transform: rotate(180deg); }
+  html.config-collapsed .control-sidebar {
+    width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-left-color: transparent;
+    overflow: hidden;
+  }
+  html.config-collapsed .control-sidebar-inner {
+    opacity: 0;
+    transform: translateX(12px);
+    pointer-events: none;
+  }
 }
 
 /* Narrow 3D column: overlay native Mol* tools panel; keep a 42px right strip so native controls stay clickable. */
@@ -3591,22 +3612,23 @@ body { overflow-x: hidden; overflow-x: clip; }
 
 /* ---------- Lab responsive ---------- */
 
-@media (max-width: 1599.98px) {
-  .lesson-page .lab-shell { grid-template-columns: minmax(0, 1fr); }
-  .lesson-page .config-panel {
+@media (max-width: 1499.98px) {
+  .control-toggle { display: inline-grid; right: 10px; }
+  .control-sidebar {
     position: fixed;
-    top: calc(var(--header-h) + 12px);
-    right: 12px;
-    bottom: 12px;
-    width: min(380px, 92vw);
-    max-height: none;
+    top: var(--header-h);
+    right: 0;
+    bottom: 0;
+    height: auto;
+    width: min(360px, 92vw);
     z-index: 80;
     background: var(--surface-solid);
+    border-left: 1px solid var(--border);
     box-shadow: var(--shadow-lg);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transform: translateX(calc(100% + 24px));
+    transform: translateX(100%);
     transition: transform 0.28s var(--ease), opacity 0.2s ease, visibility 0s linear 0.28s;
   }
   .lesson-page .config-backdrop {
@@ -3616,27 +3638,27 @@ body { overflow-x: hidden; overflow-x: clip; }
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 54;
+    z-index: 70;
     background: rgba(5, 18, 14, 0.48);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition: opacity 0.2s ease, visibility 0s linear 0.2s;
   }
-  .lesson-page .workspace.config-open .config-panel {
+  html.config-open .control-sidebar {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transform: translateX(0);
     transition: transform 0.28s var(--ease), opacity 0.2s ease, visibility 0s linear 0s;
   }
-  .lesson-page .workspace.config-open .config-backdrop {
+  html.config-open .lesson-page .config-backdrop {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transition: opacity 0.2s ease, visibility 0s linear 0s;
   }
-  .lesson-page .workspace:not(.config-open) .config-reopen { display: flex; }
+  html.config-open .control-toggle { display: none; }
 }
 
 @media (max-width: 1280px) {
@@ -3657,22 +3679,7 @@ body { overflow-x: hidden; overflow-x: clip; }
 }
 
 @media (max-width: 760px) {
-  .lesson-page .config-reopen {
-    top: auto;
-    right: 14px;
-    bottom: 18px;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    justify-content: center;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    box-shadow: var(--shadow);
-  }
-  .lesson-page .config-reopen-text { display: none; }
-}
-
-@media (max-width: 760px) {
+  .control-toggle { display: none; }
   .lesson-page .workspace-head {
     flex-direction: column;
     align-items: stretch;
@@ -3683,7 +3690,7 @@ body { overflow-x: hidden; overflow-x: clip; }
     width: 100%;
     justify-content: center;
   }
-  .lesson-page .lab-shell { gap: 12px; margin-bottom: 14px; }
+  .lesson-page .lab-shell { margin-bottom: 14px; }
   .lesson-page .lab-main { gap: 12px; }
   .lesson-page .lab-3d-col { gap: 10px; }
   .lesson-page .lab-3d-col .viewer-head { padding: 11px 12px 8px; }
@@ -3710,7 +3717,7 @@ body { overflow-x: hidden; overflow-x: clip; }
   .lesson-page .stat-unit { font-size: 8.8px; }
   .lesson-page .stat-sub { font-size: 9px; }
   .lesson-page .stat-symbol { display: none; }
-  .lesson-page .config-panel { top: calc(var(--header-h) + 10px); right: 10px; bottom: 10px; }
+  .control-sidebar { width: min(340px, 92vw); }
 }
 
 @media (max-width: 480px) {
@@ -3721,5 +3728,5 @@ body { overflow-x: hidden; overflow-x: clip; }
   .lesson-page .deck-btn { font-size: 11.5px; padding: 0 6px; gap: 4px; }
   .lesson-page .deck-btn-primary { padding: 0 7px; }
   .lesson-page .control-deck { padding: 0 12px; gap: 9px; }
-  .lesson-page .config-close { width: 30px; height: 30px; }
+  .lesson-page .control-close { width: 26px; height: 26px; }
 }

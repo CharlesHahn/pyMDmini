@@ -10,9 +10,9 @@ import {
   sanitizeText,
   toFiniteNumber,
   showToast,
-} from "./app.js?v=4";
-import { createChartBoard } from "./charts.js?v=4";
-import { StructureViewer, countPdbAtoms } from "./viewer.js?v=4";
+} from "./app.js?v=5";
+import { createChartBoard } from "./charts.js?v=5";
+import { StructureViewer, countPdbAtoms } from "./viewer.js?v=5";
 
 const POLL_PAUSED_MS = 120;
 const POLL_ERROR_MS = 900;
@@ -153,7 +153,7 @@ function collectEls() {
     viewerCard: byId("viewerCard"),
     configPanel: byId("configPanel"),
     configToggle: byId("configToggle"),
-    configReopen: byId("configReopen"),
+    configHandle: byId("configHandle"),
     configClose: byId("configClose"),
     configBackdrop: byId("configBackdrop"),
     statusPill: byId("statusPill"),
@@ -947,16 +947,15 @@ function refreshViewerLayout() {
 }
 
 function initConfigPanel() {
-  const workspace = els.workspace || byId("workspace");
   const panel = els.configPanel || byId("configPanel");
   const toggle = els.configToggle || byId("configToggle");
-  const reopenBtn = els.configReopen || byId("configReopen");
+  const handle = els.configHandle || byId("configHandle");
   const closeBtn = els.configClose || byId("configClose");
   const backdrop = els.configBackdrop || byId("configBackdrop");
-  if (!workspace || !panel || !toggle) return;
+  if (!panel || !toggle) return;
   const root = document.documentElement;
   const desktopQuery =
-    typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1600px)") : null;
+    typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1500px)") : null;
   let isDesktop = desktopQuery ? desktopQuery.matches : true;
   let drawerLastFocus = null;
 
@@ -982,11 +981,10 @@ function initConfigPanel() {
     const label = expanded ? "收起模拟控制" : "展开模拟控制";
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
-    if (reopenBtn) {
-      reopenBtn.setAttribute("aria-expanded", String(expanded));
-      const reopenLabel = expanded ? "收起模拟控制" : "展开模拟控制";
-      reopenBtn.setAttribute("aria-label", reopenLabel);
-      reopenBtn.title = reopenLabel;
+    if (handle) {
+      handle.setAttribute("aria-expanded", String(expanded));
+      handle.setAttribute("aria-label", label);
+      handle.title = label;
     }
     if (closeBtn) {
       const closeLabel = isDesktop ? "收起模拟控制" : "关闭模拟控制";
@@ -995,8 +993,7 @@ function initConfigPanel() {
     }
   };
   const applyDesktop = (collapsed) => {
-    workspace.classList.remove("config-open");
-    workspace.classList.toggle("config-collapsed", collapsed);
+    root.classList.remove("config-open");
     root.classList.toggle("config-collapsed", collapsed);
     panel.inert = collapsed;
     panel.setAttribute("aria-hidden", collapsed ? "true" : "false");
@@ -1005,11 +1002,11 @@ function initConfigPanel() {
     refreshViewerLayout();
   };
   const applyDrawer = (open, options = {}) => {
-    workspace.classList.remove("config-collapsed");
-    workspace.classList.toggle("config-open", open);
+    root.classList.remove("config-collapsed");
+    root.classList.toggle("config-open", open);
     panel.inert = !open;
     panel.setAttribute("aria-hidden", open ? "false" : "true");
-    if (backdrop) backdrop.setAttribute("aria-hidden", "true");
+    if (backdrop) backdrop.setAttribute("aria-hidden", open ? "false" : "true");
     setToggleState(open);
     if (open) {
       const active = document.activeElement;
@@ -1028,7 +1025,7 @@ function initConfigPanel() {
   const syncMode = (options = {}) => {
     const nextDesktop = desktopQuery ? desktopQuery.matches : true;
     if (!options.force && nextDesktop === isDesktop) return;
-    const wasDrawerOpen = workspace.classList.contains("config-open");
+    const wasDrawerOpen = root.classList.contains("config-open");
     const activeInside = isFocusInside(panel, document.activeElement);
     isDesktop = nextDesktop;
     if (isDesktop) {
@@ -1038,39 +1035,33 @@ function initConfigPanel() {
     } else {
       applyDrawer(false);
       if (wasDrawerOpen && activeInside) focusLessonElement(toggle);
-      root.classList.toggle("config-collapsed", readCollapsed());
     }
   };
 
   isDesktop = desktopQuery ? desktopQuery.matches : true;
-  root.classList.toggle("config-collapsed", readCollapsed());
-  if (isDesktop) {
-    applyDesktop(readCollapsed());
-  } else {
-    workspace.classList.remove("config-collapsed");
-    applyDrawer(false);
-  }
+  if (isDesktop) applyDesktop(readCollapsed());
+  else applyDrawer(false);
 
   toggle.addEventListener("click", () => {
     if (isDesktop) {
-      const nextCollapsed = !workspace.classList.contains("config-collapsed");
+      const nextCollapsed = !root.classList.contains("config-collapsed");
       applyDesktop(nextCollapsed);
       writeCollapsed(nextCollapsed);
       if (nextCollapsed) focusLessonElement(toggle);
     } else {
-      const open = !workspace.classList.contains("config-open");
+      const open = !root.classList.contains("config-open");
       applyDrawer(open, { returnFocus: !open });
     }
   });
-  if (reopenBtn) {
-    reopenBtn.addEventListener("click", () => {
+  if (handle) {
+    handle.addEventListener("click", () => {
       if (isDesktop) {
-        if (workspace.classList.contains("config-collapsed")) {
-          applyDesktop(false);
-          writeCollapsed(false);
-          focusLessonElement(closeBtn || panel);
-        }
-      } else if (!workspace.classList.contains("config-open")) {
+        const nextCollapsed = !root.classList.contains("config-collapsed");
+        applyDesktop(nextCollapsed);
+        writeCollapsed(nextCollapsed);
+        if (nextCollapsed) focusLessonElement(handle);
+        else focusLessonElement(closeBtn || panel);
+      } else if (!root.classList.contains("config-open")) {
         applyDrawer(true);
       }
     });
@@ -1080,7 +1071,7 @@ function initConfigPanel() {
       if (isDesktop) {
         applyDesktop(true);
         writeCollapsed(true);
-        focusLessonElement(toggle);
+        focusLessonElement(handle || toggle);
       } else {
         applyDrawer(false, { returnFocus: true });
       }
@@ -1088,7 +1079,7 @@ function initConfigPanel() {
   }
   if (backdrop) {
     backdrop.addEventListener("click", () => {
-      if (!isDesktop && workspace.classList.contains("config-open")) {
+      if (!isDesktop && root.classList.contains("config-open")) {
         applyDrawer(false, { returnFocus: true });
       }
     });
@@ -1096,7 +1087,7 @@ function initConfigPanel() {
   const FOCUSABLE_SELECTOR =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   document.addEventListener("keydown", (event) => {
-    if (isDesktop || !workspace.classList.contains("config-open")) return;
+    if (isDesktop || !root.classList.contains("config-open")) return;
     if (event.key === "Escape") {
       const loadModal = document.getElementById("loadModal");
       if (loadModal && !loadModal.hidden) return;

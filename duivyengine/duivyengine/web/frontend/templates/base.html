@@ -33,7 +33,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="/static/app.css?v=4">
+  <link rel="stylesheet" href="/static/app.css?v=5">
   {% block styles %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -214,6 +214,7 @@
         <span class="site-footer-copy">教学原生分子动力学 · 公式、代码、运行与可视化同源</span>
       </footer>
     </main>
+    {% block right_sidebar %}{% endblock %}
   </div>
 
   <div class="modal" id="loadModal" hidden>
@@ -308,7 +309,7 @@
 
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
 
-  <script type="module" src="/static/app.js?v=4"></script>
+  <script type="module" src="/static/app.js?v=5"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

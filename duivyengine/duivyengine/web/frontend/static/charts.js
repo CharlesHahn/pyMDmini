@@ -11,7 +11,7 @@ import {
   sanitizeText,
   toFiniteNumber,
   xValueOfSample,
-} from "./app.js?v=4";
+} from "./app.js?v=5";
 
 function niceNum(range, round) {
   if (!(range > 0) || !Number.isFinite(range)) return 1;

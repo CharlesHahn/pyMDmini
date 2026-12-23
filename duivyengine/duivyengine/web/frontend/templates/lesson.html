@@ -20,7 +20,7 @@
 {% block body_class %}lesson-page{% endblock %}
 
 {% block styles %}
-<link rel="stylesheet" href="/static/vendor/molstar.css?v=4">
+<link rel="stylesheet" href="/static/vendor/molstar.css?v=5">
 {% endblock %}
 
 {% block main %}
@@ -130,7 +130,7 @@
     <div class="workspace-head-copy">
       <p class="section-kicker">交互实验台</p>
       <h2 class="section-title">运行、观察、对照</h2>
-      <p class="workspace-desc">在右侧「模拟控制」中调整参数并运行；3D 帧、实时曲线与引擎步数同步更新。</p>
+      <p class="workspace-desc">在右侧「模拟控制」侧栏中调整参数并运行；3D 帧、实时曲线与引擎步数同步更新。</p>
     </div>
     <button class="btn btn-secondary config-toggle" type="button" id="configToggle" aria-controls="configPanel" aria-expanded="true" aria-label="收起模拟控制" title="收起模拟控制">
       <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
@@ -138,11 +138,6 @@
       <svg class="icon config-toggle-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
     </button>
   </div>
-
-  <button class="config-reopen" id="configReopen" type="button" aria-controls="configPanel" aria-expanded="false" aria-label="展开模拟控制" title="展开模拟控制">
-    <svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>
-    <span class="config-reopen-text">模拟控制</span>
-  </button>
 
   <div class="banner banner-error" id="errorBanner" role="alert" hidden>
     <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>
@@ -185,8 +180,7 @@
     </div>
   </div>
 
-  <div class="lab-shell" id="labShell">
-    <div class="lab-main">
+  <div class="lab-main" id="labMain">
       <div class="lab-3d-col">
         <section class="viewer-card card" id="viewerCard" aria-label="3D 分子结构">
           <header class="card-head viewer-head">
@@ -265,20 +259,68 @@
       </section>
     </div>
 
-    <aside class="config-panel card" id="configPanel" aria-label="模拟控制">
-      <header class="config-panel-head">
-        <div class="card-head-title">
-          <span class="card-head-icon tint-green"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
-          <div>
-            <h3>模拟控制</h3>
-            <p class="card-head-sub">运行 · 参数 · 设置 · 日志</p>
-          </div>
+
+  <section class="result-panel card" id="resultPanel" hidden aria-label="运行结果">
+    <header class="result-head">
+      <div class="result-head-title">
+        <span class="result-badge"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg></span>
+        <div>
+          <h3>运行完成</h3>
+          <p class="card-head-sub" id="resultSub">模拟已结束，结果已归档。</p>
         </div>
-        <button class="icon-btn config-close" type="button" id="configClose" aria-label="收起模拟控制" title="收起模拟控制">
-          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </div>
+      <div class="result-actions">
+        <a class="btn btn-primary" id="resultLink" href="#" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
+          查看完整结果页
+        </a>
+      </div>
+    </header>
+    <div class="result-body">
+      <div class="result-block">
+        <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg> 汇总指标</h4>
+        <div class="summary-metrics" id="summaryMetrics"></div>
+      </div>
+      <div class="result-block">
+        <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> 自检结果</h4>
+        <div class="checks-list" id="checksList"></div>
+      </div>
+    </div>
+    <div class="result-downloads" id="downloadLinks">
+      <span class="downloads-label"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> 下载归档</span>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="run.json" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> run.json
+      </a>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="observables.json" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> observables.json
+      </a>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="trajectory.pdb" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> trajectory.pdb
+      </a>
+      <a class="btn btn-ghost btn-sm download-btn" data-download="run.log" href="#" download>
+        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> run.log
+      </a>
+      <span class="result-note" id="resultNote"></span>
+    </div>
+  </section>
+</section>
+
+<script id="page-data" type="application/json">{{ page_data_json | default({"lesson": lesson_data, "scenario": scenario_data} | tojson) | safe }}</script>
+{% endblock %}
+
+{% block right_sidebar %}
+  <button class="control-toggle" id="configHandle" type="button" aria-controls="configPanel" aria-expanded="true" aria-label="收起模拟控制" title="收起模拟控制">
+    <svg class="icon control-toggle-icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  </button>
+  <aside class="control-sidebar" id="configPanel" aria-label="模拟控制">
+    <div class="control-sidebar-inner">
+      <header class="control-sidebar-head">
+        <p class="side-eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg> 模拟控制</p>
+        <button class="icon-btn control-close" type="button" id="configClose" aria-label="收起模拟控制" title="收起模拟控制">
+          <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
         </button>
       </header>
-      <div class="config-panel-body">
+      <div class="control-sidebar-body">
         <section class="control-deck" aria-label="运行控制">
           <div class="frame-row">
             <span class="frame-count" id="frameProgressLabel" aria-describedby="stepLabel">帧 1 / {{ quick_total_frames }}</span>
@@ -362,60 +404,12 @@
           <div class="log-list" id="logList" aria-live="off"></div>
         </details>
       </div>
-    </aside>
-  </div>
-
+    </div>
+  </aside>
   <div class="config-backdrop" id="configBackdrop" aria-hidden="true"></div>
-
-  <section class="result-panel card" id="resultPanel" hidden aria-label="运行结果">
-    <header class="result-head">
-      <div class="result-head-title">
-        <span class="result-badge"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg></span>
-        <div>
-          <h3>运行完成</h3>
-          <p class="card-head-sub" id="resultSub">模拟已结束，结果已归档。</p>
-        </div>
-      </div>
-      <div class="result-actions">
-        <a class="btn btn-primary" id="resultLink" href="#" hidden>
-          <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg>
-          查看完整结果页
-        </a>
-      </div>
-    </header>
-    <div class="result-body">
-      <div class="result-block">
-        <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg> 汇总指标</h4>
-        <div class="summary-metrics" id="summaryMetrics"></div>
-      </div>
-      <div class="result-block">
-        <h4 class="result-block-title"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"></use></svg> 自检结果</h4>
-        <div class="checks-list" id="checksList"></div>
-      </div>
-    </div>
-    <div class="result-downloads" id="downloadLinks">
-      <span class="downloads-label"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg> 下载归档</span>
-      <a class="btn btn-ghost btn-sm download-btn" data-download="run.json" href="#" download>
-        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> run.json
-      </a>
-      <a class="btn btn-ghost btn-sm download-btn" data-download="observables.json" href="#" download>
-        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> observables.json
-      </a>
-      <a class="btn btn-ghost btn-sm download-btn" data-download="trajectory.pdb" href="#" download>
-        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> trajectory.pdb
-      </a>
-      <a class="btn btn-ghost btn-sm download-btn" data-download="run.log" href="#" download>
-        <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg> run.log
-      </a>
-      <span class="result-note" id="resultNote"></span>
-    </div>
-  </section>
-</section>
-
-<script id="page-data" type="application/json">{{ page_data_json | default({"lesson": lesson_data, "scenario": scenario_data} | tojson) | safe }}</script>
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/vendor/molstar.js?v=4"></script>
-<script type="module" src="/static/lesson.js?v=4"></script>
+<script src="/static/vendor/molstar.js?v=5"></script>
+<script type="module" src="/static/lesson.js?v=5"></script>
 {% endblock %}
