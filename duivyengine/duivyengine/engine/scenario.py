@@ -1052,6 +1052,7 @@ class ScenarioRunner:
         dt: float | None = None,
         seed: int | None = None,
         sample_stride: int | None = None,
+        frame_stride: int | None = None,
     ) -> None:
         if isinstance(scenario, Mapping):
             scenario = Scenario.from_dict(scenario)
@@ -1065,6 +1066,7 @@ class ScenarioRunner:
             dt=dt,
             seed=seed,
             sample_stride=sample_stride,
+            frame_stride=frame_stride,
         )
         self.total_steps = self.simulation.total_steps
         self.sample_stride = int(self.simulation.sample_stride)
@@ -1471,6 +1473,8 @@ class ScenarioRunner:
             "dt": float(self.simulation.dt),
             "seed": int(self.simulation.seed),
             "ensemble": str(self.simulation.ensemble),
+            "sample_stride": int(self.sample_stride),
+            "frame_stride": int(self.frame_stride),
             "scenario": scenario_public,
             "overrides": copy.deepcopy(self.overrides),
             "summary": summary,

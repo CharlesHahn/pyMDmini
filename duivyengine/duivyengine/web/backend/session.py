@@ -489,6 +489,18 @@ class SessionManager:
             raise InvalidRequest(f"dt must be no greater than {MAX_DT:g} ps")
         return value
 
+    @staticmethod
+    def _validate_frame_stride(frame_stride: Any) -> int | None:
+        if frame_stride is None:
+            return None
+        if isinstance(frame_stride, bool) or not isinstance(frame_stride, int):
+            raise InvalidRequest("frame_stride must be an integer")
+        if frame_stride < 1 or frame_stride > MAX_STEPS:
+            raise InvalidRequest(
+                f"frame_stride must be an integer between 1 and {MAX_STEPS:,}"
+            )
+        return frame_stride
+
     # -- run ids -----------------------------------------------------------
     def _allocate_run_id(self, scenario_id: str) -> str:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -553,6 +565,7 @@ class SessionManager:
         seed: Any = None,
         dt: Any = None,
         demo_fps: Any = None,
+        frame_stride: Any = None,
     ) -> WebSession:
         if not isinstance(scenario_id, str) or not scenario_id.strip():
             raise InvalidRequest("scenario_id must be a non-empty string")
@@ -562,6 +575,7 @@ class SessionManager:
         steps_value = self._validate_steps(steps)
         seed_value = self._validate_seed(seed)
         dt_value = self._validate_dt(dt)
+        frame_stride_value = self._validate_frame_stride(frame_stride)
         run_defaults = getattr(scenario, "run", None)
         if not isinstance(run_defaults, dict):
             try:
@@ -574,7 +588,10 @@ class SessionManager:
             demo_fps_value = resolve_demo_fps(demo_fps, run_defaults)
         except ValueError as exc:
             raise InvalidRequest(str(exc)) from None
-        frame_stride = coerce_frame_stride(run_defaults.get("frame_stride"), 1)
+        if frame_stride_value is None:
+            frame_stride = coerce_frame_stride(run_defaults.get("frame_stride"), 1)
+        else:
+            frame_stride = frame_stride_value
         total_steps = steps_value if steps_value is not None else run_defaults.get("steps", 1)
         try:
             total_steps_int = int(total_steps)

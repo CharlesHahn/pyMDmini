@@ -304,6 +304,63 @@ def test_cli_run_errors(tmp_path: Path, monkeypatch, capsys):
     assert exc.value.code not in (0, None)
 
 
+def test_cli_run_frame_stride_and_nstxout_alias(tmp_path: Path, capsys):
+    out_dir = tmp_path / "frame_stride"
+    rc = main(
+        [
+            "run",
+            "03_bond",
+            "-o",
+            str(out_dir),
+            "--steps",
+            "20",
+            "--frame-stride",
+            "5",
+            "--quiet",
+        ]
+    )
+    assert rc == 0
+    run = json.loads((out_dir / "run.json").read_text(encoding="utf-8"))
+    assert run["steps"] == 20
+    assert run["frame_stride"] == 5 and run["sample_stride"] == 5
+    assert run["n_frames"] == run["n_samples"] == 5
+    assert (out_dir / "trajectory.pdb").read_text(encoding="utf-8").count("ENDMDL") == 5
+
+    alias_dir = tmp_path / "nstxout"
+    rc = main(
+        [
+            "run",
+            "03_bond",
+            "-o",
+            str(alias_dir),
+            "--steps",
+            "20",
+            "--nstxout",
+            "4",
+            "--quiet",
+        ]
+    )
+    assert rc == 0
+    run_alias = json.loads((alias_dir / "run.json").read_text(encoding="utf-8"))
+    assert run_alias["frame_stride"] == 4 and run_alias["n_frames"] == 6
+
+    for bad_stride in ("0", "-2"):
+        with pytest.raises(SystemExit) as exc:
+            main(
+                [
+                    "run",
+                    "03_bond",
+                    "-o",
+                    str(tmp_path / f"bad_{bad_stride}"),
+                    "--steps",
+                    "20",
+                    "--frame-stride",
+                    bad_stride,
+                ]
+            )
+        assert exc.value.code not in (0, None)
+
+
 def test_cli_validate(capsys):
     assert main(["validate"]) == 0
     out = capsys.readouterr().out
@@ -859,6 +916,13 @@ def test_session_invalid_requests(client):
         {"scenario_id": "03_bond", "dt": -0.001},
         {"scenario_id": "03_bond", "dt": "small"},
         {"scenario_id": "03_bond", "seed": "x"},
+        {"scenario_id": "03_bond", "frame_stride": 0},
+        {"scenario_id": "03_bond", "frame_stride": -5},
+        {"scenario_id": "03_bond", "frame_stride": "5"},
+        {"scenario_id": "03_bond", "frame_stride": 2.5},
+        {"scenario_id": "03_bond", "frame_stride": True},
+        {"scenario_id": "03_bond", "frame_stride": MAX_STEPS + 1},
+        {"scenario_id": "03_bond", "steps": MAX_FRAMES, "frame_stride": 1},
         {"scenario_id": ""},
         {},
     ]
@@ -2558,6 +2622,57 @@ def test_set_fps_control_updates_state_and_pacing(client):
         == 200
     )
     assert client.get(f"/api/sessions/{paused_id}/state").json()["demo_fps"] == 15
+
+
+def test_session_custom_frame_stride_alignment_and_archive(client, runs_dir: Path):
+    response = client.post(
+        "/api/sessions",
+        json={"scenario_id": "03_bond", "steps": 10, "frame_stride": 4, "demo_fps": 0},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["total_steps"] == 10
+    assert payload["frame_stride"] == 4
+    assert payload["total_frames"] == 1 + math.ceil(10 / 4) == 4
+    session_id = payload["session_id"]
+    state = client.get(f"/api/sessions/{session_id}/state").json()
+    assert state["frame_stride"] == 4 and state["total_frames"] == 4
+    assert state["status"] == "ready" and len(state["samples"]) == 1
+
+    assert (
+        client.post(f"/api/sessions/{session_id}/control", json={"action": "start"}).status_code
+        == 200
+    )
+    final_state = _wait_until(
+        lambda: (lambda current: current if current["status"] in ("finished", "error") else None)(
+            client.get(f"/api/sessions/{session_id}/state").json()
+        )
+    )
+    assert final_state["status"] == "finished", final_state.get("error")
+    assert final_state["step"] == 10
+    assert final_state["frame_count"] == final_state["total_frames"] == 4
+    assert final_state["frame_index"] == 3
+    assert len(final_state["samples"]) == 4
+    assert [sample["step"] for sample in final_state["samples"]] == [0, 4, 8, 10]
+
+    run_dir = runs_dir / final_state["run_id"]
+    run_json = _strict_json_loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    assert run_json["frame_stride"] == 4 and run_json["sample_stride"] == 4
+    assert run_json["n_frames"] == run_json["n_samples"] == 4
+    observables = _strict_json_loads(
+        (run_dir / "observables.json").read_text(encoding="utf-8")
+    )
+    assert len(observables) == 4
+    assert (run_dir / "trajectory.pdb").read_text(encoding="utf-8").count("ENDMDL") == 4
+
+    # Omitting frame_stride keeps the scenario default (03_bond default is 10 steps/frame).
+    default_response = client.post(
+        "/api/sessions",
+        json={"scenario_id": "03_bond", "steps": 20, "demo_fps": 0},
+    )
+    assert default_response.status_code == 200, default_response.text
+    assert default_response.json()["frame_stride"] == 10
+    assert default_response.json()["total_frames"] == 3
 
 
 def test_external_content_sample_stride_override_and_demo_fps(tmp_path: Path):

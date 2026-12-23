@@ -78,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--steps", type=int, default=None, metavar="N", help="override number of steps")
     p_run.add_argument("--seed", type=int, default=None, metavar="N", help="override random seed")
     p_run.add_argument("--dt", type=float, default=None, metavar="X", help="override time step in ps")
+    p_run.add_argument(
+        "--frame-stride",
+        "--nstxout",
+        dest="frame_stride",
+        type=int,
+        default=None,
+        metavar="N",
+        help="override output interval in steps (write one frame per N steps; GROMACS nstxout style)",
+    )
     p_run.add_argument("--set", dest="sets", action="append", default=None, metavar="KEY=VALUE", help="override a scenario parameter (repeatable)")
     p_run.add_argument("--content", action="append", default=None, metavar="DIR", help=content_help)
     p_run.add_argument("--quiet", action="store_true", help="suppress progress output")
@@ -443,6 +452,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         )
     if args.seed is not None and not (0 <= args.seed <= MAX_SEED):
         raise SystemExit(f"error: --seed must be an integer between 0 and {MAX_SEED}")
+    if args.frame_stride is not None and not (1 <= args.frame_stride <= MAX_STEPS):
+        raise SystemExit(
+            f"error: --frame-stride must be an integer between 1 and {MAX_STEPS:,}"
+        )
 
     output = Path(args.output).expanduser() if args.output else _default_output_dir(args.scenario_id)
     if output.exists() and not output.is_dir():
@@ -457,6 +470,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
             steps=args.steps,
             dt=args.dt,
             seed=args.seed,
+            sample_stride=args.frame_stride,
+            frame_stride=args.frame_stride,
         )
     except Exception as exc:
         raise SystemExit(f"error: {exc}") from None

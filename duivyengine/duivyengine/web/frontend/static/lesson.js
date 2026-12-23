@@ -10,9 +10,9 @@ import {
   sanitizeText,
   toFiniteNumber,
   showToast,
-} from "./app.js?v=5";
-import { createChartBoard } from "./charts.js?v=5";
-import { StructureViewer, countPdbAtoms } from "./viewer.js?v=5";
+} from "./app.js?v=6";
+import { createChartBoard } from "./charts.js?v=6";
+import { StructureViewer, countPdbAtoms } from "./viewer.js?v=6";
 
 const POLL_PAUSED_MS = 120;
 const POLL_ERROR_MS = 900;
@@ -23,6 +23,7 @@ const FPS_SYNC_DEBOUNCE_MS = 180;
 const MAX_STEPS = 100000;
 const MAX_SEED = 4294967295;
 const MAX_DT = 1.0;
+const MAX_FRAMES = 10000;
 
 const STATUS_LABELS = Object.assign(Object.create(null), {
   ready: "就绪",
@@ -174,10 +175,16 @@ function collectEls() {
     optSteps: byId("optSteps"),
     optSeed: byId("optSeed"),
     optDt: byId("optDt"),
+    optFrameStride: byId("optFrameStride"),
+    btnFrameStrideReset: byId("btnFrameStrideReset"),
     optDemoFpsNum: byId("optDemoFpsNum"),
     fpsHint: byId("fpsHint"),
     stepsFrameHint: byId("stepsFrameHint"),
+    frameStrideHint: byId("frameStrideHint"),
+    runSettingsError: byId("runSettingsError"),
+    runSettingsSummary: byId("runSettingsSummary"),
     quickFrameStride: byId("quickFrameStride"),
+    quickFrameInterval: byId("quickFrameInterval"),
     quickTotalFrames: byId("quickTotalFrames"),
     quickDemoFps: byId("quickDemoFps"),
     logDetails: byId("logDetails"),
@@ -240,16 +247,98 @@ function computeTotalFrames(steps, stride) {
   return 1 + Math.ceil(stepCount / frameStride);
 }
 
+function formatCompactNumber(value, digits = 6) {
+  const num = toFiniteNumber(value);
+  if (num === null) return "—";
+  if (num === 0) return "0";
+  return String(Number(num.toPrecision(digits)));
+}
+
+function formatDemoSeconds(value) {
+  const num = toFiniteNumber(value);
+  if (num === null || !(num > 0)) return "—";
+  return String(Math.round(num * 10) / 10);
+}
+
+function parseRunSettingInputs() {
+  const rawSteps = els.optSteps ? els.optSteps.value.trim() : "";
+  const rawSeed = els.optSeed ? els.optSeed.value.trim() : "";
+  const rawDt = els.optDt ? els.optDt.value.trim() : "";
+  const rawStride = els.optFrameStride ? els.optFrameStride.value.trim() : "";
+  return {
+    rawSteps,
+    rawSeed,
+    rawDt,
+    rawStride,
+    steps: Number(rawSteps),
+    seed: Number(rawSeed),
+    dt: Number(rawDt),
+    frameStride: Number(rawStride),
+  };
+}
+
+function runSettingsIssue(parsed) {
+  if (
+    !parsed.rawSteps ||
+    !Number.isFinite(parsed.steps) ||
+    !Number.isInteger(parsed.steps) ||
+    parsed.steps < 1 ||
+    parsed.steps > MAX_STEPS
+  ) {
+    return { field: "steps", message: `总步数需为 1–${MAX_STEPS} 的整数。` };
+  }
+  if (
+    !parsed.rawSeed ||
+    !Number.isFinite(parsed.seed) ||
+    !Number.isInteger(parsed.seed) ||
+    parsed.seed < 0 ||
+    parsed.seed > MAX_SEED
+  ) {
+    return { field: "seed", message: `随机种子需为 0–${MAX_SEED} 的整数。` };
+  }
+  if (!parsed.rawDt || !Number.isFinite(parsed.dt) || parsed.dt <= 0 || parsed.dt > MAX_DT) {
+    return { field: "dt", message: "时间步长 dt 需满足 0 < dt ≤ 1 ps。" };
+  }
+  if (
+    !parsed.rawStride ||
+    !Number.isFinite(parsed.frameStride) ||
+    !Number.isInteger(parsed.frameStride) ||
+    parsed.frameStride < 1 ||
+    parsed.frameStride > MAX_STEPS
+  ) {
+    return {
+      field: "frameStride",
+      message: `输出间隔需为 1–${MAX_STEPS} 的整数（步/帧）。`,
+    };
+  }
+  const totalFrames = computeTotalFrames(parsed.steps, parsed.frameStride);
+  if (totalFrames > MAX_FRAMES) {
+    return {
+      field: "frameStride",
+      message: `总帧数 ${totalFrames} 超过上限 ${MAX_FRAMES}，请增大输出间隔或减少总步数。`,
+    };
+  }
+  return null;
+}
+
+function updateStrideChipState(stride) {
+  for (const chip of document.querySelectorAll(".stride-chip")) {
+    const active = Number(chip.dataset.stride) === stride;
+    chip.classList.toggle("is-active", active);
+    chip.setAttribute("aria-pressed", String(active));
+  }
+}
+
+function setFrameStrideValue(value) {
+  if (!els.optFrameStride) return;
+  els.optFrameStride.value = String(value);
+  updateDirtyState();
+}
+
 function currentTotalFrames() {
   if (state.totalFrames > 0) return state.totalFrames;
   const total = state.totalSteps > 0 ? state.totalSteps : state.runDefaults.steps;
   return computeTotalFrames(total, state.frameStride);
-}
-
-function previewTotalFrames() {
-  const steps = toFiniteNumber(els.optSteps && els.optSteps.value);
-  if (steps === null || steps < 1) return 1;
-  return computeTotalFrames(Math.round(steps), state.frameStride);
 }
 
 function displayFrameShown(index) {
@@ -263,17 +352,56 @@ function displayFrameShown(index) {
 }
 
 function refreshQuickFrameInfo() {
-  const dirty = state.dirty;
-  const total = state.sessionId && !dirty && state.totalFrames > 0 ? state.totalFrames : previewTotalFrames();
-  if (els.quickFrameStride) els.quickFrameStride.textContent = String(state.frameStride);
+  const parsed = parseRunSettingInputs();
+  const issue = runSettingsIssue(parsed);
+  const activeClean = !!(state.sessionId && !state.dirty && state.totalFrames > 0);
+  const previewSteps =
+    Number.isFinite(parsed.steps) && Number.isInteger(parsed.steps) && parsed.steps >= 1
+      ? parsed.steps
+      : state.runDefaults.steps;
+  const previewStride =
+    Number.isFinite(parsed.frameStride) &&
+    Number.isInteger(parsed.frameStride) &&
+    parsed.frameStride >= 1
+      ? parsed.frameStride
+      : state.runDefaults.frameStride || 1;
+  const previewDt =
+    Number.isFinite(parsed.dt) && parsed.dt > 0 ? parsed.dt : state.runDefaults.dt;
+  const total = activeClean ? state.totalFrames : computeTotalFrames(previewSteps, previewStride);
+  const shownStride = activeClean ? state.frameStride : previewStride;
+  const shownInterval = shownStride * previewDt;
+  const shownTime = activeClean
+    ? (state.totalSteps || previewSteps) * previewDt
+    : previewSteps * previewDt;
+  const demoSeconds = total / Math.max(1, state.demoFps);
+  if (els.quickFrameStride) els.quickFrameStride.textContent = String(shownStride);
+  if (els.quickFrameInterval) {
+    els.quickFrameInterval.textContent = formatCompactNumber(shownInterval);
+  }
   if (els.quickTotalFrames) els.quickTotalFrames.textContent = String(total);
   if (els.quickDemoFps) els.quickDemoFps.textContent = String(state.demoFps);
   if (els.stepsFrameHint) {
-    els.stepsFrameHint.textContent = `每帧 ${state.frameStride} 步 · 共 ${total} 帧`;
+    els.stepsFrameHint.textContent = `每 ${shownStride} 步一帧 · 共 ${total} 帧`;
+  }
+  if (els.frameStrideHint) {
+    els.frameStrideHint.textContent = `每 ${shownStride} 步输出 1 帧（≈ ${formatCompactNumber(shownInterval)} ps · 类似 GROMACS nstxout）`;
+  }
+  if (els.runSettingsSummary) {
+    els.runSettingsSummary.textContent = `共 ${total} 帧（含初始帧）· 总时长 ${formatCompactNumber(shownTime)} ps · 演示约 ${formatDemoSeconds(demoSeconds)} s（${state.demoFps} fps）`;
+  }
+  if (els.runSettingsError) {
+    if (issue) {
+      els.runSettingsError.textContent = issue.message;
+      els.runSettingsError.hidden = false;
+    } else {
+      els.runSettingsError.textContent = "";
+      els.runSettingsError.hidden = true;
+    }
   }
   if (els.fpsHint) {
-    els.fpsHint.textContent = `每秒播放/推进的帧数；每帧 = ${state.frameStride} 步（3D 与曲线同步更新）。`;
+    els.fpsHint.textContent = `每秒播放/推进的帧数；每帧 = ${shownStride} 步（3D 与曲线同步更新）。`;
   }
+  updateStrideChipState(shownStride);
 }
 
 function chartsFrameSummary() {
@@ -296,6 +424,7 @@ function applyDemoFpsUi(value, options = {}) {
   if (els.fpsHint) {
     els.fpsHint.textContent = `每秒播放/推进的帧数；每帧 = ${state.frameStride} 步（3D 与曲线同步更新）。`;
   }
+  refreshQuickFrameInfo();
   if (options.userInitiated && fps !== prev) {
     state.fpsTouched = true;
     if (state.sessionId && ["ready", "running", "paused"].includes(state.status)) {
@@ -552,11 +681,27 @@ function initRunSettings() {
   if (els.optSteps) els.optSteps.value = String(state.runDefaults.steps);
   if (els.optSeed) els.optSeed.value = String(state.runDefaults.seed);
   if (els.optDt) els.optDt.value = String(state.runDefaults.dt);
+  if (els.optFrameStride) els.optFrameStride.value = String(state.runDefaults.frameStride);
+  if (els.btnFrameStrideReset) {
+    els.btnFrameStrideReset.textContent = `恢复默认（${state.runDefaults.frameStride}）`;
+    els.btnFrameStrideReset.title = `恢复课程默认输出间隔（${state.runDefaults.frameStride} 步/帧）`;
+  }
   if (els.optDemoFpsNum) els.optDemoFpsNum.value = String(demoFps);
-  for (const input of [els.optSteps, els.optSeed, els.optDt]) {
+  for (const input of [els.optSteps, els.optSeed, els.optDt, els.optFrameStride]) {
     if (!input) continue;
     input.addEventListener("input", handleRunSettingEdited);
     input.addEventListener("change", handleRunSettingEdited);
+  }
+  for (const chip of document.querySelectorAll(".stride-chip")) {
+    chip.addEventListener("click", () => {
+      const value = Number(chip.dataset.stride);
+      if (Number.isInteger(value) && value >= 1) setFrameStrideValue(value);
+    });
+  }
+  if (els.btnFrameStrideReset) {
+    els.btnFrameStrideReset.addEventListener("click", () => {
+      setFrameStrideValue(state.runDefaults.frameStride);
+    });
   }
   if (els.optDemoFpsNum) {
     els.optDemoFpsNum.addEventListener("input", handleFpsNumberInput);
@@ -599,25 +744,13 @@ function collectParameters() {
 }
 
 function collectRunSettings(showErrors = false) {
-  const stepsRaw = els.optSteps ? els.optSteps.value.trim() : "";
-  const seedRaw = els.optSeed ? els.optSeed.value.trim() : "";
-  const dtRaw = els.optDt ? els.optDt.value.trim() : "";
-  const steps = Number(stepsRaw);
-  const seed = Number(seedRaw);
-  const dt = Number(dtRaw);
-  if (!stepsRaw || !Number.isFinite(steps) || !Number.isInteger(steps) || steps < 1 || steps > MAX_STEPS) {
-    if (showErrors) showToast(`总步数需为 1–${MAX_STEPS} 的整数。`, { type: "error" });
+  const parsed = parseRunSettingInputs();
+  const issue = runSettingsIssue(parsed);
+  if (issue) {
+    if (showErrors) showToast(issue.message, { type: "error" });
     return null;
   }
-  if (!seedRaw || !Number.isFinite(seed) || !Number.isInteger(seed) || seed < 0 || seed > MAX_SEED) {
-    if (showErrors) showToast(`随机种子需为 0–${MAX_SEED} 的整数。`, { type: "error" });
-    return null;
-  }
-  if (!dtRaw || !Number.isFinite(dt) || dt <= 0 || dt > MAX_DT) {
-    if (showErrors) showToast("时间步长 dt 需满足 0 < dt ≤ 1 ps。", { type: "error" });
-    return null;
-  }
-  return { steps, seed, dt };
+  return { steps: parsed.steps, seed: parsed.seed, dt: parsed.dt, frameStride: parsed.frameStride };
 }
 
 function configSignature(config) {
@@ -629,6 +762,7 @@ function configSignature(config) {
     steps: config.steps,
     seed: config.seed,
     dt: Number(config.dt),
+    frameStride: config.frameStride,
   });
 }
 
@@ -636,7 +770,13 @@ function isDirty() {
   if (!state.baseline) return false;
   const settings = collectRunSettings(false);
   if (!settings) return true;
-  const config = { parameters: collectParameters(), steps: settings.steps, seed: settings.seed, dt: settings.dt };
+  const config = {
+    parameters: collectParameters(),
+    steps: settings.steps,
+    seed: settings.seed,
+    dt: settings.dt,
+    frameStride: settings.frameStride,
+  };
   return configSignature(config) !== configSignature(state.baseline);
 }
 
@@ -738,6 +878,8 @@ function refreshControls() {
   const ready = status === "ready";
   const terminal = ["finished", "error", "cancelled"].includes(status);
   const dirty = state.dirty;
+  const settingsIssue = runSettingsIssue(parseRunSettingInputs());
+  const invalidSettings = !!settingsIssue;
 
   if (els.btnPrimary) {
     let label = "开始";
@@ -776,6 +918,10 @@ function refreshControls() {
       action = "start";
       title = status === "finished" ? "按当前配置重新运行" : "按当前配置重新开始运行";
     }
+    if (invalidSettings && !running && !busy && status) {
+      disabled = true;
+      title = settingsIssue.message;
+    }
     els.btnPrimary.disabled = disabled;
     els.btnPrimary.classList.toggle("is-busy", disabled);
     els.btnPrimary.dataset.action = action;
@@ -788,20 +934,24 @@ function refreshControls() {
     els.btnPrimary.setAttribute("aria-label", ariaLabel);
   }
   if (els.btnStep) {
-    els.btnStep.disabled = busy || !(ready || paused) || dirty;
-    els.btnStep.title = dirty
-      ? "参数已修改：请先开始或重置以应用新参数"
-      : ready || paused
-        ? `单步：前进 1 帧（${state.frameStride} 步），同步刷新 3D 与曲线`
-        : `单步：仅在就绪或暂停时可前进 1 帧（${state.frameStride} 步）`;
+    els.btnStep.disabled = busy || !(ready || paused) || dirty || invalidSettings;
+    els.btnStep.title = invalidSettings
+      ? settingsIssue.message
+      : dirty
+        ? "参数已修改：请先开始或重置以应用新参数"
+        : ready || paused
+          ? `单步：前进 1 帧（${state.frameStride} 步），同步刷新 3D 与曲线`
+          : `单步：仅在就绪或暂停时可前进 1 帧（${state.frameStride} 步）`;
   }
   if (els.btnReset) {
-    els.btnReset.disabled = busy || !hasSession;
-    els.btnReset.title = dirty
-      ? "按当前配置重建会话并回到初始状态"
-      : running
-        ? "停止当前运行并重置到初始状态"
-        : "重置会话到初始状态";
+    els.btnReset.disabled = busy || !hasSession || invalidSettings;
+    els.btnReset.title = invalidSettings
+      ? settingsIssue.message
+      : dirty
+        ? "按当前配置重建会话并回到初始状态"
+        : running
+          ? "停止当前运行并重置到初始状态"
+          : "重置会话到初始状态";
   }
 }
 
@@ -2132,6 +2282,7 @@ async function createSession() {
       steps: settings.steps,
       seed: settings.seed,
       dt: settings.dt,
+      frame_stride: settings.frameStride,
       demo_fps: sentFps,
     });
     if (!res || !res.session_id) throw new Error("服务器未返回 session_id");
@@ -2162,6 +2313,7 @@ async function createSession() {
       steps: settings.steps,
       seed: settings.seed,
       dt: settings.dt,
+      frameStride: settings.frameStride,
     };
     resetSessionState();
     state.dirty = false;

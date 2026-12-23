@@ -4509,6 +4509,50 @@ def test_total_frames_matches_actual_frames_for_all_schedules():
     assert len(runner_zero.frames) == 1
 
 
+def test_frame_stride_override_controls_output_interval_and_archive(tmp_path: Path):
+    scenario = _timeline_scenario(steps=10, sample_stride=10, frame_stride=4)
+
+    runner = ScenarioRunner(scenario, sample_stride=6, frame_stride=6)
+    assert runner.frame_stride == runner.sample_stride == 6
+    assert runner.simulation.frame_stride == 6
+    assert runner.simulation.config["run"]["frame_stride"] == 6
+    assert runner.simulation.config["run"]["sample_stride"] == 6
+    assert runner.total_frames == 1 + math.ceil(10 / 6) == 3
+    while not runner.finished:
+        outcome = runner.step_once()
+        assert outcome.sampled == outcome.framed
+        assert len(runner.samples) == len(runner.frames)
+    assert [sample["step"] for sample in runner.samples] == [0, 6, 10]
+    assert [
+        int(frame.splitlines()[0].split()[-1]) for frame in runner.frames
+    ] == [0, 6, 10]
+    archived = json.loads(
+        (runner.write_run_dir(tmp_path / "custom") / "run.json").read_text(encoding="utf-8")
+    )
+    assert archived["frame_stride"] == 6 and archived["sample_stride"] == 6
+    assert archived["n_frames"] == archived["n_samples"] == 3
+
+    direct = Simulation(scenario, steps=10, sample_stride=6, frame_stride=6)
+    assert direct.frame_stride == direct.sample_stride == 6
+    assert direct.config["run"]["frame_stride"] == 6
+
+    dense = ScenarioRunner(
+        _timeline_scenario(steps=4, sample_stride=10, frame_stride=4),
+        sample_stride=1,
+        frame_stride=1,
+    )
+    dense.run()
+    assert dense.total_frames == 5
+    assert [sample["step"] for sample in dense.samples] == [0, 1, 2, 3, 4]
+    assert len(dense.frames) == 5
+
+    for bad_stride in (0, -1, 1.5, 2.0, "3", True):
+        with pytest.raises(ValueError):
+            Simulation(scenario, frame_stride=bad_stride)  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            ScenarioRunner(scenario, frame_stride=bad_stride)  # type: ignore[arg-type]
+
+
 def test_demo_fps_validation_and_public_metadata():
     base = _timeline_scenario(steps=5, sample_stride=2, frame_stride=2)
     assert "demo_fps" not in base.run

@@ -15,12 +15,16 @@
 {% set fps_raw = run_cfg.demo_fps | default(10) | int %}
 {% set demo_fps = fps_raw if fps_raw >= 1 else 10 %}
 {% set demo_fps = demo_fps if demo_fps <= 30 else 30 %}
+{% set dt_raw = run_cfg.dt | default(0.001) | float %}
+{% set quick_frame_interval = frame_stride * dt_raw %}
+{% set quick_total_time = steps_raw * dt_raw %}
+{% set quick_demo_seconds = quick_total_frames / demo_fps %}
 
 {% block title %}{{ lesson_data.title | default(scenario_data.title | default('课程')) }} · DuIvyEngine{% endblock %}
 {% block body_class %}lesson-page{% endblock %}
 
 {% block styles %}
-<link rel="stylesheet" href="/static/vendor/molstar.css?v=5">
+<link rel="stylesheet" href="/static/vendor/molstar.css?v=6">
 {% endblock %}
 
 {% block main %}
@@ -76,7 +80,8 @@
       <div class="quick-row"><dt>系综</dt><dd><span class="pill pill-ensemble">{{ ensemble }}</span></dd></div>
       <div class="quick-row"><dt>总步数</dt><dd>{{ run_cfg.steps | default('—') }}</dd></div>
       <div class="quick-row"><dt>时间步长 dt</dt><dd>{{ run_cfg.dt | default('—') }} <small>ps</small></dd></div>
-      <div class="quick-row"><dt>每帧步数</dt><dd><span id="quickFrameStride">{{ frame_stride }}</span> 步</dd></div>
+      <div class="quick-row"><dt>输出间隔</dt><dd><span id="quickFrameStride">{{ frame_stride }}</span> 步/帧</dd></div>
+      <div class="quick-row"><dt>帧间隔</dt><dd><span id="quickFrameInterval">{{ quick_frame_interval | round(6) }}</span> <small>ps</small></dd></div>
       <div class="quick-row"><dt>总帧数</dt><dd><span id="quickTotalFrames">{{ quick_total_frames }}</span> 帧</dd></div>
       <div class="quick-row"><dt>演示帧率</dt><dd><span id="quickDemoFps">{{ demo_fps }}</span> fps</dd></div>
       <div class="quick-row"><dt>随机种子</dt><dd class="mono">{{ run_cfg.seed | default('—') }}</dd></div>
@@ -381,7 +386,7 @@
             <div class="field">
               <label class="field-label" for="optSteps">总步数 <span class="field-sub">steps</span></label>
               <input class="text-input" type="number" id="optSteps" min="1" max="100000" step="1" value="{{ run_cfg.steps | default(1000) }}" inputmode="numeric">
-              <span class="field-hint" id="stepsFrameHint">每帧 {{ frame_stride }} 步 · 共 {{ quick_total_frames }} 帧</span>
+              <span class="field-hint" id="stepsFrameHint">每 {{ frame_stride }} 步一帧 · 共 {{ quick_total_frames }} 帧</span>
             </div>
             <div class="field">
               <label class="field-label" for="optSeed">随机种子 <span class="field-sub">seed</span></label>
@@ -390,6 +395,25 @@
             <div class="field run-settings-wide">
               <label class="field-label" for="optDt">时间步长 <span class="field-sub">dt · ps</span></label>
               <input class="text-input" type="number" id="optDt" min="0.000001" max="1" step="0.0001" value="{{ run_cfg.dt | default(0.001) }}" inputmode="decimal">
+            </div>
+            <div class="field run-settings-wide">
+              <div class="field-label-row">
+                <label class="field-label" for="optFrameStride">输出间隔 <span class="field-sub">步/帧</span></label>
+                <button class="link-btn run-setting-reset" type="button" id="btnFrameStrideReset" title="恢复课程默认输出间隔（{{ frame_stride }} 步/帧）">恢复默认（{{ frame_stride }}）</button>
+              </div>
+              <div class="stride-row">
+                <input class="text-input stride-input" type="number" id="optFrameStride" min="1" max="100000" step="1" value="{{ frame_stride }}" inputmode="numeric" aria-describedby="frameStrideHint runSettingsError">
+                <div class="stride-presets" role="group" aria-label="快捷输出间隔（步/帧）">
+                  <button class="stride-chip" type="button" data-stride="1" aria-pressed="false">1</button>
+                  <button class="stride-chip" type="button" data-stride="5" aria-pressed="false">5</button>
+                  <button class="stride-chip" type="button" data-stride="10" aria-pressed="false">10</button>
+                  <button class="stride-chip" type="button" data-stride="20" aria-pressed="false">20</button>
+                  <button class="stride-chip" type="button" data-stride="50" aria-pressed="false">50</button>
+                </div>
+              </div>
+              <span class="field-hint" id="frameStrideHint">每 {{ frame_stride }} 步输出 1 帧（≈ {{ quick_frame_interval | round(6) }} ps · 类似 GROMACS nstxout）</span>
+              <span class="field-hint field-error" id="runSettingsError" hidden></span>
+              <span class="field-hint" id="runSettingsSummary">共 {{ quick_total_frames }} 帧（含初始帧）· 总时长 {{ quick_total_time | round(6) }} ps · 演示约 {{ quick_demo_seconds | round(1) }} s（{{ demo_fps }} fps）</span>
             </div>
           </div>
         </section>
@@ -410,6 +434,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/vendor/molstar.js?v=5"></script>
-<script type="module" src="/static/lesson.js?v=5"></script>
+<script src="/static/vendor/molstar.js?v=6"></script>
+<script type="module" src="/static/lesson.js?v=6"></script>
 {% endblock %}

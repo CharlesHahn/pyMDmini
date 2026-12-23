@@ -11,9 +11,9 @@ import {
   toFiniteNumber,
   xLabelForSamples,
   xValueOfSample,
-} from "./app.js?v=5";
-import { createChartBoard } from "./charts.js?v=5";
-import { StructureViewer, countPdbAtoms } from "./viewer.js?v=5";
+} from "./app.js?v=6";
+import { createChartBoard } from "./charts.js?v=6";
+import { StructureViewer, countPdbAtoms } from "./viewer.js?v=6";
 
 const PLAY_INTERVAL_MS = 160;
 const FRAME_DEBOUNCE_MS = 35;

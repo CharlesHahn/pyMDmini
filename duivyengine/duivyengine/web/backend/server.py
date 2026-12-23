@@ -620,6 +620,7 @@ def create_app(
                 seed=body.get("seed"),
                 dt=body.get("dt"),
                 demo_fps=body.get("demo_fps"),
+                frame_stride=body.get("frame_stride"),
             )
         )
         worker = session.worker

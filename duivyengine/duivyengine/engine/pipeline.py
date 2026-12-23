@@ -264,6 +264,7 @@ class Simulation:
         dt: float | None = None,
         seed: int | None = None,
         sample_stride: int | None = None,
+        frame_stride: int | None = None,
     ) -> None:
         from .scenario import Scenario, ScenarioError  # local import avoids cycle
 
@@ -307,7 +308,22 @@ class Simulation:
         self.sample_stride = effective_sample_stride
         # Keep the effective runtime config consistent with the override.
         run_config["sample_stride"] = effective_sample_stride
-        self.frame_stride = int(run_config["frame_stride"])
+        if frame_stride is None:
+            effective_frame_stride = int(run_config["frame_stride"])
+        else:
+            if isinstance(frame_stride, bool) or not isinstance(
+                frame_stride, numbers.Integral
+            ):
+                raise ScenarioError(
+                    f"frame_stride must be a positive integer, got {frame_stride!r}"
+                )
+            effective_frame_stride = int(frame_stride)
+            if effective_frame_stride < 1:
+                raise ScenarioError(
+                    f"frame_stride must be a positive integer, got {frame_stride!r}"
+                )
+        self.frame_stride = effective_frame_stride
+        run_config["frame_stride"] = effective_frame_stride
         self.use_neighbor_list = bool(nonbonded_config["use_neighbor_list"])
         self.cutoff = (
             None

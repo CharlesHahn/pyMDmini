@@ -136,6 +136,7 @@ class SimulationWorker:
             steps=self._steps_override,
             dt=self._dt_override,
             seed=self._seed_override,
+            frame_stride=self._frame_stride,
             sample_stride=self._frame_stride,
         )
 

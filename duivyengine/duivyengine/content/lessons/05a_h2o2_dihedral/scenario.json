@@ -153,8 +153,8 @@
     "seed": 42,
     "ensemble": "NVE",
     "initial_temperature": null,
-    "sample_stride": 25,
-    "frame_stride": 25,
+    "sample_stride": 10,
+    "frame_stride": 10,
     "demo_fps": 16
   },
   "parameters": [

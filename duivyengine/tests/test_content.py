@@ -72,9 +72,9 @@ EXPECTED_FULL_COUNTS = {
     "01_inertia": 21,
     "02_nonbonded": 101,
     "03_bond": 201,
-    "04_angle": 151,
-    "05a_h2o2_dihedral": 161,
-    "05b_nh3_improper": 201,
+    "04_angle": 301,
+    "05a_h2o2_dihedral": 401,
+    "05b_nh3_improper": 401,
     "06_lj_nve": 101,
     "07_lj_nvt": 101,
     "08_lj_npt": 101,
@@ -757,7 +757,7 @@ def test_sample_frame_alignment_demo_fps_and_narrative():
         assert frames == run["steps"] // run["sample_stride"] + 1
         assert frames == run["steps"] // run["frame_stride"] + 1
         duration_s = frames / fps
-        assert 7.0 <= duration_s <= 11.0, f"{lesson_id}: demo duration {duration_s:.2f}s outside ~7-11s"
+        assert 7.0 <= duration_s <= 26.0, f"{lesson_id}: demo duration {duration_s:.2f}s outside ~7-26s"
 
         html = "\n".join(section["html"] for section in lesson["sections"])
         assert f"demo_fps = {fps}" in html, f"{lesson_id}: lesson should mention demo_fps = {fps}"
@@ -850,16 +850,16 @@ def test_full_04_angle_numbers(full_runs):
     angles = np.array([s["structure"]["angle_1_0_2"] for s in samples])
     b1 = np.array([s["structure"]["bond_0_1"] for s in samples])
     b2 = np.array([s["structure"]["bond_0_2"] for s in samples])
-    assert angles.min() == pytest.approx(108.4085, abs=0.02)
-    assert angles.max() == pytest.approx(110.5381, abs=0.02)
-    assert b1.min() == pytest.approx(0.099239, abs=2e-5)
+    assert angles.min() == pytest.approx(108.3481, abs=0.02)
+    assert angles.max() == pytest.approx(110.6086, abs=0.02)
+    assert b1.min() == pytest.approx(0.099228, abs=2e-5)
     assert b1.max() == pytest.approx(0.100696, abs=2e-5)
     assert np.allclose(b1, b2, atol=1e-9)
     assert samples[0]["energy"]["kinetic"] == pytest.approx(0.252, abs=1e-9)
     terms_bond = np.array([s["energy"]["terms"]["bond"] for s in samples])
     terms_angle = np.array([s["energy"]["terms"]["angle"] for s in samples])
-    assert terms_bond.max() == pytest.approx(0.2201, abs=0.005)
-    assert terms_angle.max() == pytest.approx(0.0799, abs=0.005)
+    assert terms_bond.max() == pytest.approx(0.2267, abs=0.005)
+    assert terms_angle.max() == pytest.approx(0.0908, abs=0.005)
 
     # k_theta override changes bending amplitude in the expected direction.
     _, k100, _ = _run("04_angle", overrides={"k_theta": 100.0})
@@ -874,12 +874,12 @@ def test_full_05a_dihedral_numbers(full_runs):
     samples = runner.samples
     assert summary["energy_drift_percent"] == pytest.approx(0.1090, abs=0.005)
     phi = np.array([s["structure"]["dihedral_0_1_2_3"] for s in samples])
-    assert phi.min() == pytest.approx(-60.1947, abs=0.05)
-    assert phi.max() == pytest.approx(60.4159, abs=0.05)
+    assert phi.min() == pytest.approx(-60.7513, abs=0.05)
+    assert phi.max() == pytest.approx(60.8395, abs=0.05)
     assert np.all(np.abs(phi) < 75.0), "default H2O2 must stay inside the cis well"
     dip = np.array([s["energy"]["terms"]["dihedral"] for s in samples])
-    assert dip.max() == pytest.approx(12.10, abs=0.05)
-    assert dip.min() == pytest.approx(0.01, abs=0.05)
+    assert dip.max() == pytest.approx(12.201, abs=0.05)
+    assert dip.min() == pytest.approx(0.0004, abs=0.05)
     assert samples[0]["energy"]["terms"]["dihedral"] == pytest.approx(12.0, abs=1e-6)
     assert samples[0]["energy"]["kinetic"] == pytest.approx(2.016, abs=1e-9)
 
@@ -906,18 +906,18 @@ def test_full_05b_nh3_zero_momentum_numbers(full_runs):
     assert summary["energy_drift_percent"] == pytest.approx(0.05677, abs=0.005)
     chi = np.array([s["structure"]["improper_0_1_2_3"] for s in samples])
     assert chi[0] == pytest.approx(-37.65113, abs=0.02)
-    assert chi.min() == pytest.approx(-39.7108, abs=0.05)
+    assert chi.min() == pytest.approx(-39.7483, abs=0.05)
     assert chi.max() == pytest.approx(-35.3946, abs=0.05)
     bonds = np.array([s["structure"]["bond_3_0"] for s in samples])
-    assert bonds.min() == pytest.approx(0.100445, abs=1e-4)
+    assert bonds.min() == pytest.approx(0.100432, abs=1e-4)
     assert bonds.max() == pytest.approx(0.101566, abs=1e-4)
     angle = np.array([s["structure"]["angle_1_3_2"] for s in samples])
-    assert angle.min() == pytest.approx(105.2435, abs=0.05)
+    assert angle.min() == pytest.approx(105.2170, abs=0.05)
     assert angle.max() == pytest.approx(110.3353, abs=0.05)
-    assert max(s["energy"]["terms"]["bond"] for s in samples) == pytest.approx(0.1256, abs=0.003)
-    assert max(s["energy"]["terms"]["angle"] for s in samples) == pytest.approx(0.4895, abs=0.005)
+    assert max(s["energy"]["terms"]["bond"] for s in samples) == pytest.approx(0.1297, abs=0.003)
+    assert max(s["energy"]["terms"]["angle"] for s in samples) == pytest.approx(0.4974, abs=0.005)
     assert max(s["energy"]["terms"]["improper"] for s in samples) == pytest.approx(0.0931, abs=0.003)
-    assert min(s["energy"]["kinetic"] for s in samples) == pytest.approx(0.0137, abs=0.003)
+    assert min(s["energy"]["kinetic"] for s in samples) == pytest.approx(0.0072, abs=0.003)
 
     # Centre of mass stays fixed (zero total momentum).
     sys = runner.simulation.system
