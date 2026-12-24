@@ -1,7 +1,7 @@
 {
   "id": "08_lj_npt",
   "title": "LJ 流体 NPT：Berendsen 恒压器与盒子涨落",
-  "summary": "同 125 个 Ar 原子体系，在 300 K 恒温下加入 Berendsen 恒压器（目标 1 bar、τ_P = 1.0 ps、β = 5×10⁻⁴ bar⁻¹）：初始近晶格构型弛豫使内部压力升至数百 bar，远高于目标压力，盒长 L 在 2 ps 内从 2.5 nm 膨胀到约 2.72 nm（+8.9%），压力回落到约 255 bar 但仍远未达到 1 bar——由此理解维里压力、压力-体积反馈与弱耦合恒压器的局限。",
+  "summary": "同 125 个 Ar 原子体系，在 300 K 恒温下加入 Berendsen 恒压器（目标 1 bar、τ_P = 1.0 ps、β = 1.0 bar⁻¹——300 K、1 bar 氩气的真实等温压缩率 1/P）：初始近晶格负压使盒子短暂触及安全下限，结构弛豫后内部压力转正，盒长在约 2 ps 内从 2.5 nm 膨胀到 17.3 nm 的 1 bar 平衡体积（稀薄气体，密度约 0.0016 g/cm³），压力指数收敛到 1.00±0.01 bar——完整观察维里压力、压力-体积反馈回路与气体/液体压缩率相差三个数量级的后果。",
   "category": "流体与系综",
   "concepts": [
     "NPT ensemble",
@@ -2163,12 +2163,12 @@
   },
   "run": {
     "dt": 0.002,
-    "steps": 1000,
+    "steps": 3000,
     "seed": 42,
     "ensemble": "NPT",
     "initial_temperature": 300.0,
-    "sample_stride": 10,
-    "frame_stride": 10,
+    "sample_stride": 30,
+    "frame_stride": 30,
     "demo_fps": 10,
     "thermostat": {
       "target_temperature": 300.0,
@@ -2177,7 +2177,7 @@
     "barostat": {
       "target_pressure": 1.0,
       "tau": 1.0,
-      "beta": 0.0005
+      "beta": 1.0
     }
   },
   "parameters": [
@@ -2212,7 +2212,7 @@
       "min": 1.0,
       "max": 500.0,
       "step": 1.0,
-      "description": "Berendsen 恒压器试图维持的压力。默认 1 bar 远低于体系内部压力（约 250 bar 量级），因此盒长膨胀；提高到 300–500 bar（高于内部压力）时 P_target 大于 P，μ 小于 1，盒子收缩、压力升高。允许范围 1–500 bar，配合下方 β、τ_P 范围可安全演示压缩；引擎另设盒长安全下限约 2.245 nm（rlist 最小镜像安全边界）。"
+      "description": "Berendsen 恒压器试图维持的压力。默认 1 bar：初始近晶格弛豫后内部压力约 250–380 bar，盒子从 2.5 nm 膨胀到约 17.3 nm 的 1 bar 平衡体积（300 K 稀薄气体），压力在 ~1–2 ps 内收敛到 1 bar。提高到 300–500 bar（高于内部压力）时 P_target 大于 P，μ 小于 1，盒子收缩到安全下限约 2.245 nm 附近并被钳制（引擎保护，见恒压事件）。允许范围 1–500 bar。"
     },
     {
       "key": "tau_P",
@@ -2230,11 +2230,11 @@
       "path": "run.barostat.beta",
       "label": "等温压缩率 β",
       "unit": "bar⁻¹",
-      "value": 0.0005,
-      "min": 0.0001,
-      "max": 0.001,
-      "step": 0.0001,
-      "description": "等温压缩率：Ar LJ 流体在 300 K 约为 5×10⁻⁴ bar⁻¹（液态水约 4.5×10⁻⁵ bar⁻¹）；β 越大盒长对压差响应越强。允许范围 1×10⁻⁴–1×10⁻³ bar⁻¹；默认 300 K 下配合 τ_P ≥ 0.5 ps 可安全演示压缩，低温/高压极端组合即使触及盒长安全下限也会被引擎钳制，不会崩溃。"
+      "value": 1.0,
+      "min": 0.01,
+      "max": 2.0,
+      "step": 0.05,
+      "description": "等温压缩率 β = −(1/V)(∂V/∂P)_T：理想气体 PV=NkT 直接给出 β = 1/P，因此 300 K、1 bar 的氩气真实值约为 1 bar⁻¹（实验值与理想值偏差 <0.1%）；液态水仅约 4.5×10⁻⁵、液态氩约 2.6×10⁻⁴ bar⁻¹。Berendsen 响应速率 ∝ β(P−P_target)：β 取液体值时盒子近乎冻结，取气体真实值 1 bar⁻¹ 时体积以 τ_P/(βP)≈1 ps 的时间常数弛豫。允许范围 0.01–2.0 bar⁻¹；β 大且 target_pressure 高时盒子会快速收缩到安全下限约 2.245 nm 并被引擎钳制（floor_applied 事件），不会崩溃。"
     }
   ],
   "observables": [
@@ -2295,7 +2295,7 @@
       "kind": "observable_mean",
       "key": "structure.box_length",
       "min": 2.2,
-      "max": 5.0,
+      "max": 40.0,
       "tail_fraction": 0.5
     }
   ]

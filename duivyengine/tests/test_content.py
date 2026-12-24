@@ -497,7 +497,7 @@ def test_scenario_metadata_parameters_observables_checks():
             box_checks = [c for c in raw["checks"] if c.get("key") == "structure.box_length"]
             assert len(box_checks) == 1
             assert box_checks[0]["min"] == pytest.approx(2.2)
-            assert box_checks[0]["max"] == pytest.approx(5.0)
+            assert box_checks[0]["max"] == pytest.approx(40.0)
         if lesson_id == "07_lj_nvt":
             params = {p["key"]: p for p in raw["parameters"]}
             assert params["tau"]["min"] == pytest.approx(0.01)
@@ -698,12 +698,11 @@ def test_full_01_inertia_numbers(full_runs):
 
 
 def test_neighbor_list_event_cadence_and_reasons(full_runs):
-    """Default 06/07/08 rebuild roughly twice per 20-step schedule (H2 displacement safety)."""
+    """Default 06/07 rebuild roughly twice per 20-step schedule (H2 displacement safety)."""
 
     expectations = {
         "06_lj_nve": {"steps": 1000, "total": 100, "schedule": 50, "displacement": 50, "first_disp": 14},
         "07_lj_nvt": {"steps": 1500, "total": 150, "schedule": 75, "displacement": 75, "first_disp": 11},
-        "08_lj_npt": {"steps": 1000, "total": 100, "schedule": 50, "displacement": 50, "first_disp": 14},
     }
     for lesson_id, expected in expectations.items():
         events = FULL_EVENTS[lesson_id]
@@ -732,6 +731,26 @@ def test_neighbor_list_event_cadence_and_reasons(full_runs):
         assert expected["steps"] / len(neighbor_events) == pytest.approx(10.0, abs=0.2)
         pairs = [e["pairs"] for e in neighbor_events]
         assert min(pairs) > 2000 and max(pairs) < 3500
+
+    # 08 (NPT, gas-real beta) also rebuilds from box-length changes while the box
+    # expands from the dense fluid to the 1 bar gas equilibrium.
+    events = FULL_EVENTS["08_lj_npt"]
+    neighbor_events = [e for e in events if e.get("stage") == "neighbor_list"]
+    assert len(neighbor_events) == 340
+    counts = Counter(e["reason"] for e in neighbor_events)
+    assert counts == {"schedule": 150, "displacement": 136, "box_change": 54}
+    assert all(e.get("mode") == "verlet" for e in neighbor_events)
+    schedule_steps = [e["step"] for e in neighbor_events if e["reason"] == "schedule"]
+    assert schedule_steps == list(range(1, 3001, 20))
+    displacement_events = [e for e in neighbor_events if e["reason"] == "displacement"]
+    assert displacement_events[0]["step"] == 34
+    assert all(e["phase"] == "post_drift" for e in displacement_events)
+    assert all(e["phase"] == "post_barostat" for e in neighbor_events if e["reason"] == "box_change")
+    pairs = [e["pairs"] for e in neighbor_events]
+    assert min(pairs) >= 1 and max(pairs) < 4400
+    # At the 1 bar gas equilibrium the pair list is nearly empty.
+    late_pairs = [e["pairs"] for e in neighbor_events if e["step"] >= 1500]
+    assert max(late_pairs) <= 10
 
 
 def test_sample_frame_alignment_demo_fps_and_narrative():
@@ -787,7 +806,7 @@ def test_round2_narrative_consistency():
     assert "150 个 <code>neighbor_list</code> 事件" in html07
 
     html08 = lesson_html("08_lj_npt")
-    assert "100 个 <code>neighbor_list</code> 事件" in html08
+    assert "340 个 <code>neighbor_list</code> 事件" in html08
     assert "每 20 步重建邻居列表" not in html08
     assert "already_at_floor" in html08 and "floor_applied" in html08
     assert "energy_after" in html08
@@ -1045,7 +1064,10 @@ def test_full_07_nvt_numbers_and_adaptive_checks(full_runs):
 def test_full_08_npt_numbers_checks_and_boundaries(full_runs):
     raw = _load_raw("08_lj_npt", "scenario.json")
     params = {p["key"]: p for p in raw["parameters"]}
-    assert params["beta"]["max"] == pytest.approx(0.001)
+    # Gas-real isothermal compressibility: beta = 1/P ~ 1 bar^-1 at the 1 bar target.
+    assert params["beta"]["value"] == pytest.approx(1.0)
+    assert params["beta"]["min"] == pytest.approx(0.01)
+    assert params["beta"]["max"] == pytest.approx(2.0)
     assert params["tau_P"]["min"] == pytest.approx(0.5)
     assert params["target_pressure"]["max"] == pytest.approx(500.0)
 
@@ -1056,39 +1078,50 @@ def test_full_08_npt_numbers_checks_and_boundaries(full_runs):
     pressures = np.array([s["pressure"] for s in samples])
     assert summary["checks"][0]["passed"] is True
     assert summary["checks"][1]["passed"] is True
-    assert summary["checks"][0]["value"] == pytest.approx(297.706, abs=0.1)
-    assert summary["checks"][1]["value"] == pytest.approx(2.66361, abs=1e-3)
+    assert summary["checks"][0]["value"] == pytest.approx(300.119, abs=0.1)
+    assert summary["checks"][1]["value"] == pytest.approx(17.173, abs=0.01)
     assert "target_temperature=300" in summary["checks"][0]["description"]
     assert "relative tolerance 12%" in summary["checks"][0]["description"]
     assert summary["box_initial"] == pytest.approx(2.5, abs=1e-12)
-    assert boxes.min() == pytest.approx(2.4988, abs=2e-4)
-    assert boxes[-1] == pytest.approx(2.7214, abs=0.005)
-    assert summary["box_final"] == pytest.approx(2.7214, abs=0.005)
+    # The initial negative-pressure phase briefly pins the box at the safety floor,
+    # then the box expands to the ~17.3 nm 1 bar gas equilibrium.
+    assert boxes.min() == pytest.approx(2.2450, abs=1e-3)
+    assert boxes[-1] == pytest.approx(17.2909, abs=0.01)
+    assert summary["box_final"] == pytest.approx(17.2909, abs=0.01)
     assert temps[0] == pytest.approx(266.348, abs=0.05)
-    assert temps.max() == pytest.approx(312.9, abs=0.2)
-    assert summary["temperature_mean"] == pytest.approx(296.0, abs=0.1)
-    assert temps[-1] == pytest.approx(295.1, abs=0.2)
+    assert temps.max() == pytest.approx(300.88, abs=0.2)
+    assert summary["temperature_mean"] == pytest.approx(298.4, abs=0.1)
+    assert temps[-1] == pytest.approx(300.16, abs=0.2)
     assert pressures[0] == pytest.approx(-43.42, abs=0.1)
-    assert pressures.max() == pytest.approx(378.2, abs=0.5)
-    assert pressures[-1] == pytest.approx(254.4, abs=0.5)
-    assert pressures.mean() == pytest.approx(253.5, abs=0.5)
+    assert pressures.max() == pytest.approx(86.83, abs=0.5)
+    assert pressures.min() == pytest.approx(-72.66, abs=0.5)
+    assert pressures[-1] == pytest.approx(0.99, abs=0.05)
+    assert pressures.mean() == pytest.approx(2.16, abs=0.1)
+    half = len(pressures) // 2
+    assert pressures[half:].mean() == pytest.approx(1.02, abs=0.05)
     assert summary["energy_initial"] == pytest.approx(216.7015, abs=0.02)
-    assert summary["energy_final"] == pytest.approx(278.17, abs=0.1)
+    assert summary["energy_final"] == pytest.approx(461.02, abs=0.5)
 
-    # Compression demo with default beta/tau_P at target_pressure=500 bar.
+    # Compression demo with gas-real beta at 400 and 500 bar: the box hits the
+    # safety floor, gets clamped, and both adaptive checks still pass.
+    _, comp400, comp400_summary = _run("08_lj_npt", overrides={"target_pressure": 400.0})
+    comp400_L = np.array([s["structure"]["box_length"] for s in comp400.samples])
+    assert comp400_L[-1] == pytest.approx(2.4503, abs=0.005)
+    assert all(s["passed"] for s in comp400_summary["checks"])
+
     _, comp, comp_summary = _run("08_lj_npt", overrides={"target_pressure": 500.0})
     comp_L = np.array([s["structure"]["box_length"] for s in comp.samples])
-    assert comp_L[-1] == pytest.approx(2.3892, abs=0.005)
-    assert comp_L[-1] < 2.5
+    assert comp_L[-1] == pytest.approx(2.3374, abs=0.005)
+    assert comp_L.min() == pytest.approx(2.2450, abs=1e-3)
     assert comp_summary["checks"][0]["passed"] is True
     assert comp_summary["checks"][1]["passed"] is True
 
-    # Worst-case parameter corner (and cold temperature) hits the engine's
-    # neighbor-list safety floor without crashing; both checks remain valid.
+    # Worst-case parameter corner (and cold temperature) pins the box at the
+    # engine's neighbor-list safety floor without crashing; checks remain valid.
     harsh_overrides = {
         "target_temperature": 150.0,
         "target_pressure": 500.0,
-        "beta": 0.001,
+        "beta": 2.0,
         "tau_P": 0.5,
     }
     _, harsh, harsh_summary = _run("08_lj_npt", overrides=harsh_overrides)
@@ -1100,32 +1133,33 @@ def test_full_08_npt_numbers_checks_and_boundaries(full_runs):
     assert np.all(np.isfinite(harsh_L))
     assert all(s["passed"] for s in harsh_summary["checks"])
     assert harsh_summary["checks"][1]["value"] >= 2.2
-    assert harsh_summary["checks"][1]["value"] <= 5.0
+    assert harsh_summary["checks"][1]["value"] <= 40.0
 
-    # Also verify the default-beta worst corner is safe and below 2.5 nm.
-    _, corner, corner_summary = _run(
-        "08_lj_npt", overrides={"target_pressure": 500.0, "beta": 0.001, "tau_P": 0.5}
-    )
-    corner_L = np.array([s["structure"]["box_length"] for s in corner.samples])
-    assert corner_L.min() >= floor - 1e-6
-    assert corner_L[-1] < 2.4
-    assert all(s["passed"] for s in corner_summary["checks"])
-
-    # Warm target-temperature override also passes the adaptive checks.
-    _, warm, warm_summary = _run(
-        "08_lj_npt", overrides={"target_temperature": 450.0}, steps=600
-    )
+    # Warm target-temperature override converges to a larger equilibrium box.
+    _, warm, warm_summary = _run("08_lj_npt", overrides={"target_temperature": 450.0})
+    warm_L = np.array([s["structure"]["box_length"] for s in warm.samples])
+    assert warm_L[-1] == pytest.approx(19.77, abs=0.02)
     warm_check = warm_summary["checks"][0]
     assert warm_check["passed"] is True
     assert warm_check["value"] == pytest.approx(_tail_mean(warm.samples, "temperature"), abs=0.01)
     assert warm_check["value"] == pytest.approx(450.0, rel=0.12)
     assert warm_summary["checks"][1]["passed"] is True
 
+    # Hot expansion corner (600 K, max beta, min tau_P) stays within the box check.
+    _, hot, hot_summary = _run(
+        "08_lj_npt",
+        overrides={"target_temperature": 600.0, "beta": 2.0, "tau_P": 0.5},
+    )
+    hot_L = np.array([s["structure"]["box_length"] for s in hot.samples])
+    assert hot_L[-1] == pytest.approx(21.79, abs=0.05)
+    assert all(s["passed"] for s in hot_summary["checks"])
+
     # Out-of-range barostat parameters are rejected at validation time.
     scenario = registry.load_scenario("08_lj_npt")
     with pytest.raises(ScenarioError) as excinfo:
-        ScenarioRunner(scenario, overrides={"beta": 0.002})
+        ScenarioRunner(scenario, overrides={"beta": 5.0})
     assert "maximum" in str(excinfo.value) or "beta" in str(excinfo.value)
+
 
 
 def test_full_09_water_aggregation_numbers(full_runs):
